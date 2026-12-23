@@ -25,11 +25,13 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
-		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-		a := NewCaseAdapter(responder)
-		a.SetOnEstablished(func(sigma.Established) error { return errors.New("stake lost") })
-		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
+		responder := sigma.ResponderConfig{
+			Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resumption: &fakeResumptionStore{id: rid, secret: secret},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnEstablished(func(sigma.Established) error { return errors.New("stake lost") })
+		a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, uint16(id)) })
 		return a
 	})
 	var evicted []HandshakeKey
@@ -64,11 +66,13 @@ func TestResumePickupFailureKeepsALaterResume(t *testing.T) {
 	second, secret2, rid2 := buildResumeSigma1(t)
 	var released, installed []datatype.SessionID
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
-		responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true })
-		responder.SetResumptionStore(resumeRecords{string(rid1): secret1, string(rid2): secret2})
-		a := NewCaseAdapter(responder)
-		a.SetOnUnfinished(func(id datatype.SessionID) { released = append(released, id) })
+		responder := sigma.ResponderConfig{
+			Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+		}
+		a := NewCaseAdapter(CaseConfig{Responder: responder})
+		a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, id) })
 		return a
 	})
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
@@ -77,7 +81,7 @@ func TestResumePickupFailureKeepsALaterResume(t *testing.T) {
 		t.Fatal("no adapter")
 	}
 	var refused datatype.SessionID
-	a.SetOnEstablished(func(est sigma.Established) error {
+	a.setOnEstablished(func(est sigma.Established) error {
 		if refused == 0 {
 			refused = est.SessionID
 			if op, _, err := replyParts(a.ProcessSigma1(second)); err != nil || op != mrp.SCOpcodeSigma2Resume {
@@ -113,10 +117,12 @@ func TestOverlappingResumesBothRefused(t *testing.T) {
 	ipk := newCaseTestIPK(t)
 	first, secret1, rid1 := buildResumeSigma1(t)
 	second, secret2, rid2 := buildResumeSigma1(t)
-	responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true })
-	responder.SetResumptionStore(resumeRecords{string(rid1): secret1, string(rid2): secret2})
-	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(responder) })
+	responder := sigma.ResponderConfig{
+		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+	}
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{Responder: responder}) })
 	a, ok := p.Resolve(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}).(*CaseAdapter)
 	if !ok {
 		t.Fatal("no adapter")
@@ -125,7 +131,7 @@ func TestOverlappingResumesBothRefused(t *testing.T) {
 	// callback until the first was refused.
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	calls := 0
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		calls++
 		if calls == 1 {
 			go func() { _, err := a.ProcessSigma1(second); done <- err }()
@@ -157,16 +163,18 @@ func TestResumeReplayDoesNotKeepARefusedResume(t *testing.T) {
 	ipk := newCaseTestIPK(t)
 	first, secret1, rid1 := buildResumeSigma1(t)
 	second, secret2, rid2 := buildResumeSigma1(t)
-	responder := sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001)
-	responder.SetSessionIDRenewer(func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev, true })
-	responder.SetResumptionStore(resumeRecords{string(rid1): secret1, string(rid2): secret2})
-	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(responder) })
+	responder := sigma.ResponderConfig{
+		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev, true },
+		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+	}
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return NewCaseAdapter(CaseConfig{Responder: responder}) })
 	a, ok := p.Resolve(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}).(*CaseAdapter)
 	if !ok {
 		t.Fatal("no adapter")
 	}
 	calls := 0
-	a.SetOnEstablished(func(sigma.Established) error {
+	a.setOnEstablished(func(sigma.Established) error {
 		calls++
 		if op, _, err := replyParts(a.ProcessSigma1(second)); err != nil || op != mrp.SCOpcodeSigma2Resume {
 			t.Errorf("the replay: opcode %#x, err %v; want a Sigma2_Resume", op, err)

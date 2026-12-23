@@ -149,14 +149,14 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 		{Index: 2, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 		{Index: 3, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"},
 	}, uint8(1)
-	// ChannelManager.cpp:31-66 and HandleGetLineup :125-134; the first
+	// ChannelManager.cpp:31-66 and HandleGetLineup, ChannelManager.cpp:125-134; the first
 	// three of its channels, 6.0 current.
 	list := tvChannels()
 	lineup := &channeldef.LineupInfoStruct{
 		OperatorName: "Comcast", LineupName: ptr("Comcast King County"), PostalCode: ptr("98052"),
 		LineupInfoType: channeldef.LineupInfoTypeMso,
 	}
-	// TargetNavigatorManager.h:35, :46: two targets, none current (0).
+	// TargetNavigatorManager.h:35, TargetNavigatorManager.h:46: two targets, none current (0).
 	targets, currentTarget := []targetdef.TargetInfoStruct{
 		{Identifier: 1, Name: "exampleName"}, {Identifier: 2, Name: "exampleName"},
 	}, uint8(0)
@@ -385,7 +385,7 @@ func (playerTransport) Rewind(_ context.Context, st *mpdef.State, _ mpdef.Rewind
 }
 
 // SkipForward is HandleSkipForward (MediaPlaybackManager.cpp:264-276): up to the duration. Unlike
-// that handler, whose uint64 add wraps (:268-269), the add saturates: a
+// that handler, whose uint64 add wraps (MediaPlaybackManager.cpp:268-269), the add saturates: a
 // delta that would overflow moves the position to the duration — or,
 // without one, to the largest position — never backward
 // (R2-P6-wire-2654).
@@ -434,8 +434,8 @@ func tvTrack(id, language, name string) mpdef.TrackStruct {
 	}}
 }
 
-// tvAudioTracks are the tv-app's two audio tracks (MediaPlaybackManager.h:
-// 93-108); the first is active (:84-92).
+// tvAudioTracks are the tv-app's two audio tracks (MediaPlaybackManager.h:93-108);
+// the first is active (MediaPlaybackManager.h:84-92).
 func tvAudioTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeAudioTrackId_0", "languageCode1", "displayName1"),
@@ -443,8 +443,8 @@ func tvAudioTracks() []mpdef.TrackStruct {
 	}
 }
 
-// tvTextTracks are the tv-app's two text tracks (MediaPlaybackManager.h:103-118); none is active
-// (:109).
+// tvTextTracks are the tv-app's two text tracks (MediaPlaybackManager.h:110-125); none is active
+// (MediaPlaybackManager.h:109).
 func tvTextTracks() []mpdef.TrackStruct {
 	return []mpdef.TrackStruct{
 		tvTrack("activeTextTrackId_0", "languageCode1", "displayName1"),
@@ -517,9 +517,9 @@ var tvSupportedKeys = map[keypaddef.CecKeyCodeEnum]bool{
 }
 
 // tvLauncher is ContentLauncherManager.cpp: LaunchContent answers Success
-// with "exampleData" whatever it matched (:153-162), LaunchURL
+// with "exampleData" whatever it matched (ContentLauncherManager.cpp:153-162), LaunchURL
 // URLNotAvailable for https://badurl, AuthFailed for
-// https://csa-iot.org/badauth, else Success (:179-193 at 043d5633).
+// https://csa-iot.org/badauth, else Success (ContentLauncherManager.cpp:179-193 at 043d5633).
 type tvLauncher struct{}
 
 func (tvLauncher) LaunchContent(context.Context, *launchdef.State, launchdef.LaunchContentRequest) (launchdef.LauncherResponse, error) {
@@ -597,7 +597,8 @@ func (a *tvApp) HideApp(ctx context.Context, _ *launcherdef.State, _ launcherdef
 }
 
 // tvInputs is MediaInputManager.cpp: select and rename a listed input
-// (:57-71, :93-114), the status display logged (:73-91).
+// (MediaInputManager.cpp:57-71, MediaInputManager.cpp:93-114), the status
+// display logged (MediaInputManager.cpp:73-91).
 type tvInputs struct{}
 
 func (tvInputs) SelectInput(_ context.Context, st *inputdef.State, req inputdef.SelectInputRequest) error {
@@ -625,7 +626,7 @@ func (tvInputs) RenameInput(_ context.Context, st *inputdef.State, req inputdef.
 }
 
 // tvOutputs is AudioOutputManager.cpp: select and rename a listed output
-// (:59-96).
+// (AudioOutputManager.cpp:59-96).
 type tvOutputs struct{}
 
 func (tvOutputs) SelectOutput(_ context.Context, st *outputdef.State, req outputdef.SelectOutputRequest) error {
@@ -658,9 +659,9 @@ func tvChannels() []channeldef.ChannelInfoStruct {
 }
 
 // tvTuner is ChannelManager.cpp: ChangeChannel by name, call sign or
-// "major.minor" (:141-197), ChangeChannelByNumber to a listed channel
-// (:199-219; FAILURE otherwise, channel-server/ChannelCluster.cpp:45-48,
-// :97-101), SkipChannel wrapping around the list (ChannelManager.cpp:221-237
+// "major.minor" (ChannelManager.cpp:141-197), ChangeChannelByNumber to a listed channel
+// (ChannelManager.cpp:199-219; FAILURE otherwise,
+// channel-server/ChannelCluster.cpp:45-48, ChannelCluster.cpp:97-101), SkipChannel wrapping around the list (ChannelManager.cpp:221-237
 // at 043d5633).
 type tvTuner struct{}
 

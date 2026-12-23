@@ -27,7 +27,7 @@ import (
 // (specserver.Config). An element whose conformance names another
 // element is present when the server declares it.
 
-// veCluster is makeCluster (:30-104): commands, attributes and events of
+// veCluster is makeCluster (ValidatedElementsTest.ts:30-104): commands, attributes and events of
 // the given conformance, features FT (bit 0) and OT (bit 1).
 func veCluster(t *testing.T, commands, attributes map[string]veElement) *spec.Cluster {
 	t.Helper()
@@ -79,7 +79,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	const cmdA, cmdB, cmdC, cmdD = 1, 2, 3, 4
 
-	// :217-251: CmdB "CmdA, O" with CmdA disallowed falls back to O.
+	// ValidatedElementsTest.ts:217-251: CmdB "CmdA, O" with CmdA disallowed falls back to O.
 	fallback := func(t *testing.T) *spec.Cluster {
 		t.Helper()
 		return veCluster(t, map[string]veElement{"CmdA": {id: cmdA, conformance: "X"}, "CmdB": {id: cmdB, conformance: "CmdA, O"}}, nil)
@@ -99,7 +99,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :253-289: a cyclic pair "CmdB, O" / "CmdA, O".
+	// ValidatedElementsTest.ts:253-289: a cyclic pair "CmdB, O" / "CmdA, O".
 	cyclic := func(t *testing.T) *spec.Cluster {
 		t.Helper()
 		return veCluster(t, map[string]veElement{"CmdA": {id: cmdA, conformance: "CmdB, O"}, "CmdB": {id: cmdB, conformance: "CmdA, O"}}, nil)
@@ -119,7 +119,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :329-355: OperationalState's Pause/Resume/Stop/Start, every one
+	// ValidatedElementsTest.ts:329-355: OperationalState's Pause/Resume/Stop/Start, every one
 	// implemented.
 	t.Run("OperationalState-like scenario", func(t *testing.T) {
 		t.Parallel()
@@ -138,7 +138,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :357-374: a mandatory command left as Behavior.unimplemented is a
+	// ValidatedElementsTest.ts:357-374: a mandatory command left as Behavior.unimplemented is a
 	// warning, not fatal — the Go stub (Config.Unimplemented), which
 	// UnimplementedMandatoryCommands names and the device-type validator
 	// reports (ViolationUnimplemented).
@@ -154,7 +154,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :430-446: "Z, CmdA" reads as "X, CmdA" and is not fatal.
+	// ValidatedElementsTest.ts:430-446: "Z, CmdA" reads as "X, CmdA" and is not fatal.
 	t.Run("reads a misplaced obsolete term in an otherwise list as it reads a disallowed one", func(t *testing.T) {
 		t.Parallel()
 		resultFor := func(flag string) (bool, error) {
@@ -175,7 +175,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :448-464: AttrB "AttrA" beside a mandatory AttrA.
+	// ValidatedElementsTest.ts:448-464: AttrB "AttrA" beside a mandatory AttrA.
 	t.Run("handles attributes with element references", func(t *testing.T) {
 		t.Parallel()
 		def := veCluster(t, nil, map[string]veElement{"AttrA": {id: 1, conformance: "M"}, "AttrB": {id: 2, conformance: "AttrA"}})
@@ -185,7 +185,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "unimplemented mandatory commands" (:496-592): CmdA M, CmdB FT
+	// "unimplemented mandatory commands" (ValidatedElementsTest.ts:496-592): CmdA M, CmdB FT
 	// (supported), CmdC OT, CmdD "CmdA".
 	mandatory := func(t *testing.T) *spec.Cluster {
 		t.Helper()
@@ -196,7 +196,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 	}
 	ft := specserver.Selection{Features: 1 << 0, Commands: []datatype.CommandID{cmdD}}
 
-	// :528-544: a server that leaves its mandatory commands without a
+	// ValidatedElementsTest.ts:528-544: a server that leaves its mandatory commands without a
 	// handler is refused naming each, not the first alone — Go's strict
 	// form is a server without Config.Unimplemented. matter.js
 	// requires CmdD once CmdA is implemented; a Go element whose
@@ -217,7 +217,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :557-566: CmdB, required by the supported feature FT.
+	// ValidatedElementsTest.ts:557-566: CmdB, required by the supported feature FT.
 	t.Run("is fatal for a conditionally required command without implementation", func(t *testing.T) {
 		t.Parallel()
 		_, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop}})
@@ -226,7 +226,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :580-582: the default Groups, ScenesManagement and GroupKeyManagement
+	// ValidatedElementsTest.ts:580-582: the default Groups, ScenesManagement and GroupKeyManagement
 	// servers — here their definitions — are accepted as they stand.
 	t.Run("accepts the default ${server.name} in strict mode", func(t *testing.T) {
 		t.Parallel()
@@ -237,7 +237,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :585-592.
+	// ValidatedElementsTest.ts:585-592.
 	t.Run("accepts a cluster that implements its mandatory commands in strict mode", func(t *testing.T) {
 		t.Parallel()
 		srv, err := specserver.New(mandatory(t), ft, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{cmdA: noop, cmdB: noop, cmdD: noop}})
@@ -249,8 +249,8 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// "element IDs" (:594-668).
-	t.Run("refuses illegal attribute, command and event IDs together", func(t *testing.T) { // :596-611
+	// "element IDs" (ValidatedElementsTest.ts:594-668).
+	t.Run("refuses illegal attribute, command and event IDs together", func(t *testing.T) { // ValidatedElementsTest.ts:596-611
 		t.Parallel()
 		def := veCluster(t, map[string]veElement{"IllegalCommand": {id: 0xFFF1_0100, conformance: "O"}},
 			map[string]veElement{"IllegalAttribute": {id: 0xFFF1_5000, conformance: "O"}})
@@ -269,7 +269,7 @@ func TestValidatedElementsParityMatterJS(t *testing.T) {
 			}
 		}
 	})
-	t.Run("refuses an illegal cluster ID", func(t *testing.T) { // :613-621
+	t.Run("refuses an illegal cluster ID", func(t *testing.T) { // ValidatedElementsTest.ts:613-621
 		t.Parallel()
 		_, err := specserver.NewElements(&spec.Cluster{ID: 0xFFF1_0001, Name: "IllegalMei", Revision: 1}, specserver.Selection{})
 		if !errors.Is(err, spec.ErrIllegalID) || !strings.Contains(err.Error(), "IllegalMei.cluster") || !strings.Contains(err.Error(), "invalid cluster ID 0xfff10001") {

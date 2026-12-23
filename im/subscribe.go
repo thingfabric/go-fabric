@@ -150,9 +150,9 @@ func UnmarshalSubscribeRequestTLV(dec *tlv.Decoder) (SubscribeRequest, error) { 
 			}
 			// KeepSubscriptions, both intervals and IsFabricFiltered are
 			// mandatory: matter.js
-			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts
-			// :21-27, :39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
-			// :822. Review 2026-11 W2-wire-04.
+			// packages/types/src/protocol/messages/TlvSubscribeRequest.ts:21-27,
+			// TlvSubscribeRequest.ts:39 (TlvField); chip src/app/ReadHandler.cpp:761-762,
+			// ReadHandler.cpp:822. Review 2026-11 W2-wire-04.
 			switch {
 			case !hasKeep:
 				err = missingField(tagSubReqKeepSubscriptions, "KeepSubscriptions")

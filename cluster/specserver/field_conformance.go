@@ -36,7 +36,7 @@ var (
 	// features or the sibling fields do not allow (matter.js
 	// EnumValueConformanceError).
 	ErrEnumValueConformance = errors.New("specserver: enum value conformance violated")
-	// ErrUnknownEnumValue: a value the enum does not define (matter.js
+	// ErrUnknownEnumValue: a value without a member in its enum (matter.js
 	// UnknownEnumValueError).
 	ErrUnknownEnumValue = errors.New("specserver: enum value not defined")
 )
@@ -151,8 +151,8 @@ type confLocation struct {
 // bits switches the conformance of a bitmap's bits on: a value the device
 // sets ([Elements.CheckValue], [Elements.CheckSet], a [Server]'s initial
 // values) is held to it, a controller's write ([Elements.ValidateWrite])
-// is not — matter.js enforces it only where no remote subject authored
-// the value (state/validation/ValueValidator.ts:289-304 at effbe2151, hasLocalActor).
+// is not. matter.js draws the same line by who acts: hasLocalActor
+// (state/validation/ValueValidator.ts:289-304 at effbe2151).
 //
 // written marks a controller's written value ([CheckWrite]): the
 // FabricIndex field of its structs is the accessing fabric's, assigned
@@ -711,13 +711,13 @@ func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, e
 	nullable := f.Quality.Nullable
 	require := func(own confValue) error {
 		if !own.defined {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter requires you to set this attribute: %w", where, f.Name, text, ErrConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: the value has to be there and is absent: %w", where, f.Name, text, ErrConformance)
 		}
 		return nil
 	}
 	disallow := func(own confValue) error {
 		if own.defined {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow you to set this attribute: %w", where, f.Name, text, ErrConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: a value is there and must be absent: %w", where, f.Name, text, ErrConformance)
 		}
 		return nil
 	}
@@ -771,11 +771,11 @@ func (i *Elements) fieldValidator(where string, s *spec.Struct, f *spec.Field, e
 
 // withEnumMembers is addEnumMemberValidation (conformance-compiler.ts:762-862
 // at effbe2151): the member a value names — by its id, or by the range
-// that holds it — must be allowed by its conformance. A value the enum
-// does not define is the datatype check's to refuse, "the only check for
-// it" ([ErrUnknownEnumValue], [Elements.checkValueIn];
+// that holds it — must be allowed by its conformance. A value without a
+// member passes here (conformance-compiler.ts:855-859): the check of the
+// type alone refuses it ([ErrUnknownEnumValue], [Elements.checkValueIn];
 // packages/node/src/behavior/state/validation/ValueValidator.ts:158-185
-// at effbe2151), so it passes here (conformance-compiler.ts:855-859).
+// at effbe2151).
 func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler, main fieldValidator) fieldValidator {
 	e := f.Type.Enum
 	if len(e.Values) == 0 && len(e.Ranges) == 0 {
@@ -839,7 +839,7 @@ func (i *Elements) withEnumMembers(where string, f *spec.Field, c *confCompiler,
 			code = asConformance(m.node.eval(confValue{v: true, defined: true}, loc)).code
 		}
 		if code == codeNonconformant || code == codeDisallowed {
-			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", where, f.Name, m.text, m.name, m.what, ErrEnumValueConformance)
+			return spec.Errorf(contract.StatusConstraintError, "%s.%s: Conformance %q: the enum member %s (%s) must not be used: %w", where, f.Name, m.text, m.name, m.what, ErrEnumValueConformance)
 		}
 		return nil
 	}
@@ -859,10 +859,12 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
 // (createStructValidator: each member's validator in turn, its error
-// rejected :422-426, then the choices :429-449) over conformance.ts:20-58
+// rejected state/validation/ValueValidator.ts:422-426, then the choices
+// state/validation/ValueValidator.ts:429-449) over conformance.ts:20-58
 // (createConformanceValidator: the member's conformance, its error
-// rejected :44-52, then its value :54-56) at effbe2151 — with one
-// difference: matter.js throws a choice error (:432-438, :441-448), so
+// rejected conformance.ts:44-52, then its value conformance.ts:54-56) at
+// effbe2151 — with one difference: matter.js throws a choice error
+// (state/validation/ValueValidator.ts:432-438, state/validation/ValueValidator.ts:441-448), so
 // the first failing choice group ends the struct's check even with a
 // collector, while a collecting scope here records every failing group,
 // by name. The status is the same: the choices come after every field in
@@ -889,9 +891,9 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 		var err error
 		switch {
 		case ch.count < ch.target && !ch.orLess:
-			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too few fields present (%d of min %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: %d chosen, at least %d needed: %w", where, name, ch.count, ch.target, ErrConformance)
 		case ch.count > ch.target && !ch.orMore:
-			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: Too many fields present (%d of max %d): %w", where, name, ch.count, ch.target, ErrConformance)
+			err = spec.Errorf(contract.StatusConstraintError, "%s: Conformance choice %q: %d chosen, at most %d accepted: %w", where, name, ch.count, ch.target, ErrConformance)
 		}
 		if err := scope.reject(err); err != nil {
 			return err
@@ -918,9 +920,8 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 // (createStructValidator) over conformance.ts:20-58
 // (createConformanceValidator) and conformance-compiler.ts:86-219
 // (astToFunction), :762-862 (addEnumMemberValidation, the conformance of
-// an enum's defined values); a value the enum does not define is refused
-// by createEnumValidator (state/validation/ValueValidator.ts:162-185) at
-// effbe2151.
+// an enum's defined values). An undefined enum value is createEnumValidator's
+// (state/validation/ValueValidator.ts:162-185, all at effbe2151).
 func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {

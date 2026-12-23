@@ -70,9 +70,9 @@ func buildTestPBKDFParamRequestPasscodeID(t *testing.T, initRand []byte, passcod
 // stage rather than the "Pake1 before PBKDFParamRequest" guard.
 func primedPaseAdapter(t *testing.T) *PaseAdapter {
 	t.Helper()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-	a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest (priming): %v", err)
@@ -87,9 +87,9 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 // effbe2151 (throw UnexpectedDataError on passcodeId !== DEFAULT_PASSCODE_ID).
 func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	t.Parallel()
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-	a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+	a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 	initRand := bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize)
 
 	opcode, body, err := replyParts(a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequestPasscodeID(t, initRand, 5)))
@@ -118,9 +118,9 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 
 		reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
@@ -186,9 +186,9 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 
 		const exchangeID = uint16(7)

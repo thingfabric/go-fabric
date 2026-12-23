@@ -146,9 +146,11 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
 		ipk := newCaseTestIPK(t)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-		responder := sigma.NewResponder(peerID, caseTestVerifier{}, 0x2001)
-		responder.SetIdentityResolver(oneFabricResolver{ours: peerID, rootPub: rootPub})
-		adapter := NewCaseAdapter(responder)
+		responder := sigma.ResponderConfig{
+			Identity: peerID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			Resolver: oneFabricResolver{ours: peerID, rootPub: rootPub},
+		}
+		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
 		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{},
 			SessionID: 0x1003, PeerNodeID: 0xAAAA, RootPublicKey: rootPub,

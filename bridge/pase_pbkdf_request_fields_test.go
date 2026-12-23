@@ -89,9 +89,9 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 		return pbkdfRequestField{tag, func(enc *tlv.Encoder, tg tlv.Tag) { enc.PutInt(tg, 1) }}
 	}
 	adapter := func() *PaseAdapter {
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		return a
 	}
 	// The control: the well-formed request is answered.

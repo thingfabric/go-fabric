@@ -208,8 +208,8 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		{"AccessControl.Extension requires Administer", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlExt), 5},
 		// A read-only attribute needs View only: both references answer
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
-		// pass (AttributeWriteResponse.ts:222, :238-241, :243-248 at
-		// effbe2151; chip src/app/WriteHandler.cpp:776, :789-790, :793-794
+		// pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
+		// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
 		// at 043d5633). These three rows read Operate before review II,
 		// W3-clugen-05, and a View subject was answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},

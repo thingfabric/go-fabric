@@ -24,11 +24,11 @@ func TestPeersCommissionedParity(t *testing.T) {
 	if !ok {
 		t.Fatal("not commissioned")
 	}
-	group, err := reg.ForAddress(client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0xFFFF_FFFF_FFFF_0001}, "")
+	group, err := reg.ForAddress(t.Context(), client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0xFFFF_FFFF_FFFF_0001}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	operational, err := reg.ForAddress(client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0x99}, "")
+	operational, err := reg.ForAddress(t.Context(), client.PeerAddress{FabricIndex: addr.FabricIndex, NodeID: 0x99}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

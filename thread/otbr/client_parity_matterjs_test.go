@@ -23,7 +23,7 @@ import (
 
 // The cases of matter.js packages/thread-br-client/test/OtbrRestClientTest.ts
 // at effbe2151, ported by meaning. matter.js stubs fetch (installFetch,
-// :28-41) and routes it (MockOtbrServer, :51-94); here an http.Client
+// OtbrRestClientTest.ts:28-41) and routes it (MockOtbrServer, OtbrRestClientTest.ts:51-94); here an http.Client
 // whose transport is the stub does the same, so the host "br.example" is
 // never resolved. Left out: the cases of the mutations the client does not
 // wrap (deletePendingDataset, factoryReset ×2, setCommissionerState,
@@ -31,7 +31,7 @@ import (
 // (postAction ×2, getAction ×2, clearDiagnostics) — package doc, ADR 0027
 // decision 4.
 
-// stubRequest is one request the stub saw (RecordedRequest, :43-49).
+// stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:43-49).
 type stubRequest struct {
 	method, path, url, contentType, body string
 	hasBody                              bool
@@ -114,7 +114,7 @@ func expectCode(t *testing.T, err error, code Code) *Error {
 
 func hexOf(b []byte) string { return hex.EncodeToString(b) }
 
-// :118-138.
+// OtbrRestClientTest.ts:118-138.
 func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodePascal)
@@ -133,7 +133,7 @@ func TestOtbrRestClientGetNodePascal(t *testing.T) {
 	}
 }
 
-// :140-160.
+// OtbrRestClientTest.ts:140-160.
 func TestOtbrRestClientGetNodeCamel(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, otbrtest.NodeCamel)
@@ -164,7 +164,7 @@ func camelWith(t *testing.T, key string, v any) string {
 	return string(out)
 }
 
-// :161-173: nine malformed or out-of-range rloc16 values.
+// OtbrRestClientTest.ts:161-173: nine malformed or out-of-range rloc16 values.
 func TestOtbrRestClientGetNodeRejectsBadRloc16(t *testing.T) {
 	t.Parallel()
 	for _, bad := range []any{"", "-5", "1e2", "0x10000", "99999", "0xzzzz", -1, 0x10000, 1.5} {
@@ -174,7 +174,7 @@ func TestOtbrRestClientGetNodeRejectsBadRloc16(t *testing.T) {
 	}
 }
 
-// :175-187.
+// OtbrRestClientTest.ts:175-187.
 func TestOtbrRestClientGetNodeWithoutRouterCount(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 200, camelWith(t, "routerCount", nil))
@@ -184,7 +184,7 @@ func TestOtbrRestClientGetNodeWithoutRouterCount(t *testing.T) {
 	}
 }
 
-// :189-207.
+// OtbrRestClientTest.ts:189-207.
 func TestOtbrRestClientGetDiagnostics(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/diagnostics", 200, otbrtest.Diagnostics)
@@ -200,7 +200,7 @@ func TestOtbrRestClientGetDiagnostics(t *testing.T) {
 	}
 }
 
-// :209-243.
+// OtbrRestClientTest.ts:209-243.
 func TestOtbrRestClientGetDataset(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node/dataset/active", 200, otbrtest.DatasetActiveHex).on("GET", "/node/dataset/pending", 204, "")
@@ -215,7 +215,7 @@ func TestOtbrRestClientGetDataset(t *testing.T) {
 	}
 }
 
-// :245-262.
+// OtbrRestClientTest.ts:245-262.
 func TestOtbrRestClientUnreachable(t *testing.T) {
 	t.Parallel()
 	c, _ := NewClient(Config{Host: "br.example", HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -225,7 +225,7 @@ func TestOtbrRestClientUnreachable(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// :264-280.
+// OtbrRestClientTest.ts:264-280.
 func TestOtbrRestClientNon2xx(t *testing.T) {
 	t.Parallel()
 	s := newStub().on("GET", "/node", 500, "nope")
@@ -235,7 +235,7 @@ func TestOtbrRestClientNon2xx(t *testing.T) {
 	}
 }
 
-// :282-308: a border router that never answers is unreachable once the
+// OtbrRestClientTest.ts:282-308: a border router that never answers is unreachable once the
 // timeout passes.
 func TestOtbrRestClientTimeout(t *testing.T) {
 	t.Parallel()
@@ -247,7 +247,7 @@ func TestOtbrRestClientTimeout(t *testing.T) {
 	expectCode(t, err, CodeUnreachable)
 }
 
-// :310-324.
+// OtbrRestClientTest.ts:310-324.
 func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	t.Parallel()
 	var seen string
@@ -266,7 +266,7 @@ func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	}
 }
 
-// :326-447, the read-only getters.
+// OtbrRestClientTest.ts:326-447, the read-only getters.
 func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -332,7 +332,7 @@ func TestOtbrRestClientReadOnlyGetters(t *testing.T) {
 	expectCode(t, err, CodeUnsupported)
 }
 
-// :397-415 and :432-446: the dataset's 204 and empty body, an undecodable
+// OtbrRestClientTest.ts:397-415 and OtbrRestClientTest.ts:432-446: the dataset's 204 and empty body, an undecodable
 // one, the joiners as sent, a state that is not a string.
 func TestOtbrRestClientGetterEdges(t *testing.T) {
 	t.Parallel()
@@ -365,7 +365,7 @@ func TestOtbrRestClientGetterEdges(t *testing.T) {
 	expectCode(t, err, CodeProtocol)
 }
 
-// :449-581, the mutations the client wraps.
+// OtbrRestClientTest.ts:449-581, the mutations the client wraps.
 func TestOtbrRestClientMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -381,7 +381,7 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	if s.last(t).body != `"disable"` {
 		t.Errorf("setState(false) %+v", s.last(t))
 	}
-	// :479-497: the dataset as text/plain hex, the encoded TLVs of a
+	// OtbrRestClientTest.ts:479-497: the dataset as text/plain hex, the encoded TLVs of a
 	// decoded dataset equal to the source.
 	s.on("PUT", "/node/dataset/active", 200, "")
 	if err := c.setDataset(ctx, false, []byte{0xaa, 0xbb, 0xcc}); err != nil {
@@ -416,7 +416,7 @@ func TestOtbrRestClientMutations(t *testing.T) {
 	expectCode(t, c.setState(ctx, true), CodeConflict)
 }
 
-// :661-690, the collection API's reads.
+// OtbrRestClientTest.ts:661-690, the collection API's reads.
 func TestOtbrRestClientCollectionReads(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -438,7 +438,7 @@ func TestOtbrRestClientCollectionReads(t *testing.T) {
 	expectCode(t, err, CodeProtocol)
 }
 
-// :701-729.
+// OtbrRestClientTest.ts:701-729.
 func TestOtbrRestClientDetectDiagnosticsAPI(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

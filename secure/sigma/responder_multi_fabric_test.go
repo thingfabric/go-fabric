@@ -92,8 +92,7 @@ func TestResponder_MultiFabric_SequentialHandshakeIsolation(t *testing.T) {
 	// Responder seeded with respIdentA as its default identity; the
 	// resolver overrides on each inbound Sigma1 so the default is
 	// never the deciding factor in this test.
-	responder := NewResponder(respIdentA, verifier, 0x1000)
-	responder.SetIdentityResolver(resolver)
+	responder := NewResponder(ResponderConfig{Identity: respIdentA, Verifier: verifier, SessionID: 0x1000, Resolver: resolver})
 
 	// runHandshake drives one complete Sigma1 → Sigma2 → Sigma3 exchange
 	// against the shared Responder, targeting the given fabric identity

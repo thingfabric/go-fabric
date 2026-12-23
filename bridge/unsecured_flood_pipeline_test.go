@@ -174,10 +174,12 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		var caseSessions, paseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-			responder := sigma.NewResponder(ours, caseTestVerifier{}, datatype.SessionID(0x2000+responders.Add(1)))
-			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-			a := NewCaseAdapter(responder)
-			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
+			responder := sigma.ResponderConfig{
+				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(0x2000 + responders.Add(1)),
+				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
+			}
+			a := NewCaseAdapter(CaseConfig{Responder: responder})
+			a.setOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachCaseHandlerProvider(provider)
@@ -187,8 +189,8 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		)
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
-		pase.SetPBKDFParams(iterations, salt, 1)
-		pase.SetOnSessionEstablished(func([]byte, datatype.SessionID) error { paseSessions.Add(1); return nil })
+		pase.setPBKDFParams(iterations, salt, 1)
+		pase.setOnEstablished(func(PaseEstablished) error { paseSessions.Add(1); return nil })
 		r.b.attachSharedPaseHandler(pase)
 
 		// The flood: its replies go to a socket that reads and never answers.
@@ -400,7 +402,7 @@ func TestPipelinePeerSkipsAStrayDatagram(t *testing.T) {
 		r := newUnsecuredRig(t)
 		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 			a := newPaseAdapterWithVerifier(t)
-			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			return a
 		})
 		r.b.AttachPaseHandlerProvider(provider.Resolve)

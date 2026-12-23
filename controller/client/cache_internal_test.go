@@ -122,6 +122,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	c := newCache(p, 1, 6, nil, nil)
 	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7)))
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	values, version, ok := stored(t, st, 1, 6)
 	if !ok || version == nil || *version != 7 || !values[0].El.Bool || len(values[0xFFFB].Children) != 2 {
 		t.Fatalf("stored %v version %v", values, version)
@@ -131,6 +132,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	c.invalidateVersion()
 	c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	values, version, _ = stored(t, st, 1, 6)
 	if _, has := values[0]; has || version != nil || values[0xFFFC].El.Uint != 1 {
 		t.Fatalf("after delete and invalidation: %v version %v", values, version)
@@ -139,6 +141,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	c.erase()
 	c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil)
 	image.Unlock()
+	_ = p.writes.drain(t.Context())
 	if _, _, ok := stored(t, st, 1, 6); ok {
 		t.Fatal("an erased cache is still stored, or wrote again")
 	}
@@ -190,7 +193,7 @@ func TestCacheBuffered(t *testing.T) {
 	b.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(3))}, nil)
 	b.discard()
 	image.Unlock()
-	p.stop()
+	_ = p.stop(context.Background())
 	if values, _, _ := stored(t, st, 1, 6); values[1].El.Uint != 3 {
 		t.Fatal("stop did not flush")
 	}
@@ -247,7 +250,7 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		p.stop()
+		_ = p.stop(context.Background())
 	}()
 	select {
 	case <-stopped:
@@ -424,5 +427,5 @@ func TestFlushesAreSerialised(t *testing.T) {
 	if values[0].El.Bool {
 		t.Fatal("the older flush landed last")
 	}
-	p.stop()
+	_ = p.stop(context.Background())
 }

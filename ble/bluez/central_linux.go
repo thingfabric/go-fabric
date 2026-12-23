@@ -517,10 +517,10 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	}
 	c.mu.Unlock()
 	if closed {
-		return nil, errors.New("bluez: central closed")
+		return nil, ble.NotRetried(errors.New("bluez: central closed"))
 	}
 	if open {
-		return nil, fmt.Errorf("bluez: %s: a connection is already open", p.Address)
+		return nil, ble.NotRetried(fmt.Errorf("bluez: %s: a connection is already open", p.Address))
 	}
 	defer func() {
 		c.mu.Lock()
@@ -529,6 +529,7 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 	}()
 	cctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	_, err := call(cctx, c.bus, path, ifaceDevice+".Connect")
+	timedOut := cctx.Err() != nil && ctx.Err() == nil
 	cancel()
 	if err != nil && dbusName(err) != "org.bluez.Error.AlreadyConnected" {
 		// A Connect that ended without BlueZ's answer — the timeout, the
@@ -539,11 +540,17 @@ func (c *central) Connect(ctx context.Context, p ble.Peripheral) (ble.Connection
 		if name := dbusName(err); name == "" || name == "org.freedesktop.DBus.Error.NoReply" {
 			c.disconnectDevice(ctx, path)
 		}
+		if timedOut {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	conn, err := c.interview(ctx, path)
 	if err != nil {
 		c.disconnectDevice(ctx, path)
+		if errors.Is(err, ErrNoMatterService) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, ble.NotRetried(err)
+		}
 		return nil, err
 	}
 	return conn, nil
@@ -597,7 +604,7 @@ func (c *central) interview(ctx context.Context, path dbus.ObjectPath) (*connect
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
-		return nil, errors.New("bluez: central closed")
+		return nil, ble.NotRetried(errors.New("bluez: central closed"))
 	}
 	c.conns[path] = conn
 	c.mu.Unlock()

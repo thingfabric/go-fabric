@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 313,
+    "line": 315,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "effbe2151",
@@ -226,7 +226,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 343,
+    "line": 342,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "effbe2151",
@@ -236,7 +236,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 351,
+    "line": 350,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -285,7 +285,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 158,
+    "line": 160,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -303,7 +303,7 @@
   },
   {
     "file": "client/interaction/report.go",
-    "line": 88,
+    "line": 87,
     "citation": "ClientSubscriptionHandler.ts:89",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts",
     "identifier": "reportStarted",
@@ -483,7 +483,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 949,
+    "line": 972,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -767,7 +767,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 476,
+    "line": 477,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -776,7 +776,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 67,
+    "line": 69,
     "citation": "Peers.ts:869-881",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -786,7 +786,7 @@
   },
   {
     "file": "controller/client/reactions_test.go",
-    "line": 256,
+    "line": 265,
     "citation": "Peers.ts:945-947",
     "resolved": "packages/node/src/node/client/Peers.ts",
     "at": "effbe2151",
@@ -796,7 +796,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 498,
+    "line": 528,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -805,7 +805,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 522,
+    "line": 552,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -1175,7 +1175,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1361,
+    "line": 1343,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1215,7 +1215,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 535,
+    "line": 541,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",
@@ -1225,7 +1225,7 @@
   },
   {
     "file": "secure/sessionparams/sessionparams.go",
-    "line": 84,
+    "line": 83,
     "citation": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts:239-243",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",

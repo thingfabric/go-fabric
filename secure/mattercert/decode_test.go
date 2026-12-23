@@ -361,10 +361,10 @@ func TestDecode_IsNOC(t *testing.T) {
 	}
 }
 
-// TestDecode_SerialNumber21OctetsAccepted mirrors matter.js
-// OperationalBase.ts:44-57 generalVerify(), which tolerates a 21-octet
-// serial number (observed in the wild, e.g. some LG TVs) with only a
-// warning, not a rejection.
+// TestDecode_SerialNumber21OctetsAccepted: a serial number may have one byte
+// more than the specification allows, since devices with such certificates are
+// sold; it is logged. Mirrors matter.js OperationalBase.ts:59-84
+// (generalVerify).
 func TestDecode_SerialNumber21OctetsAccepted(t *testing.T) {
 	t.Parallel()
 	opts := makeRootCertOpts()

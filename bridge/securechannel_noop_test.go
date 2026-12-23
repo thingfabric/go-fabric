@@ -114,7 +114,9 @@ func TestResolveCaseHandler_ProviderReturningNilReturnsNoop(t *testing.T) {
 // one that returns nil, every PASE and CASE opcode that reaches a handler —
 // a Pake1 or Pake3 of a handshake that holds the PASE claim, a Sigma3 of a
 // begun record — fails with ErrPaseHandlerMissing or ErrCaseHandlerMissing,
-// leaves no Sigma1 record and sends no reply.
+// leaves no Sigma1 record and sends no reply. A PBKDFParamRequest without a
+// PASE provider reaches none: it is answered InvalidParameter
+// (TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam).
 func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 	t.Parallel()
 	for _, wiring := range []struct {
@@ -138,6 +140,9 @@ func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
 			{"Sigma1", mrp.SCOpcodeSigma1, ErrCaseHandlerMissing},
 			{"Sigma3", mrp.SCOpcodeSigma3, ErrCaseHandlerMissing},
 		} {
+			if wiring.name == "no provider" && tc.opcode == mrp.SCOpcodePBKDFParamRequest {
+				continue
+			}
 			t.Run(wiring.name+", "+tc.name, func(t *testing.T) {
 				t.Parallel()
 				inBubble(t, func(t *testing.T) {

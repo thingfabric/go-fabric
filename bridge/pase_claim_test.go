@@ -24,7 +24,7 @@ func newPaseClaimRig(t *testing.T) (*unsecuredRig, *clocktest.Fake) {
 	r := newUnsecuredRigOn(t, clk)
 	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
 		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		return a
 	})
 	provider.SetClock(clk)
@@ -212,7 +212,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a failure report of another initiator released the hold")
 		}
-		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, nil, mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil)
+		b.settleHandshake(route, HandshakeKey{InitiatorNodeID: 0x2222, ExchangeID: key.ExchangeID}, resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: failure}, nil, nil), nil)
 		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routes.unlock()

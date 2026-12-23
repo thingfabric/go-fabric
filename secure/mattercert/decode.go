@@ -58,7 +58,7 @@ var (
 	// Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/Noc.ts:20 (OperationalNodeIdError
 	// extends CertificateError) thrown at :86-88, at effbe2151.
-	ErrNonOperationalNodeID = errors.New("mattercert: NOC node id is not an operational node id")
+	ErrNonOperationalNodeID = errors.New("mattercert: the NOC names a node id no node can have")
 	// ErrUnsupportedAlgorithm is returned for non-ECDSA signatures or
 	// non-P-256 keys.
 	ErrUnsupportedAlgorithm = errors.New("mattercert: unsupported algorithm")
@@ -186,7 +186,7 @@ func Decode(raw []byte) (*Certificate, error) {
 	// (assertTlvSize, called first by Noc/Rcac/Icac/Vvsc.fromTlv): §6.1.3
 	// caps a Matter-TLV operational certificate at 400 bytes.
 	if len(raw) > MaxOperationalCertTLVBytes {
-		return nil, fmt.Errorf("%w: Matter-TLV operational certificate of %d bytes exceeds the %d byte limit",
+		return nil, fmt.Errorf("%w: the TLV certificate has %d bytes, more than %d are not taken",
 			ErrMalformed, len(raw), MaxOperationalCertTLVBytes)
 	}
 	cert := &Certificate{Raw: append([]byte(nil), raw...)}
@@ -221,8 +221,8 @@ func Decode(raw []byte) (*Certificate, error) {
 	// pass for one the issuer wrote. validateMandatory sees the others, and
 	// serves DER, which has these by its form. matter.js refuses a missing
 	// member (packages/types/src/tlv/TlvObject.ts:253-262 at effbe2151),
-	// connectedhomeip too (src/credentials/CHIPCertToX509.cpp:63, :68, :522,
-	// :529 at 043d5633).
+	// connectedhomeip too (src/credentials/CHIPCertToX509.cpp:63, CHIPCertToX509.cpp:68, CHIPCertToX509.cpp:522,
+	// CHIPCertToX509.cpp:529 at 043d5633).
 	for _, m := range []struct {
 		tag  uint8
 		name string
@@ -470,9 +470,9 @@ const (
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:37-50
 // at effbe2151): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
 // (:41; packages/types/src/tlv/TlvBoolean.ts:22-23), the extended key
-// usage a TlvArray(TlvUInt8) (:46; TlvArray.ts:73-74), a member given
+// usage a TlvArray(TlvUInt8) (definitions/operational.ts:46; TlvArray.ts:73-74), a member given
 // twice refused in an order-preserving list (TlvObject.ts:230-232), the
-// future extension a repeated field (:49).
+// future extension a repeated field (definitions/operational.ts:49).
 func decodeExtensions(d *tlv.Decoder) (CertificateExtensions, error) {
 	var ext CertificateExtensions
 	var seen uint8 // bit n: extension n (1..5) already read

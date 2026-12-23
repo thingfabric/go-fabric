@@ -342,7 +342,7 @@ func download(t *testing.T, responder *bdx.Responder, sessionID datatype.Session
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
 	ctx := context.Background()
-	m := bdx.NewMessenger(req, 5*time.Second)
+	m := bdx.NewMessenger(req, nil, 5*time.Second)
 	if _, _, err := m.Next(ctx, bdx.MessageReceiveAccept); err != nil {
 		t.Fatalf("ReceiveAccept: %v", err)
 	}

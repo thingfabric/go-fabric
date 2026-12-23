@@ -108,7 +108,7 @@ func TestRoundTripDerivesMatchingKeys(t *testing.T) {
 	verifier := testVerifier{}
 
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := NewResponder(respID, verifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -153,7 +153,7 @@ func TestTamperedSigma2EncryptedRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma2.Encrypted2[0] ^= 0x01
@@ -171,7 +171,7 @@ func TestTamperedResponderEphPubKeyRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	// Flip a byte in the X coordinate (offset 1..32 of the
@@ -193,7 +193,7 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, ipk)
 	verifier := testVerifier{}
 	initiator := newFixtureInitiator(t, initID, verifier, 1)
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	sigma1Bytes, _ := initiator.GenerateSigma1()
 	sigma2, _ := sigma2Of(responder.ProcessSigma1(sigma1Bytes))
 	sigma3Bytes, _ := initiator.ProcessSigma2Bytes(sigma2.Marshal())
@@ -213,7 +213,7 @@ func TestSigma3WithTamperedEncryptedRejected(t *testing.T) {
 func TestSigma1RejectsBadEphPoint(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	verifier := testVerifier{}
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 
 	badEph := make([]byte, EphPubKeySize)
 	badEph[0] = 0x05 // wrong prefix → off-curve
@@ -317,7 +317,7 @@ func TestProcessSigma2BeforeSigma1Fails(t *testing.T) {
 func TestProcessSigma3BeforeSigma1Fails(t *testing.T) {
 	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
 	verifier := testVerifier{}
-	responder := NewResponder(respID, verifier, 2)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 2})
 	if _, err := responder.ProcessSigma3(nil); !errors.Is(err, ErrSessionState) {
 		t.Fatalf("err=%v, want ErrSessionState", err)
 	}
@@ -399,7 +399,7 @@ func TestProcessSigma1ConcurrentReplayDeterministic(t *testing.T) {
 	verifier := testVerifier{}
 
 	initiator := newFixtureInitiator(t, initID, verifier, 0x1001)
-	responder := NewResponder(respID, verifier, 0x2001)
+	responder := NewResponder(ResponderConfig{Identity: respID, Verifier: verifier, SessionID: 0x2001})
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -568,8 +568,7 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 
 	// Responder seeded with idB (the wrong default) but with the
 	// resolver attached — should swap to idA on inbound.
-	respWrongDefault := NewResponder(idB, verifier, 0x2001)
-	respWrongDefault.SetIdentityResolver(resolver)
+	respWrongDefault := NewResponder(ResponderConfig{Identity: idB, Verifier: verifier, SessionID: 0x2001, Resolver: resolver})
 
 	if _, err := sigma2Of(respWrongDefault.ProcessSigma1(sigma1A)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
@@ -605,8 +604,7 @@ func TestResponder_MultiFabric_NoMatchIsRefused(t *testing.T) {
 		rootPub:    nil,
 	}
 
-	resp := NewResponder(idDefault, verifier, 0x3001)
-	resp.SetIdentityResolver(resolver)
+	resp := NewResponder(ResponderConfig{Identity: idDefault, Verifier: verifier, SessionID: 0x3001, Resolver: resolver})
 
 	init := newFixtureInitiator(t, idDefault, verifier, 0x4001)
 	sigma1, err := init.GenerateSigma1()

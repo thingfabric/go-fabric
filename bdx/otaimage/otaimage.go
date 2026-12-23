@@ -255,7 +255,7 @@ func NewDigest(digestType uint8) hash.Hash {
 
 // MaxHeaderSize is the largest header TLV ReadHeader accepts — chip's
 // kMaxHeaderSize (src/lib/core/OTAImageHeader.cpp:53 at 043d5633, checked
-// at :128 "Safety check against malicious headers"). matter.js has no cap
+// at OTAImageHeader.cpp:128 "Safety check against malicious headers"). matter.js has no cap
 // (OtaImageReader.ts:157-191 at effbe2151); an ahead-of-matter.js row in
 // notes/parity/by_design.md (W4-ctlint-07).
 const MaxHeaderSize = 1024

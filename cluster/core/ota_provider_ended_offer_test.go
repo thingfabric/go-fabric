@@ -33,7 +33,7 @@ func (f *otaFixture) otaScopeEnabled(t *testing.T, sessionID datatype.SessionID)
 		defer close(done)
 		f.bdx.HandleExchange(context.Background(), peer, bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
-	m := bdx.NewMessenger(req, 5*time.Second)
+	m := bdx.NewMessenger(req, nil, 5*time.Second)
 	_, _, err = m.Next(context.Background(), bdx.MessageReceiveAccept)
 	if err == nil {
 		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, otaScope, true)

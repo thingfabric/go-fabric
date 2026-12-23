@@ -6,6 +6,7 @@ package client_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -102,8 +104,8 @@ func TestReactionsNeedSubscription(t *testing.T) {
 // interleaving of issue #628. matter.js's #onShutdown and #onStartUp run
 // inside the report's awaited emit and see the subscription inactive by
 // construction; the Go reactions run on goroutines of their own, so each
-// needs the report's live flag. The gate holds every reaction until the
-// subscription is active.
+// needs the report's live flag. The case keeps the reactions the registry
+// has to the events and runs them once the subscription is active.
 func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -111,8 +113,10 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 		sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) { c.Logger = slog.New(logs) })
 		n := sr.reg.Get("peer1")
 		client.SetNewlyCommissioned(n)
-		release := make(chan struct{})
-		client.SetReactionGate(sr.reg, func(*client.Node, datatype.EventID) { <-release })
+		var late []func()
+		n.OnEvent(func(_ context.Context, e client.RecordedEvent) {
+			late = append(late, client.LateReaction(sr.reg, n, e))
+		})
 		if err := client.SaveSettingsAutoSubscribe(n); err != nil {
 			t.Fatal(err)
 		}
@@ -130,9 +134,14 @@ func TestReactionsOfReportBeforeSubscriptionHeldLate(t *testing.T) {
 		sr.reply(t, sub, im.InteractionModelProtocolID, im.OpcodeReportData, dataReport(t, 33, nil))
 		sr.reply(t, sub, im.InteractionModelProtocolID, im.OpcodeSubscribeResponse, subscribeResponse(t, 33))
 		waitUntil(t, "the subscription", n.SubscriptionActive)
-		close(release)
 		synctest.Wait()
 		client.WaitRegistry(sr.reg)
+		if len(late) != 3 {
+			t.Fatalf("%d reactions, want 3", len(late))
+		}
+		for _, react := range late {
+			react()
+		}
 		for _, want := range []string{"leave_ignored", "shutdown_ignored", "startup_ignored"} {
 			if !logs.has("matter.controller.client.registry." + want) {
 				t.Errorf("no %s", want)
@@ -308,6 +317,67 @@ func TestReactionShutDown(t *testing.T) {
 		client.WaitRegistry(sr.reg)
 		if len(sr.subs.Active()) != 1 || sr.reg.Size() != 1 {
 			t.Fatal("the shutdown closed the subscription or the node")
+		}
+	})
+}
+
+// TestLeaveObserversCanCallTheRegistry: the decommissioned and deleted
+// observers of a peer's leave run with nothing of the registry held: a
+// fabric operation on the leaving node is refused, its device gets a new
+// node, and Erase deletes it all, none of them waiting for the leave.
+func TestLeaveObserversCanCallTheRegistry(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sr := newScriptedRegistry(t, seedCommissioned(3), nil)
+		n := sr.reg.Get("peer1")
+		client.UpdateRecord(n, func(r *client.Record) { r.DeviceIdentifier = "CAFE" })
+		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 33)
+		var told []string
+		sr.reg.OnNodeDecommissioned(func(ctx context.Context, x *client.Node) {
+			told = append(told, "decommissioned "+x.ID())
+			if err := sr.reg.Decommission(ctx, x); !errors.Is(err, client.ErrClosed) {
+				t.Errorf("Decommission = %v", err)
+			}
+			again, err := sr.reg.ForDevice(ctx, discovery.Device{InstanceID: "CAFE"}, "")
+			if err != nil || again == n {
+				t.Errorf("ForDevice = %v, %v", again, err)
+			}
+			sr.reg.Erase(ctx)
+			if sr.reg.Size() != 0 {
+				t.Errorf("Erase left %d nodes", sr.reg.Size())
+			}
+		})
+		sr.reg.OnNodeDeleted(func(_ context.Context, x *client.Node) { told = append(told, "deleted "+x.ID()) })
+		sr.pushEvents(t, 33, leaveEvent(12, 3))
+		synctest.Wait()
+		client.WaitRegistry(sr.reg)
+		if want := []string{"decommissioned peer1", "deleted peer1", "deleted peer2"}; !slices.Equal(told, want) {
+			t.Fatalf("told %v, want %v", told, want)
+		}
+	})
+}
+
+// keptRows is a store that refuses to erase a node.
+type keptRows struct{ client.Store }
+
+func (keptRows) EraseNode(context.Context, string) error { return errors.New("the store is down") }
+
+// TestLeaveIsNotedBeforeTheDelete: when the delete of a node whose device
+// left fails, its rows say so, and a restart does not find it commissioned.
+func TestLeaveIsNotedBeforeTheDelete(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		sr := newScriptedRegistry(t, seedCommissioned(3), func(c *client.RegistryConfig) { c.Store = keptRows{c.Store} })
+		n := sr.reg.Get("peer1")
+		sr.subscribe(t, n, sr.imageWithOpCreds("ours"), 33)
+		sr.pushEvents(t, 33, leaveEvent(12, 3))
+		synctest.Wait()
+		client.WaitRegistry(sr.reg)
+		if sr.reg.Size() != 1 {
+			t.Fatal("the refused erase did not keep the node")
+		}
+		if left, err := client.StoredAsLeft(sr.store, "peer1"); err != nil || !left {
+			t.Fatalf("stored as left %v, %v", left, err)
 		}
 	})
 }

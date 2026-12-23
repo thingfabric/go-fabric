@@ -80,7 +80,7 @@ func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabric dataty
 			return false, fmt.Errorf("core: SetVIDVerificationStatement: identity: %w", err)
 		}
 		if len(id.ICAC) > 0 {
-			return false, spec.Errorf(contract.StatusInvalidCommand, "core: SetVIDVerificationStatement: a VVSC is only allowed without an ICAC")
+			return false, spec.Errorf(contract.StatusInvalidCommand, "core: SetVIDVerificationStatement: the fabric has an ICAC, so it takes no VVSC")
 		}
 	}
 	held, err := o.store.GetFabric(ctx, fabric)

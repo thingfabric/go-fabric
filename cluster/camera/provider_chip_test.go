@@ -3,10 +3,10 @@
 
 // WebRtcTransportProvider: a port of connectedhomeip
 // src/app/clusters/webrtc-transport-provider-server/tests/
-// TestWebRTCTransportProviderCluster.cpp at 6170af84, by meaning: the
-// attribute and session-table cases, all it has at that commit, which the
-// line numbers are of. The handler paths are in provider_rules_test.go.
-// MockWebRTCTransportProviderDelegate (:53-122) is mockProvider.
+// TestWebRTCTransportProviderCluster.cpp by meaning: the attribute
+// and session-table cases, all it had at 6170af84; the line numbers are at
+// 043d5633. The handler paths are in provider_rules_test.go.
+// MockWebRTCTransportProviderDelegate (TestWebRTCTransportProviderCluster.cpp:55-193) is mockProvider.
 package camera_test
 
 import (
@@ -102,7 +102,7 @@ func newProvider(t *testing.T, streams camera.StreamSource, edit ...func(*camera
 	return p, m
 }
 
-// TestProviderAttributes (:131-137): CurrentSessions and the globals.
+// TestProviderAttributes (TestWebRTCTransportProviderCluster.cpp:202-209): CurrentSessions and the globals.
 func TestProviderAttributes(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	if !slices.Contains(p.MatterDescribe().Attributes, wpdef.AttrCurrentSessions) {
@@ -110,7 +110,7 @@ func TestProviderAttributes(t *testing.T) {
 	}
 }
 
-// TestProviderCommands (:139-152): the five commands; the two responses
+// TestProviderCommands (TestWebRTCTransportProviderCluster.cpp:211-225): the five commands; the two responses
 // generated.
 func TestProviderCommands(t *testing.T) {
 	p, _ := newProvider(t, nil)
@@ -123,7 +123,7 @@ func TestProviderCommands(t *testing.T) {
 	}
 }
 
-// TestProviderCurrentSessionsAttribute (:154-162).
+// TestProviderCurrentSessionsAttribute (TestWebRTCTransportProviderCluster.cpp:227-236).
 func TestProviderCurrentSessionsAttribute(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	if len(p.Sessions()) != 0 {
@@ -131,7 +131,7 @@ func TestProviderCurrentSessionsAttribute(t *testing.T) {
 	}
 }
 
-// TestProviderSessionManagement (:164-177): removing an unknown session
+// TestProviderSessionManagement (TestWebRTCTransportProviderCluster.cpp:238-252): removing an unknown session
 // is safe.
 func TestProviderSessionManagement(t *testing.T) {
 	p, _ := newProvider(t, nil)
@@ -141,7 +141,7 @@ func TestProviderSessionManagement(t *testing.T) {
 	}
 }
 
-// TestProviderReadCurrentSessions (:179-197).
+// TestProviderReadCurrentSessions (TestWebRTCTransportProviderCluster.cpp:254-273).
 func TestProviderReadCurrentSessions(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), wpdef.AttrCurrentSessions)
@@ -151,7 +151,7 @@ func TestProviderReadCurrentSessions(t *testing.T) {
 	}
 }
 
-// TestProviderReadClusterRevision (:199-215).
+// TestProviderReadClusterRevision (TestWebRTCTransportProviderCluster.cpp:275-292).
 func TestProviderReadClusterRevision(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	v, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD)
@@ -161,7 +161,7 @@ func TestProviderReadClusterRevision(t *testing.T) {
 	}
 }
 
-// TestProviderReadUnsupportedAttribute (:217-233).
+// TestProviderReadUnsupportedAttribute (TestWebRTCTransportProviderCluster.cpp:294-311).
 func TestProviderReadUnsupportedAttribute(t *testing.T) {
 	p, _ := newProvider(t, nil)
 	if _, ok := p.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFF); ok {

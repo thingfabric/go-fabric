@@ -279,8 +279,8 @@ var (
 // GeneralDiagnosticsFeatures is the feature selection of a
 // GeneralDiagnostics server, matter.js GeneralDiagnosticsServer.with(…).
 type GeneralDiagnosticsFeatures struct {
-	// DataModelTest (DMTEST) adds PayloadTestRequest. It is mandatory above
-	// a MaxPathsPerInvoke of one ([GeneralDiagnostics.CheckDataModelTest]).
+	// DataModelTest (DMTEST) adds PayloadTestRequest. A node
+	// that takes several paths per invoke has to have it ([GeneralDiagnostics.CheckDataModelTest]).
 	DataModelTest bool
 }
 
@@ -293,8 +293,8 @@ type GeneralDiagnosticsConfig struct {
 	BootReason gendiagdef.BootReasonEnum
 	// Features is the feature selection — matter.js
 	// GeneralDiagnosticsServer.with(…). nil is matter.js's default
-	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52,
-	// "because we use MaxPathsPerInvoke > 1 by default"); a pointer to the
+	// selection, DataModelTest (GeneralDiagnosticsServer.ts:51-52): its
+	// node takes several paths per invoke; a pointer to the
 	// zero value selects none.
 	Features *GeneralDiagnosticsFeatures
 	// Clock is the clock the server counts its uptime on, from the
@@ -390,7 +390,7 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 	var key []byte
 	if !allZero(cfg.TestEnableKey) {
 		if len(cfg.TestEnableKey) != TestEnableKeySize {
-			return nil, fmt.Errorf("core: the test enable key must be %d bytes long, but it has %d", TestEnableKeySize, len(cfg.TestEnableKey))
+			return nil, fmt.Errorf("core: a test enable key is %d bytes, this one %d", TestEnableKeySize, len(cfg.TestEnableKey))
 		}
 		key = bytes.Clone(cfg.TestEnableKey)
 	}
@@ -472,13 +472,13 @@ func (g *GeneralDiagnostics) def() *specserver.Elements {
 func (g *GeneralDiagnostics) CheckDataModelTest(maxPathsPerInvoke uint16, logger *slog.Logger) error {
 	if g.noDataModelTest {
 		if maxPathsPerInvoke > 1 {
-			return fmt.Errorf("core: the DataModelTest feature is mandatory with a maxPathsPerInvoke of %d; select it with GeneralDiagnosticsFeatures.DataModelTest or set maxPathsPerInvoke to 1", maxPathsPerInvoke)
+			return fmt.Errorf("core: a node with a maxPathsPerInvoke of %d needs DataModelTest: set GeneralDiagnosticsFeatures.DataModelTest, or a maxPathsPerInvoke of 1", maxPathsPerInvoke)
 		}
 		return nil
 	}
 	if maxPathsPerInvoke == 1 && logger != nil {
 		logger.Info("matter.general_diagnostics.data_model_test_optional",
-			slog.String("reason", "The DataModelTest feature is enabled but is only required when maxPathsPerInvoke is greater than 1; disable it with GeneralDiagnosticsFeatures if you do not want to advertise it"))
+			slog.String("reason", "DataModelTest is selected on a node that takes one path per invoke and so does not need it; GeneralDiagnosticsFeatures without it leaves it out"))
 	}
 	return nil
 }
@@ -660,8 +660,8 @@ func (g *GeneralDiagnostics) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // elapsed time on the monotonic clock and on the wall clock — Go's
 // monotonic reading, like Time.nowUs, stops while the host is suspended,
 // and the wall clock folds the suspend back in — never below the highest
-// value already reported, so a backward wall-clock step (an NTP correction)
-// cannot lower it, and never negative.
+// value already reported, so setting the wall clock back does not lower it,
+// and never negative.
 func (g *GeneralDiagnostics) upTime() time.Duration {
 	now := g.clock.Now()
 	return g.upTimeFrom(now.Sub(g.startTime), now.Round(0).Sub(g.startTime.Round(0)))
@@ -728,14 +728,14 @@ func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.Att
 // test enable key (general-diagnostics.element.ts, "16" octets).
 const TestEnableKeySize = 16
 
-// assertEnableKey is the gate of both test commands, so they accept exactly
-// when TestEventTriggersEnabled reads true, before any handler runs —
+// assertEnableKey admits a test command, either of them, only while
+// TestEventTriggersEnabled reads true, before any handler runs —
 // matter.js GeneralDiagnosticsServer.ts #assertEnableKey (:213-222 at
 // effbe2151, before triggerTestEvent at :228; Core §11.12.7.1.1,
 // §11.12.7.4): ConstraintError while no key is configured (:214-216), for
 // an all-zero key (:217-219) and for a key that does not match
 // (:220-222). The comparison covers the whole key in constant time, and a
-// key of any length other than 16 bytes never matches (enableKeysMatch,
+// key that is shorter or longer than 16 bytes matches none (enableKeysMatch,
 // :107-111).
 func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 	want := g.testEnableKey
@@ -743,7 +743,7 @@ func (g *GeneralDiagnostics) assertEnableKey(cmd string, key []byte) error {
 	case want == nil:
 		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": test event triggers are disabled")
 	case allZero(key):
-		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key, all zeros")
+		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": an enable key of zeros is no key")
 	case len(key) != TestEnableKeySize || len(want) != TestEnableKeySize || subtle.ConstantTimeCompare(key, want) != 1:
 		return spec.Errorf(contract.StatusConstraintError, "core: GeneralDiagnostics %s", cmd+": invalid test enable key")
 	}
@@ -1022,8 +1022,8 @@ const (
 // InterfaceType and IsOperational follow matter.js's
 // GeneralDiagnosticsServer.ts #updateNetworkList at effbe2151. An entry's
 // type is the platform's type of the interface, else the root's network
-// type — Ethernet unless the root's NetworkCommissioning has the Wi-Fi or
-// Thread feature (`type: type ?? networkType`, :527; :477-494). This
+// type — Ethernet unless the root's NetworkCommissioning has the feature Wi-Fi
+// or Thread (`type: type ?? networkType`, :527; :477-494). This
 // module has no platform mapping of interfaces to types, so every entry
 // takes that fallback, the root's network type. matter.js on Node.js never
 // reaches it: its platform types every interface Ethernet unless the

@@ -5,9 +5,8 @@ package client
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"log/slog"
-	"slices"
 	"time"
 )
 
@@ -43,13 +42,13 @@ func (r *Registry) manageExpiration() {
 		return
 	}
 	if r.timer != nil {
-		if len(r.nodes) == 0 {
+		if len(r.held) == 0 {
 			r.timer.Stop()
 			r.timer = nil
 		}
 		return
 	}
-	if len(r.nodes) == 0 {
+	if len(r.held) == 0 {
 		return
 	}
 	r.timer = r.clock.AfterFunc(ExpirationInterval, r.onExpirationIntervalElapsed)
@@ -65,81 +64,64 @@ func (r *Registry) cancelExpiration() {
 	}
 }
 
-// onExpirationIntervalElapsed runs the cull under the mutex, logs its
-// error and re-arms the timer — Peers.ts:682-695, :755-757.
+// onExpirationIntervalElapsed runs the cull, logs its errors and re-arms
+// the timer — Peers.ts:682-695, :755-757.
 func (r *Registry) onExpirationIntervalElapsed() {
-	r.mu.Lock()
-	closed := r.closed
-	r.mu.Unlock()
-	if closed {
-		return
+	if err := r.cull(r.ctx); err != nil {
+		r.log.Warn("matter.controller.client.registry.cull_failed", slog.Any("err", err))
 	}
-	func() {
-		r.op.Lock()
-		defer r.op.Unlock()
-		if err := r.cull(r.ctx); err != nil {
-			r.log.Warn("matter.controller.client.registry.cull_failed", slog.Any("err", err))
-		}
-		r.mu.Lock()
-		r.timer = nil
-		r.mu.Unlock()
-	}()
+	r.mu.Lock()
+	r.timer = nil
+	r.mu.Unlock()
 	r.manageExpiration()
 }
 
-// cull is Peers.#cullExpiredNodesAndAddresses (Peers.ts:697-758), per
-// node: a closing node or one with a fabric operation is skipped
-// (:702-707); nothing changes without addresses or for a commissioned
-// node with exactly one (:715-718); expired addresses go, one without a
-// discovery time stays (:720-728); an uncommissioned node with no address
-// left, or past its own lifespan, is deleted (:730-736); a commissioned
-// node whose every address expired keeps the freshest ones (:738-748);
-// the list is written back when it shrank (:750-753).
+// cull is Peers.#cullExpiredNodesAndAddresses (Peers.ts:697-758): each
+// node in turn. A node whose delete fails does not keep the others from
+// their turn; the errors come back joined.
 func (r *Registry) cull(ctx context.Context) error {
 	now := r.clock.Now()
-	for _, n := range r.Nodes() {
-		if n.isClosing() || r.operationOf(n) != nil {
-			continue
-		}
-		rec := n.Record()
-		addresses := rec.Addresses
-		commissioned := rec.PeerAddress != nil
-		if addresses == nil || (commissioned && len(addresses) == 1) {
-			continue
-		}
-		kept := make([]NetworkAddress, 0, len(addresses))
-		for _, a := range addresses {
-			if exp, ok := expirationOf(a.DiscoveredAt, a.TTL); !ok || exp.After(now) {
-				kept = append(kept, a)
-			}
-		}
-		if !commissioned {
-			exp, _ := expirationOf(rec.DiscoveredAt, rec.TTL) // zero without a discovery time: expired (`?? 0`, Peers.ts:732)
-			if len(kept) == 0 || !exp.After(now) {
-				if err := r.deleteNode(ctx, n, nil); err != nil {
-					return err
-				}
-				continue
-			}
-		}
-		if commissioned && len(addresses) > 0 && len(kept) == 0 {
-			var freshest time.Time
-			for _, a := range addresses {
-				if exp, _ := expirationOf(a.DiscoveredAt, a.TTL); exp.After(freshest) {
-					freshest = exp
-				}
-			}
-			for _, a := range addresses {
-				if exp, _ := expirationOf(a.DiscoveredAt, a.TTL); exp.Equal(freshest) {
-					kept = append(kept, a)
-				}
-			}
-		}
-		if len(kept) != len(addresses) {
-			n.warnUnsaved(n.updateRecord(func(rec *Record) { rec.Addresses = kept })) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		}
+	entries := r.entries()
+	errs := make([]error, 0, len(entries))
+	for _, h := range entries {
+		errs = append(errs, r.cullNode(ctx, h, now))
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+// cullNode drops the expired addresses of h's node, or deletes the node: a
+// closing node or one with a fabric operation is skipped, one that expired
+// ([unexpired]) is deleted. It looks at the record inside its claim, so a device
+// sighted before that ([Registry.ForDevice]) keeps its node, and one
+// sighted after it waits for the answer.
+func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
+	n := h.node
+	if n.isClosing() {
+		return nil
+	}
+	release := r.claimIdle(h)
+	if release == nil {
+		return nil
+	}
+	kept, expired := unexpired(n.Record(), now)
+	if !expired {
+		if kept != nil {
+			n.warnUnsaved(n.updateRecord(ctx, func(rec *Record) {
+				if kept, _ := unexpired(*rec, now); kept != nil {
+					rec.Addresses = kept
+				}
+			}))
+		}
+		release()
+		return nil
+	}
+	r.decide(h)
+	dropped, err := r.deleteNode(ctx, n, nil)
+	release()
+	if dropped {
+		tellDeleted(ctx, n)
+	}
+	return err
 }
 
 // ForDevice is the node of a device the scanner found, created when the
@@ -165,77 +147,108 @@ func (r *Registry) cull(ctx context.Context) error {
 // the node with [ErrNotPersisted]; it is in the registry all the same.
 func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, error) {
 	for {
-		n, op, err := r.findOrCreate(ctx, d, id)
-		if op == nil {
-			return n, err // a node with ErrNotPersisted is returned too
+		c := &creation{id: id, device: d.InstanceID}
+		n, release, err := r.reserve(ctx, c, func() (*Node, <-chan struct{}) { return r.find(d.InstanceID) })
+		if err != nil {
+			return nil, err
 		}
-		select {
-		case <-op.done:
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		if n == nil {
+			n, err := r.createFor(ctx, c.id, d)
+			release()
+			return n, err
+		}
+		now := r.clock.Now()
+		perr := n.updateRecord(ctx, func(rec *Record) { rec.applyDevice(&d, now) })
+		// The cull may have looked at the node before the sighting was in
+		// its record: then the search is made again.
+		gone, undecided := r.departing(n)
+		switch {
+		case gone:
+		case undecided == nil:
+			return n, perr // a node with ErrNotPersisted is returned too
+		default:
+			if err := until(ctx, undecided); err != nil {
+				return nil, err
+			}
 		}
 	}
 }
 
-// findOrCreate is one search of ForDevice under the registry's operation
-// mutex, so two sightings of one device find or create one node: matter.js
-// runs factory.find and factory.create in one turn of its event loop
-// (Peers.ts:377-395 at effbe2151), a second forDescriptor finding the node
-// the first created. A match under decommission is returned as the
-// operation to wait for.
-func (r *Registry) findOrCreate(ctx context.Context, d Device, id string) (*Node, *fabricOp, error) {
-	r.op.Lock()
-	defer r.op.Unlock()
-	if n := r.find(d.InstanceID); n != nil {
-		if op := r.operationOf(n); op != nil && op.kind == opDecommission {
-			return nil, op, nil
-		}
-		now := r.clock.Now()
-		perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-		return n, nil, perr
-	}
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil, nil, ErrClosed
-	}
-	if id == "" {
-		id = r.allocateIDLocked()
-	} else if slices.ContainsFunc(r.nodes, func(n *Node) bool { return n.ID() == id }) {
-		r.mu.Unlock()
-		return nil, nil, fmt.Errorf("%w: id %q is taken", ErrConfig, id)
-	} else {
-		// A caller-chosen id is reserved as a stored one is, so the
-		// counter never hands it to a second node (review II,
-		// R2-P1-ctl-01; ahead of matter.js, whose Peers.ts:976 takes
-		// options.id and whose ClientNodeStores.ts:77-81 allocateId
-		// reserves no preassigned id, at effbe2151; by_design
-		// BD-Matter-ReservedLocalIDs).
-		r.reserveID(id)
-	}
-	r.mu.Unlock()
-	n, err := r.build(ctx, id, nil)
+// createFor builds the node of a device the registry has none for.
+func (r *Registry) createFor(ctx context.Context, id string, d Device) (*Node, error) {
+	h, err := r.build(ctx, id, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	now := r.clock.Now()
-	perr := n.updateRecord(func(rec *Record) { rec.applyDevice(&d, now) }) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	r.add(n)
-	return n, nil, perr
+	perr := h.node.updateRecord(ctx, func(rec *Record) { rec.applyDevice(&d, now) })
+	r.add(h)
+	return h.node, perr
 }
 
 // find is Factory.find with RemoteDescriptor.is: the first node (not
-// closing) whose record has the non-empty device identifier. The
-// peer-address branch of RemoteDescriptor.is (:38-40) needs both sides to
-// have one, and a Device has none, so it never applies here.
-func (r *Registry) find(deviceIdentifier string) *Node {
+// closing, not on its way out) whose record has the non-empty device
+// identifier. For a node under decommission, or one the cull looks at, it
+// answers with the end of that instead. The peer-address branch of
+// RemoteDescriptor.is (:38-40) needs both sides to have one, and a Device
+// has none, so it never applies here.
+func (r *Registry) find(deviceIdentifier string) (n *Node, undecided <-chan struct{}) {
 	if deviceIdentifier == "" {
-		return nil
+		return nil, nil
 	}
 	for _, n := range r.Nodes() {
-		if !n.isClosing() && n.Record().DeviceIdentifier == deviceIdentifier {
-			return n
+		if n.isClosing() || n.Record().DeviceIdentifier != deviceIdentifier {
+			continue
+		}
+		gone, undecided := r.departing(n)
+		switch {
+		case gone:
+			continue
+		case undecided != nil:
+			return nil, undecided
+		}
+		return n, nil
+	}
+	return nil, nil
+}
+
+// unexpired are the addresses rec keeps at now, nil when it keeps them all;
+// expired reports a node that goes. An address without a discovery time
+// stays. A node not commissioned goes with its last address or at the end
+// of its own lifespan; a commissioned one with a single address keeps it,
+// and one whose addresses all expired keeps the freshest. Mirrors the part
+// of Peers.#cullExpiredNodesAndAddresses that looks at one node
+// (Peers.ts:697-758 at effbe2151).
+func unexpired(rec Record, now time.Time) (kept []NetworkAddress, expired bool) {
+	commissioned := rec.PeerAddress != nil
+	if rec.Addresses == nil || (commissioned && len(rec.Addresses) == 1) {
+		return nil, false
+	}
+	var freshest time.Time
+	for _, a := range rec.Addresses {
+		exp, ok := expirationOf(a.DiscoveredAt, a.TTL)
+		if !ok || exp.After(now) {
+			kept = append(kept, a)
+		}
+		if exp.After(freshest) {
+			freshest = exp
 		}
 	}
-	return nil
+	if !commissioned {
+		exp, _ := expirationOf(rec.DiscoveredAt, rec.TTL) // zero without a discovery time: expired (`?? 0`, Peers.ts:732)
+		if len(kept) == 0 || !exp.After(now) {
+			return nil, true
+		}
+	}
+	if len(kept) == 0 {
+		for _, a := range rec.Addresses {
+			if exp, _ := expirationOf(a.DiscoveredAt, a.TTL); exp.Equal(freshest) {
+				kept = append(kept, a)
+			}
+		}
+	}
+	if len(kept) == len(rec.Addresses) {
+		return nil, false
+	}
+	return kept, false
 }

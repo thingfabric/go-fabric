@@ -32,10 +32,9 @@ const (
 	TransportTCPServer uint16 = 1 << 2
 )
 
-// MinTCPSpecificationVersion is the first specification version whose
-// peers may be offered TCP: matter.js SessionParameters.ts:17
-// (MIN_TCP_SPEC_VERSION = 0x01050000) clears the transport bits of a peer
-// below it (:50-54, "TCP is only honored for Matter 1.5.0+ peers").
+// MinTCPSpecificationVersion is 1.5.0: the transports an older peer states are
+// not used (MIN_TCP_SPEC_VERSION, SessionParameters.ts:23, applied at
+// SessionParameters.ts:60-63).
 const MinTCPSpecificationVersion uint32 = 0x01050000
 
 // DefaultMaxTCPMessageSize is matter.js's fallback for
@@ -109,11 +108,10 @@ func (p Parameters) SupportsTCP() bool {
 	return p.SupportedTransports&(TransportTCPClient|TransportTCPServer) != 0
 }
 
-// EffectiveTransports is the SupportedTransports bitmap a reader may act
-// on: the stated bits with TCP cleared when the peer's
-// SpecificationVersion is below Matter 1.5.0 or unknown (SessionParameters.ts:49-56
-// — "clear it for older or unknown spec versions so supportedTransports is
-// the single source of truth for transport selection").
+// EffectiveTransports is what a peer's SupportedTransports is worth: nothing
+// of TCP below MinTCPSpecificationVersion, also where the peer states no
+// version. A caller that chooses a transport asks this and not the field.
+// Mirrors matter.js SessionParameters.ts:56-63.
 func (p Parameters) EffectiveTransports() uint16 {
 	if p.SpecificationVersion < MinTCPSpecificationVersion {
 		return p.SupportedTransports &^ (TransportTCPClient | TransportTCPServer)

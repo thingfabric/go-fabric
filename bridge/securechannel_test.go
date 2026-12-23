@@ -841,12 +841,13 @@ func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 }
 
 // TestHandlePase_MissingHandler_NoStatusReport verifies that
-// ErrPaseHandlerMissing (no handler wired) does NOT trigger a StatusReport
-// attempt.
+// ErrPaseHandlerMissing (the acceptor made no handler) does NOT trigger a
+// StatusReport attempt.
 func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t) // no handler wired
+		b := newStartedBridge(t)
+		b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return nil })
 		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 		if !errors.Is(err, ErrPaseHandlerMissing) {
@@ -904,12 +905,14 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	ipk := newCaseTestIPK(t)
 	id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	sigma1, secret, rid := buildResumeSigma1(t)
-	responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
-	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-	a = NewCaseAdapter(responder)
-	a.SetOnEstablished(func(sigma.Established) error {
+	responder := sigma.ResponderConfig{
+		Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		Resumption: &fakeResumptionStore{id: rid, secret: secret},
+	}
+	a = NewCaseAdapter(CaseConfig{Responder: responder})
+	a.setOnEstablished(func(sigma.Established) error {
 		a.mu.Lock()
-		a.established, a.establishedSessionID = true, datatype.SessionID(other)
+		a.stage, a.session = caseEstablished, datatype.SessionID(other)
 		a.mu.Unlock()
 		return nil
 	})
@@ -996,12 +999,12 @@ func TestSigma3StepKeepsTheParamsItTook(t *testing.T) {
 	t.Parallel()
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}
 	h := &paramsThenOtherHandler{params: own}
-	step := &sigma3Step{handler: h}
-	if _, err := processSigma3With(h, []byte{0x15, 0x18}, step); err != nil {
+	res, err := caseStepperOf(h).step(caseAwaitSigma3, []byte{0x15, 0x18})
+	if err != nil {
 		t.Fatal(err)
 	}
 	h.set(&sessionparams.Parameters{SessionIdleInterval: 5000})
-	if got := step.PeerSessionParams(); got != own {
+	if got := res.peer; got != own {
 		t.Fatalf("the Sigma3 step paces its reply by %+v, want the %+v it took", got, own)
 	}
 }
@@ -1013,15 +1016,25 @@ func TestSigma3StepKeepsTheParamsItTook(t *testing.T) {
 func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 	t.Parallel()
 	const sid, other = 0x4242, 0x5151
-	a := &CaseAdapter{}
-	a.established, a.establishedSessionID = true, other
-	step := &sigma3Step{handler: a}
-	step.outcome = sigma3Established
-	step.sessionID, step.named = sid, true
-	got, id := sigma3EstablisherOf(step)
-	if got != a || id != sid {
-		t.Fatalf("establisher %p names session %#x, want %p with the step's %#x", got, id, a, uint16(sid))
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		a := NewCaseAdapter(CaseConfig{})
+		a.stage, a.session = caseEstablished, other
+		var completed []datatype.SessionID
+		a.setOnCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
+		hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3303)
+		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
+			return stepResult{
+				reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()},
+				outcome: stepEstablished, session: sid, adapter: a,
+			}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(completed) != 1 || completed[0] != sid {
+			t.Fatalf("sessions completed %#x, want the step's %#x alone", completed, uint16(sid))
+		}
+	})
 }
 
 // TestSigma1StepKeepsWhatItTook (R4-sec-4401): a Sigma1 step of a handler
@@ -1031,15 +1044,15 @@ func TestSigma1StepKeepsWhatItTook(t *testing.T) {
 	t.Parallel()
 	own := &sessionparams.Parameters{SessionIdleInterval: 300}
 	h := &paramsThenOtherHandler{params: own}
-	step := &sigma1Step{handler: h}
-	if _, err := processSigma1With(h, []byte{0x15, 0x18}, step); err != nil {
+	res, err := caseStepperOf(h).step(caseAwaitSigma1, []byte{0x15, 0x18})
+	if err != nil {
 		t.Fatal(err)
 	}
 	h.set(&sessionparams.Parameters{SessionIdleInterval: 5000})
-	if got := step.PeerSessionParams(); got != own {
+	if got := res.peer; got != own {
 		t.Fatalf("the Sigma1 step paces its reply by %+v, want the %+v it took", got, own)
 	}
-	if sid, ok := step.establishedSession(); ok {
-		t.Fatalf("a Sigma1 answered with Sigma2 names session %#x as established", sid)
+	if res.outcome != stepAdvanced || res.session != 0 {
+		t.Fatalf("a Sigma1 answered with Sigma2: outcome %d, session %#x; want advanced, none", res.outcome, res.session)
 	}
 }

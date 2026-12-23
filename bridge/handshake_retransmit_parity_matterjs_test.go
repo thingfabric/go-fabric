@@ -69,7 +69,7 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 					return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 				}
 				before := time.Now()
-				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, "sigma1", process, tc.handler); err != nil {
+				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(process, tc.handler)); err != nil {
 					t.Fatalf("handleCase: %v", err)
 				}
 				after := time.Now()
@@ -133,7 +133,7 @@ func TestHandshakeRetransmitClampsUnauthenticatedIntervals(t *testing.T) {
 	stated := &sessionparams.Parameters{
 		SessionIdleInterval: 0xFFFFFFFF, SessionActiveInterval: 0xFFFFFFFF,
 	}
-	peerTiming := handshakePeerTimingOf(paramsCaseHandler{params: stated}, rx)
+	peerTiming := handshakePeerTimingOf(stated, rx)
 	bound := time.Duration(sessionparams.MaxUnauthenticatedInterval) * time.Millisecond
 	if got := peerTiming.base(rx); got != bound {
 		t.Fatalf("active base %v, want the bound %v", got, bound)

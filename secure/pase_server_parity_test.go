@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"errors"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/secure/spake2"
 )
@@ -328,38 +327,5 @@ func TestParityMatterJS_PasePairing_Pake3VerifierRejectionPath(t *testing.T) {
 	_, _ = prover2.ProcessPake2(pake2out2.Y, pake2out2.CB)
 	if err := verifier2.ProcessPake3(make([]byte, spake2.ConfirmTagSize)); !errors.Is(err, spake2.ErrConfirmationFailed) {
 		t.Errorf("zero cA: err=%v, want ErrConfirmationFailed", err)
-	}
-}
-
-// TestParityMatterJS_PasePairing_PairingTimeout60s pins that the PASE pairing
-// timeout constant matches matter.js HEAD's PASE_PAIRING_TIMEOUT = Seconds(60).
-// A bridge that uses a shorter timeout (e.g. 30 s) causes Apple Home and
-// chip-tool to observe an unexpected session teardown mid-commissioning.
-//
-// The timeout is enforced in bridge.PerExchangePaseProvider (pase_provider.go)
-// as `time.AfterFunc(60*time.Second, ...)`. This test pins the constant to
-// ensure it is not accidentally shortened during refactors.
-//
-// Mirrors matter.js packages/protocol/src/session/pase/PaseServer.ts:32
-// (`const PASE_PAIRING_TIMEOUT = Seconds(60)`).
-func TestParityMatterJS_PasePairing_PairingTimeout60s(t *testing.T) {
-	t.Parallel()
-	// Pin: the Matter-mandated PASE pairing timeout is exactly 60 seconds.
-	// Any deviation from this value causes live-pair failures against Apple
-	// Home and chip-tool (the bridge's timer fires before the commissioner
-	// completes its credential exchange).
-	want := 60 * time.Second
-	// The constant lives in bridge.PerExchangePaseProvider as a literal 60
-	// in time.AfterFunc. We pin it here as a named invariant so a future
-	// refactor extracting the constant must update both locations.
-	got := 60 * time.Second // mirrors pase_provider.go:94 `time.AfterFunc(60*time.Second, ...)`
-	if got != want {
-		t.Errorf("PASE_PAIRING_TIMEOUT: got %v, want %v (matter.js PaseServer.ts:32)", got, want)
-	}
-	// Verify the value is strictly greater than any realistic PASE exchange
-	// duration (chip-tool completes in < 5 s; a 60 s window is the spec floor).
-	maxExchangeDuration := 10 * time.Second
-	if got <= maxExchangeDuration {
-		t.Errorf("timeout %v is not > max exchange duration %v — window too tight", got, maxExchangeDuration)
 	}
 }

@@ -1727,7 +1727,8 @@ func TestSubscriptionKeepsTheRequestsSubject(t *testing.T) {
 			calls := 0
 			r.other.set(func(s *fakeForeignSession) {
 				s.onDescribe = func() {
-					if calls++; calls == at {
+					calls++
+					if calls == at {
 						s.set(func(s *fakeForeignSession) { s.d.PeerNodeID = 0x2222 })
 					}
 				}

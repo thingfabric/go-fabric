@@ -17,7 +17,7 @@ import (
 // (packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151);
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
 // session is established (src/app/server/CommissioningWindowManager.cpp:263
-// and :603-613 at 043d5633); review II, R2-P3-pase-01.
+// and CommissioningWindowManager.cpp:603-613 at 043d5633); review II, R2-P3-pase-01.
 func TestSecondPASESessionRefusedWhileOneExists(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

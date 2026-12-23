@@ -80,7 +80,7 @@ func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
 	record := collectorRequest{Num: 9, Mode: 3, Modes: []uint8{3, 0}}
 	t.Run("with an error collector", func(t *testing.T) {
 		t.Parallel()
-		t.Run("records the errors of every member instead of stopping at the first", func(t *testing.T) { // :82-94
+		t.Run("records the errors of every member instead of stopping at the first", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:82-94
 			t.Parallel()
 			errs := specserver.RequestErrorsForTests(inst, 0, record)
 			got := make([]string, 0, len(errs))
@@ -92,7 +92,7 @@ func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
 				t.Errorf("errors %q, want %q", got, want)
 			}
 		})
-		t.Run("throws the first error without a collector", func(t *testing.T) { // :96-98
+		t.Run("throws the first error without a collector", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:96-98
 			t.Parallel()
 			if got := errorClass(inst.CheckRequest(0, record, nil)); got != "ConstraintError" {
 				t.Errorf("first error %s, want ConstraintError", got)

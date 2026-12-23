@@ -28,9 +28,9 @@ var _ contract.FabricScopedState = (*DoorLockServer)(nil)
 // schedule is removed, no LockUserChange event is emitted — so a later
 // fabric given the same index is no creator of them. Mirrors
 // connectedhomeip src/app/clusters/door-lock-server/CodegenIntegration.cpp
-// at 043d5633: DoorLockServer::OnFabricRemoved (:1495-1524) runs
-// clearFabricFromUsers (:2188-2233; an Available slot is skipped,
-// :2206-2210) and clearFabricFromCredentials (:3304-3397; a
+// at 043d5633: DoorLockServer::OnFabricRemoved (CodegenIntegration.cpp:1495-1524) runs
+// clearFabricFromUsers (CodegenIntegration.cpp:2188-2233; an Available slot is skipped,
+// CodegenIntegration.cpp:2206-2210) and clearFabricFromCredentials (CodegenIntegration.cpp:3304-3397; a
 // credential this server stores is occupied). matter.js
 // keeps the index: DoorLockServer.ts reacts to no fabric's deletion at
 // effbe2151 (BD-Matter-DoorLock-CreatorFabricIndexCleared). The error is the

@@ -317,7 +317,7 @@ func (g *GeneralCommissioning) AttachCommissioningSessions(s contract.Commission
 // fabric, disarms the fail-safe and then posts the commissioning-complete
 // event
 // (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545,
-// :559-560 at 043d5633).
+// GeneralCommissioningCluster.cpp:559-560 at 043d5633).
 //
 // The callbacks run inline on the invoke's goroutine, without the
 // cluster's lock, in registration order; a callback that panics is logged
@@ -704,7 +704,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		g.mu.Unlock()
 		return gencommdef.CommissioningCompleteResponse{
 			ErrorCode: gencommdef.CommissioningErrorInvalidAuthentication,
-			DebugText: "Command must be executed over CASE session.",
+			DebugText: "CommissioningComplete needs a CASE session.",
 		}, nil, nil
 	}
 	// Armed and not due: a deadline that passed between the settle and
@@ -927,7 +927,7 @@ func (g *GeneralCommissioning) FailSafeFabric() (fabricIndex datatype.FabricInde
 
 // FailSafeArmedFor is connectedhomeip's
 // FailSafeContext::IsFailSafeArmed(accessingFabricIndex)
-// (src/app/FailSafeContext.h:79-82, :95-99 at 043d5633) over a fail-safe
+// (src/app/FailSafeContext.h:79-82, FailSafeContext.h:95-99 at 043d5633) over a fail-safe
 // port, for the subject s of a command: armed, and armed for the fabric
 // s holds a fail-safe from ([failSafeHolder]) — a PASE session before
 // AddNOC matches a window armed over PASE. A subject that holds none, and

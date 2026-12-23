@@ -450,11 +450,11 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoSt
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
 // at effbe2151 (#remainingCapacityForFabric, #4963), which AddScene
-// (:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (:479) read
+// (ScenesManagementServer.ts:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (ScenesManagementServer.ts:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
-// asserts. A change by one fabric moves the others' capacity
-// (:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
+// asserts. When one fabric adds or removes, the others' capacity moves
+// (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
 // reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)
@@ -895,7 +895,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// src/app/clusters/scenes-server/ScenesManagementCluster.cpp:425-436
 		// at 043d5633 (the FabricSceneInfo encoder returns the scene
 		// table's GetRemainingCapacity error) and
-		// src/app/storage/FabricTableImpl.ipp:578-581, :596-597 (a storage
+		// src/app/storage/FabricTableImpl.ipp:578-581, FabricTableImpl.ipp:596-597 (a storage
 		// error is returned; only NOT_FOUND reads as an empty fabric).
 		// matter.js models no unloaded table.
 		if !st.isLoaded() {
@@ -1055,7 +1055,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// which a group message, answered by no response, cannot tell apart —
 	// either way nothing changes.
 	if contract.SubjectOf(ctx).IsGroup() && slices.Contains(cmd.groups, 0) {
-		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: GroupID cannot be 0 in a group message")
+		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: ScenesManagement: a group message with GroupID 0")
 	}
 	// A table the store did not load answers every scene command with
 	// FAILURE until a load succeeds: a command on the empty table would

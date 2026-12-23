@@ -210,9 +210,9 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 
 		for range paseMaxErrors {
@@ -271,8 +271,8 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		// The configured acceptor the restore closure re-attaches — the shape
 		// of matter_verifier_installer.go's restore, which calls
 		// bridge.attachSharedPaseHandler(configured) on window close.
-		configured := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		configured.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		configured := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		configured.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		b.attachSharedPaseHandler(configured)
 
 		w := openedWindow(t, b)
@@ -314,9 +314,9 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
 		b.attachSharedPaseHandler(a)
 
 		const firstExchange = uint16(11)

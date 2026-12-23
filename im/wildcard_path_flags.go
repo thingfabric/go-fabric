@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package im
 
@@ -152,9 +152,9 @@ type wildcardSkip struct {
 	covers func(q ElementQualities, p ConcreteAttributePath) bool
 }
 
-// wildcardSkips are the classes of Core §8.9.2.5. FeatureMap and
-// ClusterRevision are no class of the global attributes' flag, which means the
-// three lists.
+// wildcardSkips are the classes of the flags. The global attributes' flag means
+// the three lists, not FeatureMap and ClusterRevision, as matter.js gives it
+// (packages/node/src/node/integration/ProtocolService.ts:477-486 at effbe2151).
 var wildcardSkips = []wildcardSkip{
 	{WildcardSkipRootNode, func(_ ElementQualities, p ConcreteAttributePath) bool { return p.Endpoint == 0 }},
 	{WildcardSkipGlobalAttributes, func(_ ElementQualities, p ConcreteAttributePath) bool {

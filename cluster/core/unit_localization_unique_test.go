@@ -12,8 +12,7 @@ import (
 )
 
 // TestUnitLocalizationRefusesADuplicateUnit (review II, R2-P6-err-1268):
-// SupportedTemperatureUnits holds each unit once — the model's text "Each
-// entry in the list shall be unique" (matter.js
+// SupportedTemperatureUnits holds each unit once, by the model's text (matter.js
 // unit-localization.resource.ts:43-45 at effbe2151) — so a configuration
 // with a duplicate is refused at construction.
 func TestUnitLocalizationRefusesADuplicateUnit(t *testing.T) {

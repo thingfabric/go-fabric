@@ -5,7 +5,7 @@
 // src/app/clusters/chime-server/tests/TestChimeCluster.cpp at 043d5633, by
 // meaning. chip's ClusterTester reads, writes and invokes the cluster
 // directly; here the server's MatterRead, MatterWrite and MatterInvoke do,
-// the MockChimeDelegate (:40-81) is mockChime, and chip's dirty list is the
+// the MockChimeDelegate (TestChimeCluster.cpp:40-81) is mockChime, and chip's dirty list is the
 // server's change notification.
 package camera_test
 
@@ -260,8 +260,8 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 
 // TestChimePlayRules holds the PlayChimeSound rules no chip test checks:
 // an unknown ChimeID is NOT_FOUND (ChimeCluster.cpp:271-277), a given one
-// plays instead of SelectedChime (:279), and a sound that started emits
-// ChimeStartedPlaying with its id (:283-303).
+// plays instead of SelectedChime (ChimeCluster.cpp:279), and a sound that started emits
+// ChimeStartedPlaying with its id (ChimeCluster.cpp:283-303).
 func TestChimePlayRules(t *testing.T) {
 	m := newMockChime()
 	c := newChime(t, m, func(cfg *camera.ChimeConfig) { cfg.SelectedChime = 1 })

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package bridge
 
@@ -213,12 +213,12 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst net.Addr, sess *channel
 
 // unbind forgets the route of secure session sid, which is
 // closing or closed. When the route is a connection and sid was the last
-// session bound to it, the connection is closed — a port of
-// matter.js ExchangeManager.ts:748-755 at effbe2151
-// #closeTcpChannelIfLastSession, scheduled from :770-788 #deleteSession
-// for every session whose transport channel is TCP. matter.js recounts the
-// live sessions on the channel (#sessionsOnChannel, :708-722); the bridge
-// keeps the count
+// session bound to it, the connection is closed, as matter.js
+// closes it (packages/protocol/src/protocol/ExchangeManager.ts:748-755 at
+// effbe2151, #closeTcpChannelIfLastSession, scheduled from #deleteSession
+// ExchangeManager.ts:770-788 for every session whose transport channel is TCP).
+// matter.js recounts the live sessions on the channel (#sessionsOnChannel,
+// ExchangeManager.ts:708-722); the bridge keeps the count
 // on the route instead. The 10 s first-message timer of the listener is
 // not involved: it covers only a connection that never carried a message.
 //

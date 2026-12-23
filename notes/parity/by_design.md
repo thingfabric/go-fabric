@@ -2010,7 +2010,7 @@ implementation wave.
 
 ### BD-Matter-PASE-EstablishedSessionGate — withdrawn: no new PASE exchange is accepted while a PASE session exists that is not closing
 
-**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `operational.Manager.PASESessionIDs`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
+**Withdrawn 2026-11-14 (review II, R2-P3-pase-01, R2-P3-lan-dev-04): no divergence any more.** The entry recorded that the bridge's only gate was the handshake in flight, so that a PBKDFParamRequest after an established PASE session was accepted, and called the gap defence in depth; that reasoning was about a second window, not about a second PASE session on one window, and goes with the gap. The module now does what both references do. The bridge accepts no new PASE exchange — it ignores every PASE message of one — while the session registry holds an established PASE session that is not closing (`bridge/securechannel.go`, `paseSessionExists`, over `SessionRegistry.Sessions`); a session whose close the bridge has scheduled counts as closing from then on (`bridge/pase_close.go`). matter.js ignores a new exchange while `getPaseSession()` returns a session that is not closing (`packages/protocol/src/session/pase/PaseServer.ts:80-82`, `packages/protocol/src/session/SessionManager.ts:614-618`; `isClosing` from `initiateClose` on, `packages/protocol/src/session/Session.ts:190-192`, `:304-309` at `db021da0`), and connectedhomeip stops listening for a PBKDFParamRequest once a PASE session is established: `OnSessionEstablished` calls `StopAdvertisement`, which unregisters the handler (`src/app/server/CommissioningWindowManager.cpp:211-224`, `:556-561` at `6170af84`). Pinned by `node:TestNoNewPASEExchangeWhileAPASESessionExists` and `fabrictest:TestSecondPASESessionRefusedWhileOneExists`.
 
 ---
 
@@ -5009,10 +5009,13 @@ matter.js's node platform drives BLE through noble/bleno over raw HCI
 (`packages/nodejs-ble/src/NobleBleClient.ts`, `NobleBleChannel.ts` at
 `0ceb202d`); this module's `ble/bluez` drives BlueZ over D-Bus. The
 sequence and the timeouts are noble's (`NobleBleChannel.ts:203` connect
-2 min, :220 interview 1 min, :38 stop 5 s); not ported are the reconnect on
-a disconnect during connect (:273-297), the 2 s MTU settle wait (:526-560)
-and the `connectable` check (`NobleBleClient.ts:184-187`), which BlueZ
-either does itself or has no property for. Report BB §1 (phase 13,
+2 min, :220 interview 1 min, :38 stop 5 s). The three attempts to open a
+channel (`NobleBleChannel.ts:152-160`, `:274-298` at `effbe2151`) and the 2 s
+MTU settle wait are `ble.Dial`'s, above every central; `ble/bluez` only marks
+what is not tried again (`ble.NotRetried`). Not ported is the `connectable`
+check (`NobleBleClient.ts:184-187`), which BlueZ has no property for. One
+difference in the attempts: matter.js also waits up to 5 s for the disconnect
+after the last one (`:415`), `ble.Dial` returns. Report BB §1 (phase 13,
 2026-10-18).
 
 By design. A different stack under the same seam; what BlueZ guarantees is
@@ -6027,6 +6030,10 @@ activity counter whose close is observable without the counted-work seam
 of the test site; noting on receipt extends the window earlier by at most
 one exchange, never shorter, so a controller's follow-up still finds the
 device awake.
+
+### BD-Matter-ICD-CheckInStepsTakenAtOnce — a wake's Check-Ins take their counter steps together, before the waking message, and are stored once
+
+matter.js steps the ICDCounter once per client, as the argument of a send it awaits, and stores each step (`packages/node/src/behaviors/icd-management/IcdManagementServer.ts:433-439`, `:544-546` at `effbe2151`): the message that wakes the device can be served while the counter still steps. connectedhomeip advances it once per wake, whatever the number of clients, before the message goes on (`src/app/icd/server/ICDManager.cpp:226-235`, `:551-554`, `src/messaging/ExchangeContext.cpp:600`, `:624` at `043d5633`). This module takes one step per client, as matter.js does, but all of them as the wake begins and before the first send, and writes the store once per pass (`cluster/core:ICDManagement.stepCounter`, `coverCounter`). So the waking message reads the counter the pass ends with, each Check-In has a value of its own, and the receive path waits for no store. No Check-In goes out before the store has its value or a restart is sure to skip it, and with a store that keeps refusing the counter stays within the 1000 a restart skips (`stepCounter`); there the wake takes no step until a write succeeds. Pinned by `cluster/core:TestICDWakeStepsTheCounterBeforeTheMessage` and `TestICDCounterStaysWhereARestartResumes`.
 
 ### BD-Matter-ICD-FakeClockSingleReading — the fake clock has one reading, so matter.js's separate wall-clock steps are not ported
 
@@ -8504,25 +8511,13 @@ overwritten (R2-P0-rv-B08); the Ke the bridge's adapter hands to a host's
 `bridge.PaseSessionEstablished` callback — the slice is the callback's to
 overwrite, and overwriting it after the call would break a host that derives
 later; and the shared secret passed to `store.Port.UpsertResumption`, because
-the port states no rule that a store does not keep the slice. **The device
-side's gap:** the bridge's PASE adapter does not close its verifier.
-`PaseAdapter.consumePake3` takes the copy `SharedSecret` returns and sets
-its field to nil, as the adapter's other sites that drop a verifier do
-(`bridge/handlers.go`), so the verifier's own Ke — and KcA and Ke of a
-handshake that was given up — still goes to the collector there. A `Close`
-at those sites is not a line each: `NewPaseAdapter` hands the same verifier
-out for every Pake1 ("the verifier is reused for every Pake1 the adapter
-sees"), and a closed verifier answers the next one with its state error.
-Who owns and ends the verifier a factory returns is a contract decision,
-open for phase 5 of review II together with the two contract sentences
-W1-sec-05 would need — that the callback of `bridge.PaseSessionEstablished`
-overwrites its slice, and that a store does not keep the slice
-`store.Port.UpsertResumption` is handed. The CASE adapter clears its copy
+the port states no rule that a store does not keep the slice. The
+bridge's PASE adapter closes the verifier its factory made at every end of a
+pairing it sees (`bridge/handlers.go`, `endHandshakeLocked`), and at the
+latest when its provider lets it go. The CASE adapter clears its copy
 of the shared secret of every `sigma.Established` value it drops — a resume
-that installs no session, a resume or Sigma3 whose `SetOnEstablished`
-callback refuses it, a Sigma3 with no callback, and one handed to the
-deprecated `CaseSessionEstablished` callback, which receives only the keys
-and the peer session id; a value a host's `SetOnEstablished` callback
+that installs no session, a resume or Sigma3 whose `CaseConfig.OnEstablished`
+refuses it, and a Sigma3 with no callback; a value `CaseConfig.OnEstablished`
 installs is the host's record (`bridge/handlers.go`, `dropEstablished`;
 review II, C5-h1-n3, decision 658; pinned by
 `bridge:TestUninstalledResumeClearsItsSecret` and
@@ -9659,15 +9654,13 @@ decisions 638, 643): the session the node installs is the value the
 handshake step that established it returns — keys, session ids, peer node
 id, CATs, fabric and the resumption record's secret and id
 (`sigma.Established`, built under the responder's lock in that step;
-`bridge.CaseAdapter.SetOnEstablished`) — and nothing is read back off the
+`bridge.CaseConfig.OnEstablished`) — and nothing is read back off the
 responder after the step. matter.js creates the secure session from the
 handshake's own values in one call: `createSecureSession({…})` at
 `CaseServer.ts:177-190` (resumption) and `:314-327` (Sigma3) at `db91886c`,
 every value a local of the handshake (`cx.resumptionRecord` `:155`,
 `responderSessionId` `:175`, `cx.peerSessionId` `:182` / `:319`, the NOC
-subject `:298-301`; fable-diff-h1 §2). The deprecated
-`CaseAdapter.SnapshotResponder` read-back keeps the hazard for a host that
-still uses it (decision 643: no step lock). Pinned by
+subject `:298-301`; fable-diff-h1 §2). Pinned by
 `bridge:TestCaseEstablishedIsTheStepsOwnSession`,
 `TestResumeAwaitsItsOwnInstalledSession`,
 `TestSigma3WithoutStepValueIsNoEstablishment` and
@@ -10681,7 +10674,7 @@ An InvokeRequest whose CommandDataIB carries no CommandFields is decoded as one 
 
 ### BD-chip-JointFabricAdministrator-AddICACResponds — AddICAC with a passing ICAC answers an ICACResponse with StatusCode OK (closed)
 
-Closed with connectedhomeip `043d5633`, which answers the passing ICAC with an ICACResponse of StatusCode OK (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:629-639`), as `cluster/jointfabric` does; at `6170af84` it answered a SUCCESS status alone. What stays is the rule behind the answer, matter.js's: a response with a mandatory field missing is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`; owner decisions 340 and 343), held by the endpoint dispatcher for every server with a registered definition (`spec.CheckResponseAsWritten`). Pinned by `cluster/jointfabric:TestAddICAC`.
+Closed with connectedhomeip `043d5633`, which answers the passing ICAC with an ICACResponse of StatusCode OK (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:629-639`), as `cluster/jointfabric` does; at `6170af84` it answered a SUCCESS status alone (`:390`). What stays is the rule behind the answer, matter.js's: a response with a mandatory field missing is FAILURE (`packages/node/src/node/integration/ProtocolService.ts:624-625`, `:717-733` at `db91886c`; owner decisions 340 and 343), held by the endpoint dispatcher for every server with a registered definition (`spec.CheckResponseAsWritten`). Pinned by `cluster/jointfabric:TestAddICAC`.
 
 ### BD-Matter-Controller-PartsListSelfClaim — an endpoint whose PartsList names itself is placed below its other claimant
 
@@ -10963,3 +10956,7 @@ matter.js's KeySetWrite disables a slot whose start time equals `MAX_64BIT_TIME`
 ### BD-Matter-ControllerLinkOperation — the controller's link operation: a unicast Binding with its Operate grant
 
 matter.js at `effbe2151` has no controller code that writes a Binding and an ACL entry together (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` found none); its Binding server leaves the grant to whoever wrote the binding (`packages/node/src/behaviors/binding/BindingServer.ts:114`, "Reads, writes, and invocations may be rejected by the peer; handle errors at"), and only the primitive, a fabric-scoped list write, is tested (`packages/node/test/node/ClientFabricScopedListWriteTest.ts:294`). chip-tool has none either. connectedhomeip's one compound is a device granting access to itself, `ContentAppPlatform::ManageClientAccess` (`src/app/app-platform/ContentAppPlatform.cpp:668-853` at `6170af84`): one CASE entry per subject (`:705`), chosen "to make it easy to remove access" (`:708-713`), the ACL entry first (`:843`), then the Binding write (`:851`), bindings without a cluster against endpoint-wide or endpoint + cluster targets (`:764`, `:780`, `:809`). It first deletes every entry naming the subject (`:685-697`), which is not mirrored, and has no rollback. `controller/link` (issue #834) follows it for the order (grants on every target, then the Binding; removal reversed) and the entry shape (one CASE entry per source node on each target; the privilege is Operate, this module's choice — chip sets the vendor's privilege, `:680`, `:704` — a further entry only past `TargetsPerAccessControlEntry`); merging into existing entries without touching any other entry, the limits read before any write, the conditional writes recomputed on the fresh read, the rollback of a failed Binding write (the source's list restored when it changed, the grants the apply wrote withdrawn, owner decision O1), the removal and the evaluation are this module's own, with the covering rule shared with the device's access check (`internal/aclrule`). A target on the source's own node is a binding and no grant: matter.js dispatches a self-binding locally, with no session and so no subject a grant could name (`packages/node/src/behaviors/binding/BindingManager.ts:258`, `#isOurNode` `:629-634`, admitted `:267-280`, resolved `kind: "server"` `:306-311`; `BindingServer.ts:44-46`), and go-fabric's device mirrors it (`binding/resolve.go:94-96`); connectedhomeip has no local case — every unicast entry goes to `EstablishConnection` (`src/app/clusters/bindings/BindingManager.cpp:165-171` at `6170af84`) — so a source that sends a self-binding over CASE is not granted by this operation (unverified: whether a chip node can open CASE to itself). Reason: a host that links a switch to a light needs both halves written in a safe order and undone together, and every host and the reference CLI should share one rule. Pinned by `controller/link`'s `TestPlan*` (the same-node case `TestPlanSameNode`), `TestCovering`, `TestEvaluateFindings` and `TestApply*`. Register row above; the row closes when matter.js ships a controller operation for a binding and its grant.
+
+### BD-Matter-DecommissionNote — a decommission is noted in the store before the device is told, and one whose end is not known is the host's to finish
+
+matter.js sends RemoveFabric, gives the peer's sessions up, clears the node's peer address and commits (`packages/node/src/behavior/system/commissioning/CommissioningClient.ts:445`, `:470`, `:475`, `:481` at `effbe2151`); `ClientNode.decommission` awaits that before it deletes the node (`packages/node/src/node/ClientNode.ts:205`, `:208`). A host that stops between the device's answer and the commit finds the node commissioned on a fabric the device has left; what the store holds after a commit that rejects was not read (unverified). `client.Registry` stores a note first (`Record.leaving`, `controller/client/record.go`) and tells the device only once it is stored, so a store that cannot write stops the decommission with the device untouched, where matter.js would send the command. The note says that a removal began, not how it ended: a refused or unconfirmed one puts it back, a peer's Leave stores it, and so does a registry closed under the command. A node restored with it is commissioned and bound, its address kept; `Registry.Start` does not start it and `Node.DecommissionUnfinished` and `Registry.UnfinishedDecommissions` name it, and the host decommissions it again, forgets it or takes the removal back (`Registry.KeepCommissioned`). `Registry.Close` ends a running fabric operation's context and waits for it, which matter.js does not (`packages/node/src/node/client/Peers.ts:540-541`: its mutex holds an operation only while it registers, `:640-648`). The ICD client, which this module closes before the steps of a delete that can fail, opens again when the node did not stop; not after a failed erase, since the Check-In counters of a node without a record would not be stored. Pinned by `controller/client:TestDecommissionRestartBetweenAnyTwoSteps`, `controller/client:TestUnfinishedDecommissionIsTheHosts`, `controller/client:TestDecommissionNeedsItsNoteStored`, `controller/client:TestCloseWaitsForAFabricOperation` and `controller/client:TestCheckInDuringAFailedDeleteIsTakenOnce`.
