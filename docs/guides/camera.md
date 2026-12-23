@@ -263,7 +263,10 @@ bandwidth and `SupportedStreamUsages`. `StreamUsagePriorities` starts
 with the supported usages unless `Initial` names its own list. An
 attribute that the definition gives no default starts at
 connectedhomeip's value: NightVision On, the speaker and microphone
-maximum 254, StatusLightBrightness Medium, the rest 0 or false.
+maximum 254, StatusLightBrightness Medium, the rest 0 or false. Two values follow what
+`Initial` states instead: without a `Viewport` it is the whole sensor of
+`VideoSensorParams`, and a volume level that is not stated starts within
+the stated minimum and maximum.
 
 **Allocation.** The server checks a request before the port sees it, in
 connectedhomeip's order:
@@ -323,8 +326,9 @@ bytes less 100 — answers `RESOURCE_EXHAUSTED`.
 
 **Settings.** A Viewport, written or set, is an area of the sensor, at
 least MinViewportResolution large and in the sensor's aspect ratio
-to two decimal places; otherwise `CONSTRAINT_ERROR`. A camera with video
-needs a valid one in its configuration (`ErrAvStreamConfig` without). The
+to two decimal places; otherwise `CONSTRAINT_ERROR`. A stated one is
+held to that in the configuration too (`ErrAvStreamConfig`), so a camera
+with video needs `VideoSensorParams` of at least MinViewportResolution. The
 volume levels lie between their minimum and maximum, and ImageRotation is at most 359,
 as the definition says. The host sets its own changes with
 `SetAttributes` (CurrentFrameRate, HardPrivacyModeOn, the levels'

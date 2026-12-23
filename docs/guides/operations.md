@@ -435,7 +435,12 @@ A new go-fabric release can move three things a running daemon notices:
   idempotent; an upgrade step runs once); the
   [persistence guide](persistence.md#schema-changes) describes the versioned
   migrations and the fingerprint for a host that runs its own tool. Back
-  the file up before an upgrade.
+  the file up before an upgrade: there is no way back without the copy. A
+  release writes its schema version into the store at the first boot, and
+  an older release then refuses the file (`store.ErrSchemaNewer`) without
+  writing to it. The version after v0.45.0 moves it from 12 to 13. To go
+  back, stop the daemon, restore the copy and start the older release; what
+  was commissioned since the copy was taken is not in it.
 - **The API.** [`CHANGELOG.md`](https://github.com/thingfabric/go-fabric/blob/main/CHANGELOG.md)
   is the single place a break is announced: every `**Break:**` line names
   what moved and its replacement, and the
@@ -443,4 +448,5 @@ A new go-fabric release can move three things a running daemon notices:
   that changed the facade. Read both before a bump.
 
 *Source: [`schema/schema_provenance_gen.go`](https://github.com/thingfabric/go-fabric/blob/main/schema/schema_provenance_gen.go),
+[`store/schema.go`](https://github.com/thingfabric/go-fabric/blob/main/store/schema.go) (`SchemaVersion`, `ErrSchemaNewer`),
 [`README.md`](https://github.com/thingfabric/go-fabric/blob/main/README.md) (API stability).*
