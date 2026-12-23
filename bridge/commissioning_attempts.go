@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"log/slog"
-	"net"
 	"strconv"
 	"time"
 
@@ -26,7 +25,7 @@ import (
 // server is set and removed with the window the same way
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327 at
 // effbe2151).
-func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
+func (b *Bridge) paseWindowAndSessionGates(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) (handled bool) {
 	if mrp.SCOpcode(proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
@@ -63,7 +62,7 @@ func (b *Bridge) paseWindowAndSessionGates(src net.Addr, requestHdr *message.Hea
 // PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151; review
 // II, owner decision 97). It begins no handshake: the single-active-PASE claim
 // is not taken and no PASE failure is counted.
-func (b *Bridge) refusePaseWindowClosed(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) refusePaseWindowClosed(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) {
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(src), Transport: transportOf(src)})
 	b.logger.Info("matter.rx.sc.pase_window_closed",
 		slog.String("src", srcString(src)),

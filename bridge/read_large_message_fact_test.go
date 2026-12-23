@@ -53,7 +53,7 @@ func (*largeMessageReadServer) MatterDescribe() contract.ClusterDescription {
 var largeMessageReadPath = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 
 // tcpTestRoute is a route over a reliable TCP connection, which carries
-// Large Messages ([routeCarriesLargeMessages]).
+// Large Messages ([carriesLargeMessages]).
 func tcpTestRoute() net.Addr { return &connRoute{conn: &fakeConn{}} }
 
 // TestReadStatesWhetherTheSessionCarriesLargeMessages: a Read's subject
@@ -87,7 +87,7 @@ func TestReadStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2211, Initiator: true}
 				ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 				defer cancel()
-				if err := b.dispatchReadRequest(ctx, src, hdr, proto, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{largeMessageReadPath}}); err != nil {
+				if err := b.dispatchReadRequest(ctx, routeOf(src), hdr, proto, d, im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{largeMessageReadPath}}); err != nil {
 					t.Fatalf("dispatchReadRequest: %v", err)
 				}
 				if got := srv.fact.Load(); got != tc.want {
@@ -132,7 +132,7 @@ func TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages(t *testin
 				// Nobody answers the priming report: the subscription is
 				// abandoned once the wait ends. What is measured is the
 				// read that built the report.
-				_ = b.handleSubscribeRequest(context.Background(), src, hdr, proto, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60})
+				_ = b.handleSubscribeRequest(context.Background(), routeOf(src), hdr, proto, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60})
 				if got := srv.fact.Load(); got != tc.want {
 					t.Errorf("priming fact %d, want %d", got, tc.want)
 				}
@@ -151,7 +151,7 @@ func TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages(t *testin
 				attachPASETestPeer(t, b)
 				sub := &subscription.Subscription{
 					AttributePaths: []im.ConcreteAttributePath{largeMessageReadPath},
-					State:          b.newReportState(nil, subTarget{src: src, sessionID: paseTestSessionID, subject: contract.Subject{AuthMode: datatype.AuthModePASE}}),
+					State:          b.newReportState(nil, subTarget{src: routeOf(src), sessionID: paseTestSessionID, subject: contract.Subject{AuthMode: datatype.AuthModePASE}}),
 				}
 				target, ok := b.reportTarget(sub)
 				if !ok {

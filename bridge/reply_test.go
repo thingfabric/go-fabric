@@ -342,7 +342,7 @@ func TestSendReply_UnstartedListenerReturnsErr(t *testing.T) {
 		logger:   slog.Default(),
 		sessions: noopSessionLookup{},
 	}
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 12345}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 12345}}
 	hdr, proto := minHeader(0)
 	err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
 	if !errors.Is(err, ErrReplySend) {
@@ -373,7 +373,7 @@ func TestSendReply_UnsecuredSucceeds(t *testing.T) {
 		}
 		// Map the wildcard-bind to the matching loopback peer. `[::]` listens
 		// on both v4 + v6; `::1` is always routable on a running system.
-		src := &net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}
+		src := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}}
 		if udpAddr.IP.To4() != nil && !udpAddr.IP.IsUnspecified() {
 			src.IP = net.IPv4(127, 0, 0, 1)
 		}

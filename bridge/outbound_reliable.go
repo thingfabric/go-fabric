@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"math/rand/v2"
-	"net"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -137,7 +136,7 @@ type outboundEntry struct {
 	// initiator and its exchange. Zero on a secure session.
 	initiator  datatype.NodeID
 	datagram   []byte
-	dest       net.Addr
+	dest       peerRoute
 	retries    int
 	nextSendAt time.Time
 	// trackedAt is when the entry was tracked, on the schedule's clock; an
@@ -314,7 +313,7 @@ func (t *outboundReliableTracker) entryBase(sessionID datatype.SessionID, peer *
 // caller pools / reuses are safe). Subsequent inbound HasAck with
 // AckCounter=counter clears the entry; otherwise the next ACK pump
 // tick resends it after the Matter §4.12.6 backoff.
-func (t *outboundReliableTracker) Track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest net.Addr, now time.Time) {
+func (t *outboundReliableTracker) Track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest peerRoute, now time.Time) {
 	t.TrackWithMargin(counter, sessionID, exchangeID, datagram, dest, now, 0)
 }
 
@@ -329,7 +328,7 @@ func (t *outboundReliableTracker) Track(counter datatype.MessageCounter, session
 // cannot send a new message"; review II, hs 4b). An exchange of the other
 // role that shares the id is another exchange, with its own slot
 // ([secureSlot]).
-func (t *outboundReliableTracker) TrackOnExchange(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest net.Addr, now time.Time) error {
+func (t *outboundReliableTracker) TrackOnExchange(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest peerRoute, now time.Time) error {
 	role := roleOf(initiator)
 	return t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, 0, nil, role, nil)
 }
@@ -347,7 +346,7 @@ func (t *outboundReliableTracker) TrackOnExchange(counter datatype.MessageCounte
 // ([outboundReliableTracker.waitExchangeFree]), so the refusal is left for
 // a concurrent send. The entry counts its first transmission under way
 // until [outboundReliableTracker.markSent].
-func (t *outboundReliableTracker) trackKickable(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, kick *exchangeKick) error {
+func (t *outboundReliableTracker) trackKickable(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, datagram []byte, dest peerRoute, now time.Time, margin time.Duration, kick *exchangeKick) error {
 	return t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, margin, nil, roleOf(initiator), kick)
 }
 
@@ -378,7 +377,7 @@ func (t *outboundReliableTracker) markSent(sessionID datatype.SessionID, counter
 // (#kickRetransmissionForLiveness),
 // packages/protocol/src/protocol/MessageExchange.ts:956-1040 at effbe2151
 // (#retransmitMessage: counted, stamped, re-armed after the send).
-func (t *outboundReliableTracker) kickForLiveness(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, dupCounter datatype.MessageCounter, now time.Time, active, threshold time.Duration, send func(net.Addr, []byte) error) bool {
+func (t *outboundReliableTracker) kickForLiveness(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator bool, dupCounter datatype.MessageCounter, now time.Time, active, threshold time.Duration, send func(peerRoute, []byte) error) bool {
 	if t == nil || sessionID == 0 {
 		return false
 	}
@@ -460,7 +459,7 @@ var errExchangeAwaitsAck = errors.New("bridge: outbound retransmit: the exchange
 // (MessageExchange.ts:1281-1284 at effbe2151) passed as
 // retransmissionIntervalOf's additionalDelay (MRP.ts, `baseInterval =
 // (isPeerActive ? activeInterval : idleInterval) + additionalDelay`).
-func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration) {
+func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, datagram []byte, dest peerRoute, now time.Time, margin time.Duration) {
 	_ = t.track(counter, sessionID, exchangeID, 0, datagram, dest, now, margin, nil, exchangeRoleUnnamed, nil)
 }
 
@@ -473,7 +472,7 @@ func (t *outboundReliableTracker) TrackWithMargin(counter datatype.MessageCounte
 // It always tracks. At a full table the entry tracked first loses its place
 // ([unsecuredEntryLimit]) and the tracker reports it through its evicted
 // hook.
-func (t *outboundReliableTracker) trackUnsecured(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming) {
+func (t *outboundReliableTracker) trackUnsecured(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest peerRoute, now time.Time, peer *handshakePeerTiming) {
 	t.trackUnsecuredInstalled(counter, key, datagram, dest, now, peer, 0)
 }
 
@@ -482,7 +481,7 @@ func (t *outboundReliableTracker) trackUnsecured(counter datatype.MessageCounter
 // peer acknowledged the reply (a Sigma2_Resume): [Tick] reports it with the
 // entry's give-up, and the bridge closes it
 // ([Bridge.closeUnacknowledgedResume]). Zero is none.
-func (t *outboundReliableTracker) trackUnsecuredInstalled(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest net.Addr, now time.Time, peer *handshakePeerTiming, installed datatype.SessionID) {
+func (t *outboundReliableTracker) trackUnsecuredInstalled(counter datatype.MessageCounter, key HandshakeKey, datagram []byte, dest peerRoute, now time.Time, peer *handshakePeerTiming, installed datatype.SessionID) {
 	_ = t.track(counter, 0, key.ExchangeID, key.InitiatorNodeID, datagram, dest, now, 0, peer, exchangeRoleUnnamed, nil)
 	if installed == 0 {
 		return
@@ -667,7 +666,7 @@ func (t *outboundReliableTracker) reportSecureEvictions(evs []secureEviction) {
 	}
 }
 
-func (t *outboundReliableTracker) track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator datatype.NodeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
+func (t *outboundReliableTracker) track(counter datatype.MessageCounter, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, initiator datatype.NodeID, datagram []byte, dest peerRoute, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
 	cp := make([]byte, len(datagram))
 	copy(cp, datagram)
 	// The initial wait before the first retransmit uses the full spec
@@ -1217,11 +1216,11 @@ func (t *outboundReliableTracker) nextDue() (at time.Time, ok bool) {
 // (#retransmitMessage counts the retransmission before it sends, and a
 // failed send that is not SessionClosedError still runs
 // #initializeResubmission with the computed backoff).
-func (t *outboundReliableTracker) Tick(now time.Time, send func(net.Addr, []byte) error) []outboundTickResult {
+func (t *outboundReliableTracker) Tick(now time.Time, send func(peerRoute, []byte) error) []outboundTickResult {
 	type resend struct {
 		key      outboundKey
 		p        *outboundEntry
-		dest     net.Addr
+		dest     peerRoute
 		datagram []byte
 	}
 	var (

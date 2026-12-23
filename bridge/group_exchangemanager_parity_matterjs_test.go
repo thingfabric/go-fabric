@@ -147,11 +147,11 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				mark := gh.lastEventNumber()
 				sender := newGroupSender(t, key)
 				toggle := groupInvoke(t, 0x0006, 0x02, nil)
-				src := &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}
+				src := udpRoute{&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}}
 				proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x4100, ProtocolID: im.InteractionModelProtocolID}
 				flagged := proto
 				tc.set(&flagged)
-				gh.bridge.handleDatagram(sender.sealProto(0x0101, flagged, toggle), src)
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, flagged, toggle), src.UDPAddr)
 				if got := gh.counts(); got[uint16(lamps[0])] != 0 {
 					t.Fatalf("the %s-flagged Toggle ran: %v", tc.flag, got)
 				}
@@ -159,7 +159,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 					t.Fatalf("GroupcastTesting events %+v, want none for the dropped message", evs)
 				}
 				sender.counter-- // the clean message reuses the counter
-				gh.bridge.handleDatagram(sender.sealProto(0x0101, proto, toggle), src)
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, proto, toggle), src.UDPAddr)
 				if got := gh.counts(); got[uint16(lamps[0])] != 1 {
 					t.Fatalf("lamp counts %v, want the clean Toggle run once", got)
 				}
@@ -185,7 +185,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 			sender := newGroupSender(t, key)
 			for _, initiator := range []bool{false, true} {
 				datagram := sender.sealProto(0x0101, message.ProtocolHeader{Initiator: initiator, Opcode: 0x01, ExchangeID: 0x4100, ProtocolID: 0x7777}, nil)
-				if err := b.dispatchGroupMessage(context.Background(), datagram, &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}); err != nil {
+				if err := b.dispatchGroupMessage(context.Background(), datagram, routeOf(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540})); err != nil {
 					t.Fatalf("initiator %v: %v", initiator, err)
 				}
 			}

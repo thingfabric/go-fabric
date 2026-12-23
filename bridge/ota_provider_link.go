@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -150,12 +149,6 @@ func (s *PeerSession) transport() string {
 	if s.link.addr == nil {
 		return ""
 	}
-	if r, ok := s.link.addr.(*connRoute); ok {
-		if r == nil {
-			return ""
-		}
-		return connNetwork(r.conn)
-	}
 	return s.link.addr.Network()
 }
 
@@ -197,7 +190,7 @@ func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status
 // signals through camera.Provider — recognises it with that package alone
 // (#722).
 func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
-	if s.req.LargeMessage && !routeCarriesLargeMessages(s.link.addr) {
+	if s.req.LargeMessage && !carriesLargeMessages(s.link.addr) {
 		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", camera.ErrPayloadTooLarge, commandID)
 	}
 	ex, err := s.b.openInitiatedExchange(s.link)
@@ -304,7 +297,7 @@ func (s *PeerSession) OpenExchange(context.Context) (bdx.Exchange, error) {
 type initiatedSecureExchange struct {
 	b          *Bridge
 	sessionID  datatype.SessionID
-	addr       net.Addr
+	addr       peerRoute
 	exchangeID datatype.ExchangeID
 	// session is the session the exchange was opened on, which its id does
 	// not settle: the registry gives the id out again after the close. A
@@ -679,7 +672,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 // route is where the exchange's messages go: the session's current route
 // (a TCP connection it is bound to, or its newest UDP address), the
 // link's address otherwise.
-func (e *initiatedSecureExchange) route() net.Addr {
+func (e *initiatedSecureExchange) route() peerRoute {
 	return e.b.currentPeerAddr(e.sessionID, e.addr)
 }
 
@@ -690,8 +683,8 @@ func (e *initiatedSecureExchange) route() net.Addr {
 // between transports (bindSessionRoute), so the answer holds for the
 // exchange's life.
 func (e *initiatedSecureExchange) Reliable() bool {
-	r, ok := e.route().(*connRoute)
-	return ok && r != nil && r.conn != nil && r.conn.Reliable()
+	dst := e.route()
+	return dst != nil && !dst.usesMRP()
 }
 
 // Send implements [bdx.Exchange]: one message on the exchange, reliable
@@ -727,7 +720,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
 	dest := e.route()
-	if !routeUsesMRP(dest) {
+	if !usesMRP(dest) {
 		tracker = nil
 	}
 	if tracker != nil {
@@ -750,7 +743,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		}
 		dest = e.route()
 	}
-	if listener == nil && !isConnRoute(dest) {
+	if dest != nil && listener == nil && dest.needsListener() {
 		return ErrUnsolicitedListenerMissing
 	}
 	if sessions == nil {
@@ -798,7 +791,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		if tracker != nil {
 			tracker.Untrack(e.sessionID, hdr.MessageCounter)
 		}
-		if isConnRoute(dest) {
+		if connectionOf(dest) != nil {
 			// A send on a connection that is gone is the reliable
 			// transport's "retransmissions exhausted": the peer is lost
 			// on that session when the exchange never heard from it, as
@@ -818,7 +811,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // track records the reliable message counter of the exchange, sent with
 // proto, for retransmission ([initiatedSecureExchange.Send]), with what the
 // liveness kick reads of the exchange ([exchangeKick]).
-func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest net.Addr, at time.Time) error {
+func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest peerRoute, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
 	if err := tracker.trackKickable(counter, e.sessionID, e.exchangeID, !e.responder, datagram, dest, at, time.Duration(e.peerMargin.Load()), kick); err != nil {
 		// A concurrent send on the exchange took its place since the
@@ -917,8 +910,8 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:478-482
 // at effbe2151), and [exchangeMaxPayloadSize] over UDP; never below that.
-func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
-	if r, ok := route.(*foreignRoute); ok {
+func (b *Bridge) invokeMaxPayloadSize(route peerRoute, sessionID datatype.SessionID) int {
+	if r := foreignOf(route); r != nil {
 		if !r.session.LargeMessages() {
 			return exchangeMaxPayloadSize
 		}

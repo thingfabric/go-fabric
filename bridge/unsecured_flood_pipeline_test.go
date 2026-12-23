@@ -70,7 +70,7 @@ func (p *pipelinePeer) send(opcode mrp.SCOpcode, exchangeID datatype.ExchangeID,
 	}
 	datagram := append(headerBytes(hdr), headerBytes(proto)...)
 	datagram = append(datagram, payload...)
-	return p.b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
+	return p.b.dispatch(context.Background(), datagram, routeOf(p.conn.LocalAddr()))
 }
 
 // recv reads the bridge's next message with opcode want and returns its
@@ -225,7 +225,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			}
 			datagram := append(headerBytes(hdr), headerBytes(proto)...)
 			datagram = append(datagram, strangerSigma1()...)
-			if err := r.b.dispatch(context.Background(), datagram, flooder.LocalAddr()); err != nil {
+			if err := r.b.dispatch(context.Background(), datagram, routeOf(flooder.LocalAddr())); err != nil {
 				t.Fatalf("Sigma1 %d of the flood: %v", sent, err)
 			}
 		}

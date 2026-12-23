@@ -32,7 +32,7 @@ type chunkWaitPeer struct {
 	id   uint16
 	conn deadlineConn
 	sess *channel.Session
-	addr *net.UDPAddr
+	addr udpRoute
 }
 
 // pasePeersLookup resolves every session it holds and marks each one

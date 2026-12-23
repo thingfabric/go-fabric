@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -31,7 +30,7 @@ type gateRig struct {
 	peer *channel.Session
 	acks *mrp.AckTracker
 	conn *memnet.Conn
-	src  *net.UDPAddr
+	src  udpRoute
 }
 
 func newGateRig(t *testing.T) *gateRig {

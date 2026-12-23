@@ -165,11 +165,11 @@ func isGroupDatagram(buf []byte) bool {
 // SessionManager.groupSessionFromPacket, InteractionMessenger
 // .handleRequest and InteractionServer.handleInvokeRequest /
 // handleWriteRequest for a group session.
-func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.UDPAddr) error {
+func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src peerRoute) error {
 	port := b.groupMessagingPort()
 	var srcIP net.IP
-	if src != nil {
-		srcIP = src.IP
+	if peer, ok := src.(udpRoute); ok {
+		srcIP = peer.IP
 	}
 	msg, err := port.Decode(ctx, buf)
 	if err != nil {
@@ -238,7 +238,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 
 // serveGroupRequest decodes a group Invoke or Write that passed
 // dispatchGroupMessage's gates and runs it against dispatcher as subject.
-func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src peerRoute, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
 	t := b.imTraceOf(ctx)
 	dec := tlv.NewDecoder(msg.Payload[bodyOffset:])
 	var status contract.Status

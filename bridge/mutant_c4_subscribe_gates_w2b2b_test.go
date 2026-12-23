@@ -198,7 +198,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 		// acknowledgement stays owed.
 		tracker.Owe(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}, 8, time.Now())
 		proto.ExchangeID = exchange + 1
-		if err := b.rejectSubscribeStatus(context.Background(), &connRoute{}, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
+		if err := b.rejectSubscribeStatus(context.Background(), nil, hdr, proto, "test", contract.StatusInvalidAction); err == nil {
 			t.Error("a refusal with no route to the peer returned no error")
 		}
 		if !tracker.Owes(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange + 1, Initiator: false}) {
@@ -228,9 +228,9 @@ func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	fallback := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-	b.routes.storePeer(datatype.SessionID(9), net.Addr(&connRoute{}))
-	if got := b.currentPeerAddr(9, fallback); got != net.Addr(fallback) {
+	fallback := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
+	b.routes.storePeer(datatype.SessionID(9), nil)
+	if got := b.currentPeerAddr(9, fallback); got != fallback {
 		t.Fatalf("currentPeerAddr = %v, want the fallback for a route without a connection", got)
 	}
 }

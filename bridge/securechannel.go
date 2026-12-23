@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -383,7 +382,7 @@ func (b *Bridge) resolvePaseContinuation(key HandshakeKey) (h PaseHandler, begun
 // src/protocols/secure_channel/CASEServer.cpp:54-55 at 043d5633) and for a
 // message no handler takes sends the standalone acknowledgement only
 // (src/messaging/ExchangeMgr.cpp:437).
-func (b *Bridge) dropHandshakeNotBegun(src net.Addr, proto message.ProtocolHeader) error {
+func (b *Bridge) dropHandshakeNotBegun(src peerRoute, proto message.ProtocolHeader) error {
 	b.logger.Debug("matter.rx.sc.handshake_not_begun",
 		slog.String("src", srcString(src)),
 		slog.Int("opcode", int(proto.Opcode)),
@@ -411,7 +410,7 @@ func (b *Bridge) dropHandshakeNotBegun(src net.Addr, proto message.ProtocolHeade
 // The router is logged at debug for happy paths and warn for handler
 // errors so operators can tail the bridge during commissioner
 // pairing without grepping noise.
-func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
+func (b *Bridge) dispatchSecureChannel(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	// Remember the authenticated peer address per secure session
 	// (Secure-Channel datagrams reach this router only after the
 	// decrypt in receive.go succeeds). [Bridge.dispatch] records the
@@ -420,7 +419,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 	// matter.js keeps the association on the session itself via its
 	// MessageChannel (packages/protocol/src/session/Session.ts,
 	// `get channel()`).
-	if requestHdr.SessionID != 0 && !isNilRoute(src) {
+	if requestHdr.SessionID != 0 && src != nil {
 		b.bindSessionRoute(requestHdr.SessionID, src)
 	}
 
@@ -581,7 +580,7 @@ func (b *Bridge) dispatchSecureChannel(src net.Addr, requestHdr *message.Header,
 // own timer (decision 277); connectedhomeip takes only Sigma1 unsolicited
 // (src/protocols/secure_channel/CASEServer.cpp:54-55 at 043d5633) and
 // acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
-func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
+func (b *Bridge) dispatchSigma3(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte) error {
 	// The initiator has moved past Sigma2: a Sigma2 still waiting for
 	// its acknowledgement is done — its retransmissions are wasted
 	// bandwidth at best and confuse Apple iOS's MRP layer at worst (it
@@ -685,7 +684,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151),
 // and a Sigma2_Resume opening an exchange is not taken
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139).
-func (b *Bridge) dispatchSigma2Resume(src net.Addr, _ *message.Header, proto message.ProtocolHeader, _ []byte) error {
+func (b *Bridge) dispatchSigma2Resume(src peerRoute, _ *message.Header, proto message.ProtocolHeader, _ []byte) error {
 	return b.dropHandshakeNotBegun(src, proto)
 }
 
@@ -694,7 +693,7 @@ func (b *Bridge) dispatchSigma2Resume(src net.Addr, _ *message.Header, proto mes
 // single-active-PASE claim, the handler resolution and the post-Pake3
 // release stay together while the switch keeps one entry per family.
 func (b *Bridge) dispatchPase(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	payload []byte,
@@ -894,7 +893,7 @@ func failureReport(reply mrp.HandshakeReply) bool {
 // table and the reply-path bookkeeping (errors, log scoping) lives
 // in one place per family.
 func (b *Bridge) handlePase(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	payload []byte,
@@ -1014,7 +1013,7 @@ func (b *Bridge) handlePase(
 }
 
 func (b *Bridge) handleCase(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	payload []byte,
@@ -1129,7 +1128,7 @@ func (b *Bridge) handleCase(
 			// keys — is not orphaned.
 			b.failResume(res.adapter, prev)
 		}
-		b.armResumeDeadline(res.adapter, key, isConnRoute(src), true)
+		b.armResumeDeadline(res.adapter, key, connectionOf(src) != nil, true)
 	}
 	// The adapter whose new session this Sigma3 installed establishing: the
 	// Success's send completes or closes it.
@@ -1210,7 +1209,7 @@ func (b *Bridge) handleCase(
 // src/messaging/ExchangeHolder.h:122-139). Before review II the report was
 // sent without the R flag, once (R2-P0-rv-A04).
 func (b *Bridge) sendHandshakeFailureReport(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	body []byte,
@@ -1289,7 +1288,7 @@ func handshakePeerTimingOf(stated *sessionparams.Parameters, rxAt time.Time) *ha
 // included; over the record of another handshake the span joins the record
 // the Sigma1 makes once it began a handshake ([Bridge.sigma1BeganHandshake]).
 // A Sigma1 that began nothing fails the span.
-func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, key HandshakeKey, hash [32]byte, overRecord bool) error {
+func (b *Bridge) handleSigma1(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, key HandshakeKey, hash [32]byte, overRecord bool) error {
 	tr := b.beginHandshakeTrace(contract.SpanCASE, "case", contract.SpanEventSigma1)
 	stored := tr != nil && !overRecord && b.sc.setCaseTrace(key, hash, tr)
 	ch := b.resolveCaseHandler(key)
@@ -1335,7 +1334,7 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	if !b.sigma1BeganHandshake(key, hash, overRecord, res.adapter, isConnRoute(src), tr) {
+	if !b.sigma1BeganHandshake(key, hash, overRecord, res.adapter, connectionOf(src) != nil, tr) {
 		b.endUnrecordedHandshake(key, res.adapter, established)
 		if established {
 			b.endCaseTraceEstablished(tr, res.session)

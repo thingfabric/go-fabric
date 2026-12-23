@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -40,7 +39,7 @@ import (
 type subTarget struct {
 	// src is where the peer is reached; a *foreignRoute when another
 	// stack of the node keeps the session (foreign_session.go).
-	src                 net.Addr
+	src                 peerRoute
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
 	sessionID           datatype.SessionID
@@ -1027,7 +1026,7 @@ func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
 	case s.Fabric != subscriber.Fabric || s.NodeID != subscriber.NodeID:
 		return contract.Subject{}, false
 	}
-	s.LargeMessage = routeCarriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
+	s.LargeMessage = carriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
 	return s, true
 }
 
@@ -1184,7 +1183,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 // [Bridge.awaitFlushedReport], which disarms it. A failed send disarms
 // it here.
 func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
-	if r, ok := target.src.(*foreignRoute); ok {
+	if r := foreignOf(target.src); r != nil {
 		return b.sendForeignReport(r, target, report, arm)
 	}
 	freshExchangeID := b.nextOutboundExchangeID()
@@ -1285,12 +1284,12 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// route on every new counter, connectedhomeip's rule (the route
 	// comment in receive.go; by_design BD-chip-SessionRouteByNewCounter).
 	dest := b.currentPeerAddr(target.sessionID, target.src)
-	if listener == nil && !isConnRoute(dest) {
+	if dest != nil && listener == nil && dest.needsListener() {
 		return 0, ErrUnsolicitedListenerMissing
 	}
 	// Over a reliable connection MRP is off: no R flag, no piggybacked
 	// acknowledgement (matter.js MessageExchange.ts:665, :685-691).
-	usesMRP := routeUsesMRP(dest)
+	usesMRP := usesMRP(dest)
 
 	// sendUnsolicitedIM is the low-level primitive that ships an IM
 	// datagram on whichever exchange the caller has prepared in `target`.

@@ -21,7 +21,7 @@ import (
 func TestTrackOnExchangeRefusesWhileAMessageAwaitsItsAck(t *testing.T) {
 	t.Parallel()
 	tr := newOutboundReliableTracker(nil, clock.System{})
-	dest := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Now()
 	if err := tr.TrackOnExchange(1, 7, 0x10, false, []byte{1}, dest, now); err != nil {
 		t.Fatalf("first message: %v", err)

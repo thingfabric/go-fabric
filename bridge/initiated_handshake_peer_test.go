@@ -93,7 +93,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 		other := message.ProtocolHeader{
 			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(500, datatype.NodeID(sigma1Hdr.SourceNodeID^1), other, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(500, datatype.NodeID(sigma1Hdr.SourceNodeID^1), other, failure), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
 		}
 		// The peer the handshake addressed answers with a Sigma2 that does
@@ -102,7 +102,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(sigma1Hdr.SourceNodeID), sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(sigma1Hdr.SourceNodeID), sigma2, []byte{0xFF}), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		select {
@@ -153,7 +153,7 @@ func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 					Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 					NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
 				}
-				if err := r.b.dispatch(h.ctx, responderDatagram(77, datatype.NodeID(h.sigma1.SourceNodeID), proto, report), r.peer.LocalAddr()); err != nil {
+				if err := r.b.dispatch(h.ctx, responderDatagram(77, datatype.NodeID(h.sigma1.SourceNodeID), proto, report), routeOf(r.peer.LocalAddr())); err != nil {
 					t.Fatalf("dispatch(StatusReport): %v", err)
 				}
 				select {

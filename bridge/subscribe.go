@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/sessionturn"
@@ -86,11 +85,11 @@ const (
 //
 // A test may pin the bound through reporter.chunkTimeoutOverride;
 // zero means derive it.
-func (b *Bridge) chunkStatusResponseTimeout(route net.Addr, sessionID datatype.SessionID) time.Duration {
+func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.SessionID) time.Duration {
 	if d := b.reports.chunkTimeout(); d > 0 {
 		return d
 	}
-	if r, ok := route.(*connRoute); ok && r != nil && r.conn != nil && r.conn.Reliable() {
+	if !usesMRP(route) {
 		return max(chunkStatusResponseReliable, chunkStatusResponseExpectedProcessing) + chunkStatusResponseBuffer
 	}
 	var peer time.Duration
@@ -250,14 +249,14 @@ func (b *Bridge) dispatchSubscriptionReport(ctx context.Context, sub *subscripti
 // has no authenticated peer, and a test may plant a target without any
 // inbound traffic). The record is written by the receive pipeline for
 // every datagram that decrypts under the session.
-func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback net.Addr) net.Addr {
+func (b *Bridge) currentPeerAddr(sessionID datatype.SessionID, fallback peerRoute) peerRoute {
 	if sessionID == 0 {
 		return fallback
 	}
-	if r, ok := fallback.(*foreignRoute); ok && r.session.ID() == sessionID {
+	if r := foreignOf(fallback); r != nil && r.session.ID() == sessionID {
 		return r // a session of another stack is its own route
 	}
-	if addr, ok := b.routes.peerAddr(sessionID); ok && !isNilRoute(addr) {
+	if addr, ok := b.routes.peerAddr(sessionID); ok && addr != nil {
 		return addr
 	}
 	return fallback
@@ -293,7 +292,7 @@ func (b *Bridge) abandonPrimingSubscription(subID uint32) {
 
 func (b *Bridge) handleSubscribeRequest(
 	ctx context.Context,
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
@@ -315,7 +314,7 @@ func (b *Bridge) handleSubscribeRequest(
 func (b *Bridge) subscribeWith(
 	ctx context.Context,
 	dispatcher im.Dispatcher,
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,
@@ -493,7 +492,7 @@ func (b *Bridge) subscribeWith(
 // StatusResponse(InvalidAction) for a Subscribe that cannot be
 // established (illegal paths, no paths, or zero matching paths) and
 // discharges the owed MRP ack. stage tags the debug log line.
-func (b *Bridge) rejectSubscribeInvalidAction(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string) error {
+func (b *Bridge) rejectSubscribeInvalidAction(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, stage string) error {
 	return b.rejectSubscribeStatus(ctx, src, requestHdr, proto, stage, contract.StatusInvalidAction)
 }
 
@@ -501,7 +500,7 @@ func (b *Bridge) rejectSubscribeInvalidAction(ctx context.Context, src net.Addr,
 // for a Subscribe that cannot be established and discharges the owed MRP
 // ack. stage tags the debug log line. status is the request's outcome on
 // its span (concept v16 §E).
-func (b *Bridge) rejectSubscribeStatus(ctx context.Context, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
+func (b *Bridge) rejectSubscribeStatus(ctx context.Context, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, stage string, status contract.Status) error {
 	b.imTraceOf(ctx).noteStatus(status)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {

@@ -207,7 +207,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		peers := map[datatype.SessionID]*channel.Session{datatype.SessionID(pasePeerSession): pasePeer, datatype.SessionID(casePeerSession): casePeer}
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 		exchange := uint16(0x5000)
 		send := func(peer *channel.Session, session uint16, payload []byte) error {
 			exchange++

@@ -1102,7 +1102,7 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, e
 		return
 	}
 	var sids []datatype.SessionID
-	b.routes.rangePeers(func(sid datatype.SessionID, _ net.Addr) bool {
+	b.routes.rangePeers(func(sid datatype.SessionID, _ peerRoute) bool {
 		if sid != datatype.UnsecuredSessionID && sid != exceptSessionID {
 			sids = append(sids, sid)
 		}

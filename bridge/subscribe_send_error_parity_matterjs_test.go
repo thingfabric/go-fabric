@@ -179,7 +179,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(datatype.SessionID(sid), peerAddr)
+		dev.br.routes.storePeer(datatype.SessionID(sid), routeOf(peerAddr))
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
@@ -191,7 +191,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.plantTarget(r.sub.ID, subTarget{
-		src:       peerAddr,
+		src:       routeOf(peerAddr),
 		sessionID: r.reportSID,
 		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})

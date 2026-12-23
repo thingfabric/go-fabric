@@ -244,7 +244,7 @@ func (x *fakeForeignExchange) Close() {
 type ownEnd struct {
 	id   datatype.SessionID
 	conn *memnet.Conn
-	addr *net.UDPAddr
+	addr udpRoute
 	peer *channel.Session
 }
 

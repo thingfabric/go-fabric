@@ -12,7 +12,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -49,11 +48,10 @@ func buildMsgHdr(counter datatype.MessageCounter) *message.Header {
 
 // openPeerSocket opens a peer socket on n and returns it plus its
 // address; the socket closes with the test.
-func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
+func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, udpRoute) {
 	t.Helper()
 	conn := memPeer(t, n)
-	addr := conn.UDPAddr()
-	return conn, addr
+	return conn, udpRoute{conn.UDPAddr()}
 }
 
 // TestAckPump_NoTrackerNoOp verifies that without AttachAckTracker,

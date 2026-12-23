@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -47,7 +46,7 @@ func routesOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeID dataty
 func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 	t.Parallel()
 	// Each subtest runs in a bubble of its own, with a bridge of its own.
-	start := func(t *testing.T) (*Bridge, *net.UDPAddr) {
+	start := func(t *testing.T) (*Bridge, udpRoute) {
 		t.Helper()
 		b, nw := newStartedBridgeNet(t)
 		b.mu.Lock()

@@ -4,8 +4,6 @@
 package bridge
 
 import (
-	"net"
-
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
@@ -133,9 +131,9 @@ func (b *Bridge) describeSession(sessionID datatype.SessionID) (SessionDescripto
 // route names, as long as the bridge still knows it: one that ended while
 // its request was under way has no descriptor, and a later session under its
 // id is never taken for it.
-func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route net.Addr) (SessionDescriptor, bool) {
-	r, foreign := route.(*foreignRoute)
-	if !foreign {
+func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route peerRoute) (SessionDescriptor, bool) {
+	r := foreignOf(route)
+	if r == nil {
 		return b.describeSession(sessionID)
 	}
 	b.mu.RLock()
@@ -200,7 +198,7 @@ func (d SessionDescriptor) localNodeID() datatype.NodeID {
 // [endpointpkg.FabricIndexUnresolvable] and no peer or local node, and for
 // sessionID 0 the zero descriptor, as [Bridge.resolveSessionFabric]
 // answers.
-func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID, route net.Addr) SessionDescriptor {
+func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID, route peerRoute) SessionDescriptor {
 	if sessionID == 0 {
 		return SessionDescriptor{}
 	}

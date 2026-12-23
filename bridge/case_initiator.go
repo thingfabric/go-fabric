@@ -131,7 +131,7 @@ type peerLink struct {
 	sessionID datatype.SessionID
 	// addr is the session's route: the peer's UDP address, or the
 	// *connRoute of the TCP connection the session is bound to.
-	addr net.Addr
+	addr peerRoute
 }
 
 // PeerSessionLister is the optional [SessionRegistry] capability that
@@ -207,7 +207,7 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 		}
 		sessionID, err := b.runCASEInitiator(ctx, addr, init, inst.Intervals)
 		if err == nil {
-			return peerLink{sessionID: sessionID, addr: addr}, nil
+			return peerLink{sessionID: sessionID, addr: routeOf(addr)}, nil
 		}
 		abandon(init)
 		lastErr = err
@@ -315,14 +315,14 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 			return false
 		}
 		addr, known := b.routes.peerAddr(id)
-		if !known || isNilRoute(addr) {
+		if !known || addr == nil {
 			return false
 		}
 		// A Large Message request needs a session that carries it: one
 		// bound to a TCP connection (connectedhomeip attaches only to a
 		// session with the wanted payload capability,
 		// src/app/OperationalSessionSetup.cpp:75-94 at 043d5633).
-		if req.LargeMessage && !routeCarriesLargeMessages(addr) {
+		if req.LargeMessage && !carriesLargeMessages(addr) {
 			return false
 		}
 		link = peerLink{sessionID: id, addr: addr}
@@ -506,7 +506,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	sessionID := init.Initiator.SessionID()
 	// Bound as every session is bound, its owner recorded, so it never
 	// moves between transports (review II, R2-P6-conc-0314).
-	b.bindSessionRoute(sessionID, addr)
+	b.bindSessionRoute(sessionID, routeOf(addr))
 	b.recordSessionsOpen(ctx)
 	b.logger.InfoContext(ctx, "matter.case.initiator.established",
 		slog.String("peer", addr.String()),
@@ -702,7 +702,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
-		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, addr, b.clk().Now(), peer)
+		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, routeOf(addr), b.clk().Now(), peer)
 	}
 	if err := listener.Send(addr, datagram); err != nil {
 		if tracker != nil {

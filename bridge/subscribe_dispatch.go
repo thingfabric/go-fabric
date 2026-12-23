@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -359,7 +358,7 @@ func (b *Bridge) primingMatches(subCtx context.Context, dispatcher im.Dispatcher
 // packages/protocol/src/action/server/EventReadResponse.ts for the
 // EventPaths wiring.
 func (b *Bridge) registerSubscription(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	req im.SubscribeRequest,
 	subject contract.Subject,
@@ -372,7 +371,7 @@ func (b *Bridge) registerSubscription(
 // admits the subscription at its fabric's quota by ending the fabric's
 // oldest ([subscription.SubscribeArgs.EvictAtQuota]).
 func (b *Bridge) registerSubscriptionAt(
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	req im.SubscribeRequest,
 	subject contract.Subject,
@@ -388,7 +387,7 @@ func (b *Bridge) registerSubscriptionAt(
 		return nil, nil //nolint:nilnil // without a manager nothing is admitted and nothing refused
 	}
 	d := b.sessionDescriptorOrUnresolvable(requestHdr.SessionID, src)
-	if r, foreign := src.(*foreignRoute); foreign && !b.keeps(r) {
+	if r := foreignOf(src); r != nil && !b.keeps(r) {
 		// Its session ended; the subscriptions under the id by now are
 		// another session's, and this request replaces none of them.
 		return nil, fmt.Errorf("%w: %d", ErrForeignSessionUnknown, requestHdr.SessionID)
@@ -455,7 +454,7 @@ func (b *Bridge) registerSubscriptionAt(
 		EvictAtQuota:            evictAtQuota,
 		// The reports' side is there from the admission on: a session
 		// that supersedes the request's, or a close, finds it.
-		State: b.newReportState(m, subscribeTarget(reportRoute(src), requestHdr, subject)),
+		State: b.newReportState(m, subscribeTarget(kept(src), requestHdr, subject)),
 	})
 	undo()
 	if err != nil {
@@ -490,7 +489,7 @@ func (b *Bridge) registerSubscriptionAt(
 // effbe2151 runs it before those refusals (F-db021da0-14, review II
 // R2-P2-sess-04). A no-op when the request keeps its subscriptions, its
 // session has no fabric (PASE), or no manager is attached.
-func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, req im.SubscribeRequest) {
+func (b *Bridge) teardownForSubscribe(src peerRoute, requestHdr *message.Header, req im.SubscribeRequest) {
 	m := b.subscriptionManagerLocked()
 	if m == nil || req.KeepSubscriptions {
 		return
@@ -611,7 +610,7 @@ func subscribeRejectStatus(err error) contract.Status {
 func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchronisation loop mirrors matter.js sendDataReportMessage; splitting would obscure the atomic arm→send→wait sequence
 	ctx context.Context,
 	abort <-chan struct{},
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	subID uint32,
@@ -727,7 +726,7 @@ func (b *Bridge) streamPrimingChunks( //nolint:gocognit // per-chunk ack synchro
 // counter.
 func (b *Bridge) sendSubscribeResponse(
 	ctx context.Context,
-	src net.Addr,
+	src peerRoute,
 	requestHdr *message.Header,
 	proto message.ProtocolHeader,
 	req im.SubscribeRequest,

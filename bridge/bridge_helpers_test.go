@@ -539,7 +539,7 @@ func TestHandleDatagram_TooShortDoesNotPanic(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Must not panic; errors are silently dropped by handleDatagram.
-		b.handleDatagram([]byte{0x00}, loopbackSrc())
+		b.handleDatagram([]byte{0x00}, loopbackSrc().UDPAddr)
 	})
 }
 

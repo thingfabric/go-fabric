@@ -324,7 +324,7 @@ func imServerSpanName(opcode uint8) (string, bool) {
 // returns — a chunked read or invoke response holds the handler until its
 // last chunk is answered, so the span covers every chunk — and on a panic,
 // which goes on.
-func (b *Bridge) serveIMTraced(ctx context.Context, name string, src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
+func (b *Bridge) serveIMTraced(ctx context.Context, name string, src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader, payload []byte, dispatcher im.Dispatcher) error {
 	ctx, t := b.beginIMTrace(ctx, name, contract.SpanServer)
 	if t == nil { // detached meanwhile
 		return b.serveIMRequest(b.withoutIMTrace(ctx), src, requestHdr, proto, payload, dispatcher)
@@ -380,7 +380,7 @@ func (b *Bridge) sendSubscriptionReportTraced(ctx context.Context, sub *subscrip
 // and the status it ended with, which nothing sends (a group request is
 // never answered). A request that does not decode is InvalidAction and
 // fails no span.
-func (b *Bridge) serveGroupTraced(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src *net.UDPAddr, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
+func (b *Bridge) serveGroupTraced(ctx context.Context, msg *groups.Message, proto message.ProtocolHeader, bodyOffset int, srcIP net.IP, src peerRoute, port GroupMessaging, dispatcher im.GroupDispatcher, subject contract.Subject) error {
 	name := contract.SpanIMInvoke
 	if proto.Opcode == im.OpcodeWriteRequest {
 		name = contract.SpanIMWrite

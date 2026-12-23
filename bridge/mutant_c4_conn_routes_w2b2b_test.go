@@ -78,22 +78,22 @@ func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 		if listener == nil {
 			t.Fatal("started bridge has no listener")
 		}
-		if err := sendVia(listener, (*net.UDPAddr)(nil), []byte{0}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("sendVia(nil *UDPAddr) = %v, want errNoRoute", err)
+		if err := sendVia(listener, routeOf((*net.UDPAddr)(nil)), []byte{0}); !errors.Is(err, errNoRoute) {
+			t.Fatalf("sendVia(route of a nil *UDPAddr) = %v, want errNoRoute", err)
 		}
 	})
 }
 
-// TestNilConnRoutesAreSkippedW2B2b: a typed nil connection route, as the
+// TestNilConnRoutesAreSkippedW2B2b: no route, as the
 // new or the former route of a session, is counted, released and noted
 // nowhere; a live one takes the session-traffic note. Kills conn.go:247
 // and :253 (&& → ||), :275 (&& → ||, != → ==).
 func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	b.bindSessionRoute(11, (*connRoute)(nil))
-	b.bindSessionRoute(11, &net.UDPAddr{IP: net.IPv6loopback, Port: 5540})
-	noteSessionTraffic((*connRoute)(nil))
+	b.bindSessionRoute(11, nil)
+	b.bindSessionRoute(11, routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}))
+	noteSessionTraffic(nil)
 
 	c := &noterConnW2B2b{}
 	noteSessionTraffic(&connRoute{conn: c})
@@ -140,8 +140,8 @@ func TestSettleHandshakeBindsOnlyAnEstablishedSessionW2B2b(t *testing.T) {
 	if boundW2B2b(b, 22) {
 		t.Error("a handshake with no source bound its session")
 	}
-	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, namedSession(sessionReporterW2B2b{sid: 23, ok: false}))
-	b.bindEstablishedSession(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 0)
+	b.bindEstablishedSession(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), namedSession(sessionReporterW2B2b{sid: 23, ok: false}))
+	b.bindEstablishedSession(routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), 0)
 	if boundW2B2b(b, 23) || boundW2B2b(b, 0) {
 		t.Error("a reporter naming no session had a route bound")
 	}

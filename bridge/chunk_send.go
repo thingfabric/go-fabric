@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -26,7 +25,7 @@ import (
 type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string
-	src net.Addr
+	src peerRoute
 	// sessionID, exchangeID and role key the StatusResponse wait: role
 	// is this node's initiator flag on the exchange.
 	sessionID  datatype.SessionID
@@ -87,7 +86,7 @@ type chunkSent struct {
 // With chunkWaitCaller it returns the armed wait. On a session of another
 // stack the exchange does the arming ([Bridge.sendForeignChunk]).
 func (b *Bridge) sendChunk(leg chunkLeg, i int, body []byte, chunk im.ReportData, wait chunkWait) (chunkSent, error) {
-	if r, ok := leg.src.(*foreignRoute); ok {
+	if r := foreignOf(leg.src); r != nil {
 		return b.sendForeignChunk(r, leg, i, body, wait)
 	}
 	var waitCh <-chan statusAnswer

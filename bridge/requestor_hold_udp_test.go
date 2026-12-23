@@ -37,7 +37,7 @@ func (*offerCountingPort) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.
 // TestRequestorSignalOverUDPIsNeverHeld: the WebRtcTransportRequestor's
 // signalling commands carry the Large Message quality
 // (schema/large_message_gen.go, WebRtcTransportRequestor), and a session
-// over UDP carries no Large Message (routeCarriesLargeMessages, conn.go),
+// over UDP carries no Large Message (carriesLargeMessages, conn.go),
 // so an Offer over UDP is answered InvalidTransportType by the invoke gate
 // before the requestor sees it — also while the host holds the peer's
 // unknown signals. A held signal, and with it a reliable message whose

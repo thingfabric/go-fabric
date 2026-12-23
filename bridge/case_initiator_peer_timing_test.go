@@ -99,7 +99,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 			Opcode: uint8(mrp.SCOpcodeSigma2), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, s3 := readPayloadAR630(t, r, "the Sigma3 this node sends")
@@ -115,7 +115,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 			Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, ok), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, ok), routeOf(r.peer.LocalAddr())); err != nil {
 			t.Fatalf("dispatch(StatusReport): %v", err)
 		}
 		select {

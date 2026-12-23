@@ -4,8 +4,6 @@
 package bridge
 
 import (
-	"net"
-
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -44,22 +42,22 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 
 // sessionSubjectOn is [Bridge.sessionSubject] for a request that came on
 // route: LargeMessage states whether the route carries Large Messages
-// ([routeCarriesLargeMessages]) — the fact a server whose read answer
+// ([carriesLargeMessages]) — the fact a server whose read answer
 // depends on the transport reads (TlsCertificateManagement's certificate
 // fields, Core §14.4.5.2). A nil route states false. A request on a session
 // another stack keeps is that session's, not whichever has its id by now
 // ([Bridge.describeRequestSession]).
-func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered bool, route net.Addr) contract.Subject {
+func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered bool, route peerRoute) contract.Subject {
 	s := b.describedSubject(sessionID, fabricFiltered, route)
 	if s.AuthMode != datatype.AuthModeNone {
-		s.LargeMessage = routeCarriesLargeMessages(route)
+		s.LargeMessage = carriesLargeMessages(route)
 	}
 	return s
 }
 
 // describedSubject is the subject the descriptor of the request's session
 // resolves to.
-func (b *Bridge) describedSubject(sessionID datatype.SessionID, fabricFiltered bool, route net.Addr) contract.Subject {
+func (b *Bridge) describedSubject(sessionID datatype.SessionID, fabricFiltered bool, route peerRoute) contract.Subject {
 	d, ok := b.describeRequestSession(sessionID, route)
 	if !ok {
 		// Session 0, a lookup without a wired resolver ([Bridge.Start]

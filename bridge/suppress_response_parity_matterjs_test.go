@@ -55,7 +55,7 @@ func dispatchReply(t *testing.T, b *Bridge, nw *memnet.Network, opcode uint8, pa
 	t.Helper()
 	peer := memPeer(t, nw)
 	buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, opcode), payload)
-	_ = b.dispatch(context.Background(), buf, peer.LocalAddr().(*net.UDPAddr))
+	_ = b.dispatch(context.Background(), buf, routeOf(peer.LocalAddr().(*net.UDPAddr)))
 	_ = peer.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
 	rbuf := make([]byte, 1500)
 	n, _, err := peer.ReadFromUDP(rbuf)
@@ -339,7 +339,7 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 				if counter, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
 					proto.HasAck, proto.AckCounter = true, datatype.MessageCounter(counter)
 				}
-				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, headerBytes(proto), c.payload), p.conn.LocalAddr()); (err != nil) != c.undecoded {
+				if err := b.dispatch(context.Background(), secureTestDatagram(t, b, headerBytes(proto), c.payload), routeOf(p.conn.LocalAddr())); (err != nil) != c.undecoded {
 					t.Fatalf("dispatch: %v", err)
 				}
 				b.runAckPumpOnce(b.clk().Now())

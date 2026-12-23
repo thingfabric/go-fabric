@@ -18,7 +18,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -59,11 +58,11 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 
 // newSubscribeTestPeer opens a socket on n, the bridge's network,
 // standing in for the commissioner, closed via t.Cleanup.
-func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
+func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, udpRoute) {
 	t.Helper()
 	peerConn := memPeer(t, n)
 	addr := peerConn.UDPAddr()
-	return peerConn, addr
+	return peerConn, udpRoute{addr}
 }
 
 // decodeSubscribeStatusResponse asserts got is a StatusResponse and

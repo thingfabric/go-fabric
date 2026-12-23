@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"slices"
 	"time"
 
@@ -140,7 +139,7 @@ func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID, now time.Tim
 // replies that don't echo the value (Matter §4.13.2.1). Same constraint
 // as [Bridge.sendReply].
 type exchangeReplyTarget struct {
-	src                 net.Addr
+	src                 peerRoute
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
 	// hasPeerDestNodeID / peerDestNodeID is the node id the peer
@@ -204,11 +203,11 @@ func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeK
 // then degrades to "no MRP". Peers retransmit until their max-retry
 // cap, which is fine for unit tests but burns bandwidth in
 // production; daemons should always wire a tracker.
-func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) owedInboundAck(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) {
 	// Over a reliable connection the R flag is ignored and no
 	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
 	// effbe2151; transport/mrp UsesMRP).
-	if !routeUsesMRP(src) {
+	if !usesMRP(src) {
 		return
 	}
 	tracker := b.acknowledgements()
@@ -227,7 +226,7 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
 	key := exchangeOf(hdr, proto)
 	b.routing.ackRouteMu.Lock()
-	if !isNilRoute(src) {
+	if src != nil {
 		target := exchangeReplyTarget{
 			src:                 src,
 			hasPeerSourceNodeID: hdr.HasSourceNodeID,
@@ -443,7 +442,7 @@ func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHead
 		threshold = mrp.SessionActiveThresholdDefault
 	}
 	kicked := tracker.kickForLiveness(hdr.SessionID, proto.ExchangeID, !proto.Initiator, hdr.MessageCounter, b.clk().Now(), active, threshold,
-		func(dest net.Addr, datagram []byte) error { return sendVia(listener, dest, datagram) })
+		func(dest peerRoute, datagram []byte) error { return sendVia(listener, dest, datagram) })
 	if kicked {
 		// The message has a new schedule, which may be the earlier one.
 		b.wakeAckPump()
@@ -655,7 +654,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	b.dropExpiredPaseReplies(outbound, now)
 	// A retransmission repeats a message its first send let through, and
 	// MRP does not run over a connection (routeUsesMRP).
-	results := outbound.Tick(now, func(dest net.Addr, datagram []byte) error {
+	results := outbound.Tick(now, func(dest peerRoute, datagram []byte) error {
 		return sendVia(listener, dest, datagram)
 	})
 	var retransmitted []datatype.FabricIndex // the distinct fabrics of the re-sent sessions
@@ -820,7 +819,7 @@ func (b *Bridge) emitDueAcks(tracker *mrp.AckTracker, now time.Time) int {
 // is logged and dropped by the caller. It reports whether the datagram went
 // out.
 func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTarget) (sent bool) {
-	if isNilRoute(target.src) {
+	if target.src == nil {
 		return false
 	}
 

@@ -156,11 +156,11 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	var found *net.UDPAddr
 	udp := func(id datatype.SessionID) bool {
 		raw, _ := b.routes.peerAddr(id)
-		addr, ok := raw.(*net.UDPAddr)
-		if !ok || addr == nil {
+		addr, ok := raw.(udpRoute)
+		if !ok {
 			return false
 		}
-		found = addr
+		found = addr.UDPAddr
 		return true
 	}
 	if f, ok := reg.(NewestPeerSessionFinder); ok {
@@ -178,15 +178,15 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		}
 		return nil
 	}
-	b.routes.rangePeers(func(sid datatype.SessionID, v net.Addr) bool {
-		addr, ok := v.(*net.UDPAddr)
-		if !ok || addr == nil {
+	b.routes.rangePeers(func(sid datatype.SessionID, v peerRoute) bool {
+		addr, ok := v.(udpRoute)
+		if !ok {
 			return true
 		}
 		if d, known := b.describeSession(sid); !known || d.Fabric != fabricIndex || d.PeerNodeID != nodeID {
 			return true
 		}
-		found = addr
+		found = addr.UDPAddr
 		return false
 	})
 	return found

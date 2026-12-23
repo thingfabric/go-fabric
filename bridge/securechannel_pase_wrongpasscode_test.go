@@ -190,7 +190,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 		beginPase(t, b, scKey(7))
 
 		// The bridge ships its StatusReport to `src` (our peer socket).
-		_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, 7, false, 0), spake2.EncodePake3(wrongConfirmationTag()))
+		_ = b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodePake3, 7, false, 0), spake2.EncodePake3(wrongConfirmationTag()))
 
 		_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
 		buf := make([]byte, 1500)

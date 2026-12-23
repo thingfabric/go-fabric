@@ -63,7 +63,7 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	r.sent = []byte{0xB0, 0x0D, 0x0A}
 	kick := &exchangeKick{bdx: protocolBDX, hasAck: true, ackCounter: 10, ended: func() bool { return r.ended }}
 	now := r.clk.Now()
-	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, peer.LocalAddr(), now, 0, kick); err != nil {
+	if err := r.b.outboundReliable.trackKickable(r.counter, datatype.SessionID(r.sessID), datatype.ExchangeID(r.xchgID), false, r.sent, routeOf(peer.LocalAddr()), now, 0, kick); err != nil {
 		t.Fatal(err)
 	}
 	r.b.outboundReliable.markSent(datatype.SessionID(r.sessID), r.counter, now)

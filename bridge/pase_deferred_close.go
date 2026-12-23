@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"sync/atomic"
 	"time"
 
@@ -295,7 +294,7 @@ var errNewExchangeOnClosingSession = errors.New("bridge: new exchange on a closi
 // owed: one that leaves this node's unacknowledged message on its exchange
 // unacknowledged ([Bridge.refuseUnacknowledging]), and one that opens a new
 // exchange on a closing PASE session ([Bridge.refuseOnClosingPASE]).
-func (b *Bridge) refuseNewMessage(src net.Addr, hdr *message.Header, proto message.ProtocolHeader) error {
+func (b *Bridge) refuseNewMessage(src peerRoute, hdr *message.Header, proto message.ProtocolHeader) error {
 	if err := b.refuseUnacknowledging(src, hdr, proto); err != nil {
 		return err
 	}

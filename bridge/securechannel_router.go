@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"log/slog"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -148,7 +147,7 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
 // failure is counted against the window (:118-120,
 // DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
-func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) endRepeatedPairing(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) {
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	t, ended := b.sc.releasePase(key)
 	if !ended {

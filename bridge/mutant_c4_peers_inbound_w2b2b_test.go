@@ -12,7 +12,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"sync"
 	"testing"
 
@@ -148,7 +147,7 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 		block := &peerBlockList{peers: map[peerKey]struct{}{}}
 		b.AttachSessionRegistry(&blockingRegistryW2B2b{block: block, k: k, sid: paseTestSessionID})
 		c := &refusingConnW2B2b{}
-		b.routes.storePeer(paseTestSessionID, net.Addr(&connRoute{conn: c}))
+		b.routes.storePeer(paseTestSessionID, &connRoute{conn: c})
 
 		rec := subscription.PeerSubscription{
 			SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60, MaxInterval: 60,

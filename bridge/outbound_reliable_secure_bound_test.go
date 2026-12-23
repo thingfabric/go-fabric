@@ -36,7 +36,7 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	tr.secureEvicted = func(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, _ datatype.MessageCounter, superseded bool) {
 		evictions = append(evictions, eviction{sessionID, exchangeID, superseded})
 	}
-	dst := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+	dst := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 	tr.Track(1, 0x0099, 0x0001, []byte{0x01}, dst, now) // another session
 	tr.Track(1, 0x0042, 0x1000, []byte{0x01}, dst, now)
 	const n = 1000
@@ -57,7 +57,7 @@ func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	if len(evictions) != n+1-secureExchangeLimit || evictions[0] != (eviction{0x0042, 0x1000, false}) {
 		t.Fatalf("the hook heard %d evictions, first %+v; want %d, first of exchange 0x1000", len(evictions), evictions[0], n+1-secureExchangeLimit)
 	}
-	if res := tr.Tick(now.Add(24*time.Hour), func(net.Addr, []byte) error { return nil }); tr.Pending() != secureExchangeLimit+1 || len(res) > secureExchangeLimit+1 {
+	if res := tr.Tick(now.Add(24*time.Hour), func(peerRoute, []byte) error { return nil }); tr.Pending() != secureExchangeLimit+1 || len(res) > secureExchangeLimit+1 {
 		t.Fatalf("a day later: pending %d, %d results", tr.Pending(), len(res))
 	}
 }
@@ -77,7 +77,7 @@ func TestSecureRetransmitTableHoldsOneMessagePerExchange(t *testing.T) {
 			superseded++
 		}
 	}
-	dst := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+	dst := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 	for i := range 100 {
 		tr.Track(datatype.MessageCounter(i+1), 0x0042, 0x3000, []byte{0x01}, dst, now)
 	}

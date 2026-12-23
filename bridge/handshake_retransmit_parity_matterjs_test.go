@@ -70,7 +70,7 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 					return mrp.HandshakeReply{Opcode: mrp.SCOpcodeSigma2, Payload: []byte{0x15, 0x18}}, nil
 				}
 				before := time.Now()
-				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma1, stepOf(process, tc.handler)); err != nil {
+				if err := b.handleCase(routeOf(peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma1, stepOf(process, tc.handler)); err != nil {
 					t.Fatalf("handleCase: %v", err)
 				}
 				after := time.Now()
@@ -108,14 +108,14 @@ func TestHandshakeRetransmitFallsBackToIdleAfterTheActiveThreshold(t *testing.T)
 		SessionIdleInterval: 2000, SessionActiveInterval: 100, SessionActiveThreshold: 1000,
 	}, rx)
 	tr := newOutboundReliableTracker(nil, nil)
-	tr.trackUnsecured(7, onExchange(9), []byte{1}, &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, rx, peerTiming)
+	tr.trackUnsecured(7, onExchange(9), []byte{1}, routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}), rx, peerTiming)
 	p := tr.pending[outboundKey{0, 7}]
 	lo, hi := firstWaitRange(100 * time.Millisecond)
 	if w := p.nextSendAt.Sub(rx); w < lo || w > hi {
 		t.Fatalf("first wait %v, want %v to %v", w, lo, hi)
 	}
 	late := rx.Add(1500 * time.Millisecond)
-	tr.Tick(late, func(net.Addr, []byte) error { return nil })
+	tr.Tick(late, func(peerRoute, []byte) error { return nil })
 	lo, hi = firstWaitRange(2000 * time.Millisecond)
 	if w := p.nextSendAt.Sub(late); w < lo || w > hi {
 		t.Fatalf("wait after the threshold %v, want the idle range %v to %v", w, lo, hi)

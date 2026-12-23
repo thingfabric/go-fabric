@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -25,7 +24,7 @@ type heardRig struct {
 	dev      *resumeDevice
 	sid      datatype.SessionID
 	peer     *channel.Session
-	peerAddr *net.UDPAddr
+	peerAddr udpRoute
 	ex       *initiatedSecureExchange
 }
 
@@ -92,7 +91,7 @@ func (r *heardRig) standaloneAck(t *testing.T, counter datatype.MessageCounter) 
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
-	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed...), r.peerAddr)
+	r.dev.br.handleDatagram(append(headerBytes(hdr), sealed...), r.peerAddr.UDPAddr)
 }
 
 // giveUp drives the exchange's outstanding message to exhaustion without
