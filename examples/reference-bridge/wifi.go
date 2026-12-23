@@ -42,14 +42,16 @@ const (
 	triggerWiFiConnectionStatus   = mattercore.TriggerWiFiConnectionStatus
 )
 
-// The event values CHIP's all-clusters app raises (wifi-diagnostics-stub.cpp):
-// reason 3, "deauthenticated because sending STA is leaving" (:42);
-// AuthenticationFailed with 802.11 status 4 (:55-57); NotConnected (:71).
+// What the simulated station reports when a command names no value. The
+// station lost its access point: it associated and failed for want of room
+// there (IEEE 802.11 status 17), it is not connected, and it was
+// disassociated for inactivity (IEEE 802.11 reason 4). A certification case
+// takes any value of the type (TC_DGWIFI_2_2.py).
 const (
-	wifiStubReasonCode  uint16 = 3
-	wifiStubAssocCause         = wifidiagdef.AssociationFailureCauseAuthenticationFailed
-	wifiStubAssocStatus uint16 = 4
 	wifiStubConnStatus         = wifidiagdef.ConnectionStatusNotConnected
+	wifiStubAssocStatus uint16 = 17
+	wifiStubAssocCause         = wifidiagdef.AssociationFailureCauseAssociationFailed
+	wifiStubReasonCode  uint16 = 4
 )
 
 // demoWiFiBSSID is a locally administered unicast address (bit 1 of the
@@ -203,7 +205,7 @@ func (w *demoWiFi) server() (*node.WiFiNetworkDiagnosticsServer, error) {
 // pipeCommand applies the app pipe's WiFiDiagnostics command: Action
 // Disconnection (ReasonCode), AssociationFailure (AssociationFailureCause,
 // Status), ConnectionStatus (ConnectionStatus) — each defaulting to the
-// value CHIP's all-clusters app raises — or StepCounters.
+// daemon's own value — or StepCounters.
 func (w *demoWiFi) pipeCommand(ctx context.Context, cmd pipeCommand) error {
 	srv, err := w.server()
 	if err != nil {
@@ -239,7 +241,7 @@ func (w *demoWiFi) pipeCommand(ctx context.Context, cmd pipeCommand) error {
 }
 
 // testEventTrigger raises the event of one of CHIP's Wi-Fi triggers with
-// the all-clusters app's values; false for any other trigger, or without
+// the daemon's own values; false for any other trigger, or without
 // --wifi, as CHIP's handler declines a trigger it does not know
 // (WiFiDiagnosticsTestEventTriggerHandler.h :67-75).
 func (w *demoWiFi) testEventTrigger(ctx context.Context, trigger uint64) (bool, error) {

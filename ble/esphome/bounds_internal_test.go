@@ -4,11 +4,14 @@
 package esphome
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -120,6 +123,23 @@ func TestPeerFedStateIsBounded(t *testing.T) {
 		}
 		if !newest {
 			t.Fatal("the newest sighting was shed")
+		}
+	})
+
+	// The log says how many sightings went, not how many stayed.
+	t.Run("sightings shed", func(t *testing.T) {
+		var out bytes.Buffer
+		clk := clocktest.New(time.Unix(1_700_000_000, 0))
+		c := bareCentral(t, Options{Clock: clk, Logger: slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))})
+		p := bareProxy(t, c, "proxy")
+		for i := range uint64(maxSightings + 1) {
+			c.discovered(p, 0x100000+i, 1, -60, nil)
+		}
+		c.mu.Lock()
+		kept := len(c.sightings)
+		c.mu.Unlock()
+		if want := fmt.Sprintf("sightings_shed count=%d ", maxSightings+1-kept); !strings.Contains(out.String(), want) {
+			t.Fatalf("log %q, want %q", out.String(), want)
 		}
 	})
 

@@ -111,9 +111,9 @@ func TestWiFiFlag(t *testing.T) {
 		wifidiagdef.DisconnectionEvent{ReasonCode: 7},
 		wifidiagdef.AssociationFailureEvent{AssociationFailureCause: wifidiagdef.AssociationFailureCauseSsidNotFound, Status: 17},
 		wifidiagdef.ConnectionStatusEvent{ConnectionStatus: wifidiagdef.ConnectionStatusConnected},
-		// CHIP's all-clusters app values (wifi-diagnostics-stub.cpp :42, :55-57, :71).
-		wifidiagdef.DisconnectionEvent{ReasonCode: 3},
-		wifidiagdef.AssociationFailureEvent{AssociationFailureCause: wifidiagdef.AssociationFailureCauseAuthenticationFailed, Status: 4},
+		// The daemon's own values.
+		wifidiagdef.DisconnectionEvent{ReasonCode: 4},
+		wifidiagdef.AssociationFailureEvent{AssociationFailureCause: wifidiagdef.AssociationFailureCauseAssociationFailed, Status: 17},
 		wifidiagdef.ConnectionStatusEvent{ConnectionStatus: wifidiagdef.ConnectionStatusNotConnected},
 	}
 	if !slices.Equal(log.events, want) {

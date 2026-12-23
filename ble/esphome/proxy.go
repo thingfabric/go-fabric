@@ -23,10 +23,13 @@ import (
 // DEFAULT_PORT; aioesphomeapi/log_reader.py).
 const DefaultPort = "6053"
 
-// The reconnect backoff.
+// The reconnect backoff. The first attempt waits long enough for a proxy that
+// restarts to be on the network again; the longest wait is what a proxy that
+// was away for hours takes to be found, and short enough to come within one
+// commissioning attempt.
 const (
-	initialBackoff = time.Second
-	maxBackoff     = time.Minute
+	initialBackoff = 2 * time.Second
+	maxBackoff     = 32 * time.Second
 )
 
 // Proxy names one ESPHome Bluetooth proxy.
@@ -252,7 +255,7 @@ func (p *proxy) wakeUp() {
 // doubles after every loss and every failed dial up to maxBackoff; only a
 // connection that held for SilenceTimeout starts it afresh, so a proxy
 // that answers the hello and drops the connection is not redialled — a
-// Noise handshake and a browse each time — every second.
+// Noise handshake and a browse each time — at the shortest wait.
 func (p *proxy) run(first *apiConn) {
 	defer p.c.wg.Done()
 	backoff := initialBackoff

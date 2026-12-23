@@ -897,12 +897,6 @@ func (s *dimmer) MoveToLevel(ctx context.Context, req levelcontroldef.MoveToLeve
 	return nil
 }
 
-// MoveToLevelWithOnOff implements [levelcontroldef.LevelSource].
-func (s *dimmer) MoveToLevelWithOnOff(ctx context.Context, req levelcontroldef.MoveToLevelWithOnOffRequest) error {
-	s.applyLevel(ctx, req.Level, true)
-	return nil
-}
-
 // Move implements [levelcontroldef.LevelSource]. With no travel time the move
 // arrives at the end of its direction inside the command.
 func (s *dimmer) Move(ctx context.Context, req levelcontroldef.MoveRequest) error {
@@ -910,12 +904,6 @@ func (s *dimmer) Move(ctx context.Context, req levelcontroldef.MoveRequest) erro
 		return nil
 	}
 	s.applyLevel(ctx, s.moveTarget(uint8(req.MoveMode)), false)
-	return nil
-}
-
-// MoveWithOnOff implements [levelcontroldef.LevelSource].
-func (s *dimmer) MoveWithOnOff(ctx context.Context, req levelcontroldef.MoveWithOnOffRequest) error {
-	s.applyLevel(ctx, s.moveTarget(uint8(req.MoveMode)), true)
 	return nil
 }
 
@@ -928,15 +916,27 @@ func (s *dimmer) Step(ctx context.Context, req levelcontroldef.StepRequest) erro
 	return nil
 }
 
+// Stop implements [levelcontroldef.LevelSource]. See the type doc: this model
+// never has a move in flight to halt.
+func (s *dimmer) Stop(context.Context, levelcontroldef.StopRequest) error { return nil }
+
+// MoveToLevelWithOnOff implements [levelcontroldef.LevelSource].
+func (s *dimmer) MoveToLevelWithOnOff(ctx context.Context, req levelcontroldef.MoveToLevelWithOnOffRequest) error {
+	s.applyLevel(ctx, req.Level, true)
+	return nil
+}
+
+// MoveWithOnOff implements [levelcontroldef.LevelSource].
+func (s *dimmer) MoveWithOnOff(ctx context.Context, req levelcontroldef.MoveWithOnOffRequest) error {
+	s.applyLevel(ctx, s.moveTarget(uint8(req.MoveMode)), true)
+	return nil
+}
+
 // StepWithOnOff implements [levelcontroldef.LevelSource].
 func (s *dimmer) StepWithOnOff(ctx context.Context, req levelcontroldef.StepWithOnOffRequest) error {
 	s.applyLevel(ctx, s.steppedLevel(levelcontroldef.StepRequest(req)), true)
 	return nil
 }
-
-// Stop implements [levelcontroldef.LevelSource]. See the type doc: this model
-// never has a move in flight to halt.
-func (s *dimmer) Stop(context.Context, levelcontroldef.StopRequest) error { return nil }
 
 // StopWithOnOff implements [levelcontroldef.LevelSource].
 func (s *dimmer) StopWithOnOff(context.Context, levelcontroldef.StopWithOnOffRequest) error {

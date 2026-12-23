@@ -219,7 +219,6 @@ cluster/energy/gridconditions.go	connectedhomeip	src/app/clusters/electrical-gri
 cluster/energy/gridconditions.go	connectedhomeip	src/app/clusters/electrical-grid-conditions-server/electrical-grid-conditions-server.cpp	133-147	portion	the statements of the lines
 cluster/energy/preference.go	connectedhomeip	src/app/clusters/energy-preference-server/EnergyPreferenceCluster.cpp	108-128	mirrors behaviour	the order and the outcomes of the steps
 cluster/energy/waterheater.go	connectedhomeip	examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp	192-221, 234-259, 266-297	mirrors behaviour	the order and the outcomes of the steps
-cluster/energy/waterheater.go	connectedhomeip	src/app/clusters/water-heater-management-server/WaterHeaterManagementCluster.cpp	154-191	mirrors behaviour	the order and the outcomes of the steps
 cluster/fan/fancontrol_server.go	matter.js	packages/model/src/standard/resources/fan-control.resource.ts	48-51, 86-87, 162-164	portion	the statements of the lines
 cluster/fan/fancontrol_server.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp	113-130, 130	mirrors behaviour	the order and the outcomes of the steps
 cluster/fan/fancontrol_server.go	connectedhomeip	src/app/clusters/fan-control-server/FanControlCluster.cpp	484-516	mirrors behaviour	the order and the outcomes of the steps
@@ -565,7 +564,6 @@ script/ble-virtual/peripheral.mjs	matter.js	examples/device-onoff-advanced/src/c
 script/clustergen/hosts_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	452-586	portion	the names of the operations and setters
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	46-69	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricAdministrator.h	34-40	portion	the statements of the lines
-script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444	portion	the statements of the lines
 script/clustergen/ports_jointfabric.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.h	66-67	portion	the statements of the lines
 script/generate_matter_schema.go	matter.js	packages/model/src/aspects/Access.ts	44-46	mirrors behaviour	the order and the outcomes of the steps
 script/generate_matter_schema.go	matter.js	packages/model/src/aspects/Access.ts	193-223	portion	the statements of the lines
@@ -632,7 +630,6 @@ thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.h	260	po
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	154-157	mirrors behaviour	the order and the outcomes of the steps
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	159-177	portion	the statements of the lines
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvString.ts	66-80	portion	the statements of the lines
-tlv/decode.go	connectedhomeip	src/lib/core/TLVReader.cpp	842-875	mirrors behaviour	the order and the outcomes of the steps
 transport/btp/consts.go	matter.js	packages/protocol/src/ble/BleConsts.ts	12-30, 23-26, 32-82, 40-45, 76	portion	the statements of the lines
 transport/btp/reassembler.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	331-376	portion	the statements of the lines
 transport/btp/session.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	258-393, 402-415, 417-537, 542-555, 557-577, 583-586, 598-608, 610-661, 663-701	mirrors behaviour	the order and the outcomes of the steps
@@ -651,3 +648,88 @@ wifi/wpasupplicant/bss.go	connectedhomeip	src/platform/Linux/ConnectivityManager
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	57-62, 298-408, 361-382, 473-544, 904-910, 912-914, 953-962, 1014-1017, 1099-1108, 1401-1430, 1695-1725	portion	the statements of the lines
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/WirelessDefs.h	127-148	portion	the statements of the lines
 wifi/wpasupplicant/driver.go	connectedhomeip	src/platform/Linux/WpaSupplicantClient.cpp	239-245	portion	the statements of the lines
+bridge/ble.go	matter.js	packages/protocol/src/advertisement/ble/BleAdvertisement.ts	13-20, 32-71	portion	the statements of the lines
+bridge/ble.go	matter.js	packages/protocol/src/advertisement/ble/BleAdvertiser.ts	100-108	portion	the statements of the lines
+bridge/ble.go	matter.js	packages/types/src/commissioning/CommissioningConstants.ts	10-11	portion	the statements of the lines
+bridge/group_messaging.go	matter.js	packages/node/src/node/server/InteractionServer.ts	1053-1110	portion	the statements of the lines
+bridge/group_messaging.go	matter.js	packages/protocol/src/session/SessionManager.ts	143-161	portion	the statements of the lines
+bridge/subscribe.go	matter.js	packages/protocol/src/protocol/MRP.ts	55, 61, 79-113, 198-224	portion	the statements of the lines
+bridge/subscription_persistence.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts	193-204	portion	the statements of the lines
+cluster/alarm/smokecoalarm_server.go	connectedhomeip	examples/smoke-co-alarm-app/silabs/src/SmokeCoAlarmManager.cpp	33-37	portion	the statements of the lines
+cluster/alarm/test_event_triggers.go	connectedhomeip	src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h	41-68	portion	the statements of the lines
+cluster/appliance/microwave.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/MicrowaveOvenControlCluster.cpp	37-41, 195-318, 320-339	portion	the statements of the lines
+cluster/closure/closurecontrol_server.go	connectedhomeip	src/app/clusters/closure-control-server/ClosureControlCluster.cpp	559-645	portion	the statements of the lines
+cluster/core/binding.go	matter.js	packages/node/src/behaviors/binding/BindingManager.ts	697-701	portion	the statements of the lines
+cluster/core/test_event_triggers.go	connectedhomeip	src/app/icd/server/ICDManager.cpp	34-42	portion	the statements of the lines
+cluster/energy/test_event_triggers.go	connectedhomeip	src/app/clusters/water-heater-management-server/WaterHeaterManagementTestEventTriggerHandler.h	47-68	portion	the statements of the lines
+cluster/energy/test_event_triggers.go	connectedhomeip	src/app/clusters/energy-evse-server/EnergyEvseTestEventTriggerHandler.h	49-81	portion	the statements of the lines
+cluster/energy/test_event_triggers.go	connectedhomeip	src/app/clusters/device-energy-management-server/DeviceEnergyManagementTestEventTriggerHandler.h	46-82	portion	the statements of the lines
+cluster/energy/test_event_triggers.go	connectedhomeip	src/app/clusters/commodity-tariff-server/CommodityTariffTestEventTriggerHandler.h	46-54	portion	the statements of the lines
+cluster/energy/waterheater.go	connectedhomeip	src/app/clusters/water-heater-management-server/WaterHeaterManagementCluster.cpp	155-191	portion	the statements of the lines
+cluster/jointfabric/datastore.go	connectedhomeip	src/app/server/JointFabricDatastore.h	683-688	portion	the statements of the lines
+cluster/spec/json.go	connectedhomeip	examples/chip-tool/commands/clusters/CustomArgument.h	32-36, 59-82	portion	the statements of the lines
+cluster/spec/spectest/spectest.go	matter.js	packages/model/src/aspects/Quality.ts	250-262	portion	the statements of the lines
+cluster/threadbr/diagnostics.go	connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	104-145	portion	the statements of the lines
+controller/controller.go	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	87-122	portion	the statements of the lines
+controller/controller.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	66-150	portion	the statements of the lines
+controller/dcl/snapshot/vendors.go	matter.js	packages/protocol/src/dcl/SeedTypes.ts	7-11, 24-32	portion	the statements of the lines
+controller/dcl/snapshot/vendors.go	matter.js	packages/protocol/src/dcl/DclVendorInfoService.ts	405-445	portion	the statements of the lines
+controller/ota.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	2160-2204	portion	the statements of the lines
+device/defaults_fallback.go	matter.js	packages/node/src/behaviors/smoke-co-alarm/SmokeCoAlarmServer.ts	19-41	portion	the statements of the lines
+device/defaults_fallback.go	matter.js	packages/model/src/logic/SelectDefaultValue.ts	168-184	portion	the statements of the lines
+diagreport/classify_commissionee.go	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	363-375	portion	the statements of the lines
+examples/reference-bridge/camera_webrtc.go	connectedhomeip	examples/camera-app/linux/include/webrtc-transport.h	115-119	portion	the statements of the lines
+examples/reference-bridge/camera_webrtc.go	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	325-326	portion	the statements of the lines
+examples/reference-bridge/control.go	connectedhomeip	src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h	41-68	portion	the statements of the lines
+examples/reference-bridge/control.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/impl/SimulatedRoboticVacuumCleaner.cpp	888-932	portion	the statements of the lines
+examples/reference-bridge/control.go	matter.js	packages/testing/src/device/backchannel.ts	166-170	portion	the statements of the lines
+examples/reference-bridge/fleet_acs.go	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/ambient-context-sensor/impl/LoggingAmbientContextSensor.cpp	36-37	portion	the statements of the lines
+examples/reference-bridge/fleet_climate.go	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	614-626, 809-821, 1087-1132	portion	the statements of the lines
+examples/reference-bridge/fleet_closure.go	connectedhomeip	examples/closure-app/linux/ClosureManager.cpp	37-41, 110-127, 209-256	portion	the statements of the lines
+examples/reference-bridge/jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	320-440	portion	the statements of the lines
+examples/reference-controller/cli/ota.go	matter.js	packages/node/src/behavior/system/software-update/OtaProgress.ts	16-25	portion	the statements of the lines
+im/group.go	matter.js	packages/node/src/node/server/InteractionServer.ts	410-459, 1003-1008	portion	the statements of the lines
+im/group.go	matter.js	packages/protocol/src/action/server/AttributeWriteResponse.ts	68-73, 82-85, 128-142, 159-161, 283-292	portion	the statements of the lines
+im/group.go	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	78-98, 134-156	portion	the statements of the lines
+internal/dclfetch/dclfetch.go	connectedhomeip	src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp	146-256	portion	the statements of the lines
+internal/dclfetch/dclfetch.go	matter.js	packages/protocol/src/dcl/SeedTypes.ts	7-11, 24-32	portion	the statements of the lines
+internal/paritytest/paritytest.go	matter.js	packages/model/src/aspects/Access.ts	34-38	portion	the statements of the lines
+node/config.go	matter.js	examples/device-bridge-onoff/src/BridgedDevicesNode.ts	35-63	portion	the statements of the lines
+node/config.go	matter.js	packages/node/src/behavior/system/product-description/ProductDescriptionServer.ts	70-90	portion	the statements of the lines
+node/security.go	matter.js	packages/protocol/src/session/SessionManager.ts	85-93	portion	the statements of the lines
+script/clustergen/hosts.go	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h	191-213	portion	the statements of the lines
+script/clustergen/ports_device.go	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	40-82	portion	the statements of the lines
+script/clustergen/ports_device.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h	36-39	portion	the statements of the lines
+script/clustergen/ports_device.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/AppDelegate.h	51-61	portion	the statements of the lines
+cluster/spec/cameraavsettingsuserlevelmanagement/server_gen.go	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h	191-213	portion	the statements of the lines
+cluster/spec/deviceenergymanagement/server_gen.go	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	40-82	portion	the statements of the lines
+cluster/spec/microwaveovencontrol/server_gen.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h	36-39	portion	the statements of the lines
+cluster/spec/microwaveovencontrol/server_gen.go	connectedhomeip	src/app/clusters/microwave-oven-control-server/AppDelegate.h	51-61	portion	the statements of the lines
+script/clustergen/ports_jointfabric.go	connectedhomeip	src/app/server/JointFabricDatastore.h	314-444, 320-440	portion	the statements of the lines
+cluster/spec/jointfabricdatastore/server_gen.go	connectedhomeip	src/app/server/JointFabricDatastore.h	320-440	portion	the statements of the lines
+secure/attestation/testpaa.go	connectedhomeip	src/credentials/tests/CHIPAttCert_test_vectors.cpp	3350-3367, 3480-3497	portion	the statements of the lines
+secure/attestation/testpaa.go	connectedhomeip	src/credentials/attestation_verifier/TestPAAStore.cpp	25-93	portion	the statements of the lines
+secure/sigma/protocol.go	matter.js	packages/protocol/src/session/SessionManager.ts	85-93	portion	the statements of the lines
+secure/sigma/sigma.go	connectedhomeip	src/protocols/secure_channel/CASESession.cpp	128-137	portion	the statements of the lines
+store/fabric.go	matter.js	packages/protocol/src/fabric/Fabric.ts	60-80	portion	the statements of the lines
+thread/otbr/otbrtest/otbrtest.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node.json.ts	8-24	portion	the statements of the lines
+thread/otbr/otbrtest/otbrtest.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node-camel.json.ts	8-26	portion	the statements of the lines
+thread/otbr/otbrtest/otbrtest.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/leader-data.json.ts	8-14	portion	the statements of the lines
+tlv/decode.go	connectedhomeip	src/lib/core/TLVReader.cpp	842-876	portion	the statements of the lines
+transport/btp/session.go	connectedhomeip	src/ble/BleError.h	80, 118, 140, 149, 171, 213, 232	portion	the statements of the lines
+transport/message/message.go	matter.js	packages/protocol/src/codec/MessageCodec.ts	224-249, 257	portion	the statements of the lines
+transport/mrp/liveness.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts	593-629	portion	the statements of the lines
+transport/mrp/window.go	matter.js	packages/protocol/src/protocol/MessageReceptionState.ts	11-14, 62-91, 114-140, 150-175, 189-214	portion	the statements of the lines
+node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	183-268, 349-486	portion	the statements of the lines
+node/commissioner_reach.go	connectedhomeip	src/credentials/jcm/VendorIdVerificationClient.cpp	127-187	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/diagnostics.json.ts	1-495	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/ba-id.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/ext-address.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/network-name.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/num-of-router.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/rloc16.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/state.json.ts	1-8	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node.json.ts	1-24	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node-camel.json.ts	1-26	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/leader-data.json.ts	1-14	portion	the statements of the lines
+thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/dataset-active.hex.ts	1-9	portion	the statements of the lines

@@ -81,8 +81,8 @@ func New(opts Options) (*Camera, error) {
 		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: the camera has neither WMARK nor OSD
 	}}
 	points := []csdef.RateDistortionTradeOffPointsStruct{{Codec: csdef.VideoCodecH264, Resolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MinBitRate: 100_000}}
-	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 30}
-	minView := csdef.VideoResolutionStruct{Width: 640, Height: 480}
+	sensor := csdef.VideoSensorParamsStruct{SensorWidth: 2560, SensorHeight: 1440, MaxFps: 30}
+	minView := csdef.VideoResolutionStruct{Width: 320, Height: 240}
 	snapshots := []csdef.SnapshotCapabilitiesStruct{{Resolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxFrameRate: 1, ImageCodec: csdef.ImageCodecJpeg}}
 	encoders := uint8(4)
 	pixelRate := uint32(1920 * 1080 * 30 * 4)
@@ -94,14 +94,13 @@ func New(opts Options) (*Camera, error) {
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				RateDistortionTradeOffPoints: &points, VideoSensorParams: &sensor, MinViewportResolution: &minView, SnapshotCapabilities: &snapshots,
 				MaxConcurrentEncoders: &encoders, MaxEncodedPixelRate: &pixelRate, MaxNetworkBandwidth: &bandwidth,
-				// The microphone and the viewport device.New requires, matter.js's
-				// corpus values (StandardDeviceTypeCorpusTest.ts:132-137, :166 at
-				// effbe2151).
+				// The microphone and the viewport device.New requires: a stereo
+				// microphone, and the whole sensor.
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
-					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
-					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},
+					MaxNumberOfChannels: 2, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
+					SupportedSampleRates: []uint32{16000, 48000}, SupportedBitDepths: []uint8{24},
 				},
-				Viewport: &csdef.ViewportStruct{X1: 0, Y1: 0, X2: 1920, Y2: 1080},
+				Viewport: &csdef.ViewportStruct{X1: 0, Y1: 0, X2: 2560, Y2: 1440},
 			},
 			VideoStreamPort: port, AudioStreamPort: port, SnapshotStreamPort: port, SnapshotCapturePort: port,
 		},

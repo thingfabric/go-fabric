@@ -36,8 +36,8 @@ ble/bluez/peripheral_other.go	d1187da13a15	own	-	-	whole	-
 ble/bluez/platform_test.go	b5b96a687113	own	-	-	whole	-
 ble/bluez/radios.go	771b138efa30	own	-	-	whole	-
 ble/esphome/adv.go	96268d3b20ec	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleClient.ts	whole	-
-ble/esphome/api.go	be481cd7de42	mirrors behaviour	matterjs-server	python_client/matter_server/client/connection.py	whole	-
-ble/esphome/central.go	e9fb01a986b3	mirrors behaviour	matter.js	packages/protocol/src/common/BleScanner.ts	whole	-
+ble/esphome/api.go	1b571ec62913	mirrors behaviour	-	-	whole	-
+ble/esphome/central.go	6d6ef5ef711d	mirrors behaviour	matter.js	packages/protocol/src/common/BleScanner.ts	whole	-
 ble/esphome/central_cross_proxy_w2b8_internal_test.go	1da2d8872751	own	-	-	whole	-
 ble/esphome/central_ctx_test.go	96a5ee003f4c	own	-	-	whole	-
 ble/esphome/cmd/reference-controller/main.go	6027fb93043e	own	-	-	whole	-
@@ -45,14 +45,14 @@ ble/esphome/commission_test.go	270fe3b94764	own	-	-	whole	-
 ble/esphome/discover.go	ccdad430c2d5	own	-	-	whole	-
 ble/esphome/doc.go	6f612b7636cc	own	-	-	whole	-
 ble/esphome/esphometest/esphometest.go	ac937d103271	own	-	-	whole	-
-ble/esphome/esphometest/mdns.go	2d0cd255c9bf	own	-	-	whole	-
-ble/esphome/gatt.go	ce397779ec19	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	whole	-
+ble/esphome/esphometest/mdns.go	0edbc18c605d	own	-	-	whole	-
+ble/esphome/gatt.go	16c63500257e	mirrors behaviour	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	whole	-
 ble/esphome/header_bytes_ext_test.go	64ae1c2ab5a0	own	-	-	whole	-
 ble/esphome/internal/wire/frame.go	bbddcb8153c5	mirrors behaviour	-	-	whole	-
 ble/esphome/internal/wire/noise.go	2b23ec82a468	mirrors behaviour	-	-	whole	-
 ble/esphome/internal/wire/proto.go	6787c649ab7a	own	-	-	whole	-
 ble/esphome/internal/wire/shape_test.go	94335c0a9b37	own	-	-	whole	-
-ble/esphome/proxy.go	f263d137509f	own	-	-	whole	-
+ble/esphome/proxy.go	a9bcbeea9349	own	-	-	whole	-
 bridge/ackpump.go	b45b83c2175d	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
 bridge/ackpump_route_release_test.go	e7ac0ac9f01c	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/announce_c5_parity_matterjs_test.go	0771fd6fb84b	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	passages	-
@@ -437,7 +437,7 @@ clock/monotonic.go	6e4e1aae5485	mirrors behaviour	matter.js	packages/general/src
 clock/retry.go	31ae0df1ab55	mirrors behaviour	matter.js	packages/general/src/net/RetrySchedule.ts	whole	-
 clock/sleep_ratchet_test.go	2f11086063f0	own	-	-	whole	-
 cluster/alarm/held.go	592843f7fad0	own	-	-	whole	-
-cluster/alarm/smokecoalarm_server.go	df089a72a635	mirrors behaviour	matter.js	packages/model/src/standard/resources/smoke-co-alarm-cluster.resource.ts	whole	-
+cluster/alarm/smokecoalarm_server.go	df089a72a635	mirrors behaviour	connectedhomeip	examples/smoke-co-alarm-app/silabs/src/SmokeCoAlarmManager.cpp	passages	-
 cluster/alarm/test_event_triggers.go	cdb4b3555d58	mirrors behaviour	connectedhomeip	src/app/clusters/smoke-co-alarm-server/SmokeCOTestEventTriggerHandler.h	whole	-
 cluster/alarm/write_verdict_test.go	38340f9caab0	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
 cluster/alarmbase/alarmbase.go	3a10159dc4b3	mirrors behaviour	connectedhomeip	src/app/clusters/alarm-base-server/AlarmBaseCluster.cpp	whole	-
@@ -1082,7 +1082,7 @@ controller/ca/signer_verify_test.go	221b3ff7c294	own	-	-	whole	-
 controller/camera/allocation.go	87e7274ee003	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/allocation_internal_test.go	ad68aacb8896	own	-	-	whole	-
 controller/camera/camera_internal_test.go	17c7b78231ba	mirrors behaviour	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	passages	-
-controller/camera/cameratest/cameratest.go	cacd22de60a1	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	whole	-
+controller/camera/cameratest/cameratest.go	98a71198d484	mirrors behaviour	-	-	whole	-
 controller/camera/cameratest/reoffer_test.go	31703a6490dc	own	-	-	whole	-
 controller/camera/capabilities.go	9c84affe4a54	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/client_io.go	804421b20d3c	own	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	whole	one typed function per command over a generic allocation
@@ -1238,7 +1238,7 @@ controller/commissioner/reported.go	ef789ac9964f	mirrors behaviour	matter.js	pac
 controller/commissioner/scan_networks_rejection_parity_matterjs_test.go	fef9b50d2be7	ported test	matter.js	packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts	passages	-
 controller/commissioner/tracing.go	a32ab192906a	own	-	-	whole	-
 controller/commissioner/wire.go	9c6fd360ffa4	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	whole	-
-controller/controller.go	96be8f862ce5	mirrors behaviour	matter.js	packages/matter.js/src/CommissioningController.ts	whole	-
+controller/controller.go	96be8f862ce5	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	passages	-
 controller/controller_test.go	37fbbe109a89	mirrors behaviour	matter.js	packages/matter.js/src/MatterController.ts	passages	-
 controller/dcl/background_guard_test.go	c31608f19e0a	own	-	-	whole	-
 controller/dcl/cert.go	cd4eed8744c2	mirrors behaviour	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	whole	-
@@ -1312,7 +1312,7 @@ controller/link/types.go	5e9b55f153d5	own	-	-	whole	-
 controller/links.go	d316a9a660cd	own	-	-	whole	-
 controller/metrics.go	f96b3ca8f1f9	own	-	-	whole	-
 controller/open.go	bbb16c1737da	own	-	-	whole	-
-controller/ota.go	ca2f44a2a969	mirrors behaviour	matter.js	packages/protocol/src/peer/RebootResubscribeArmer.ts	whole	-
+controller/ota.go	ca2f44a2a969	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_available.go	6cf8db6af847	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
 controller/ota_close_order_test.go	8e7d8ea3be71	own	-	-	whole	-
 controller/ota_consents.go	0ceb5dfc6fe0	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	passages	-
@@ -1443,7 +1443,7 @@ diagreport/camera.go	43954df5e80a	own	-	-	whole	-
 diagreport/classify.go	16317da6288b	own	-	-	whole	-
 diagreport/classify_camera.go	f7b0b1d6cfc6	own	-	-	whole	-
 diagreport/classify_command.go	baf5b0747922	own	-	-	whole	-
-diagreport/classify_commissionee.go	4458336d8716	own	-	-	whole	-
+diagreport/classify_commissionee.go	4458336d8716	mirrors behaviour	connectedhomeip	src/platform/Linux/ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp	passages	-
 diagreport/classify_composition.go	cc41d5b02398	own	-	-	whole	-
 diagreport/classify_ota.go	eb736c378052	own	-	-	whole	-
 diagreport/classify_ota_test.go	121176d96fc4	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
@@ -1551,7 +1551,7 @@ examples/reference-bridge/bridge_sim_test.go	afacdc27b124	mirrors behaviour	matt
 examples/reference-bridge/camera.go	185571b8b95f	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp	passages	a passage only, camera-avsettingsuserlevel-manager.cpp:144-163,167-214,216-311; the rest of the file is own
 examples/reference-bridge/camera_webrtc.go	c87833ac63cf	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	whole	-
 examples/reference-bridge/consumer_features_test.go	6315dbc0a56e	mirrors behaviour	connectedhomeip	src/python_testing/TC_CC_2_1.py	whole	-
-examples/reference-bridge/control.go	61190e423f93	mirrors behaviour	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	whole	-
+examples/reference-bridge/control.go	61190e423f93	mirrors behaviour	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/robotic-vacuum-cleaner/impl/SimulatedRoboticVacuumCleaner.cpp	passages	-
 examples/reference-bridge/control_actions.go	d071e6f7385e	mirrors behaviour	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	whole	-
 examples/reference-bridge/control_energy_market.go	540a9b63952f	own	-	-	whole	-
 examples/reference-bridge/dcl.go	3e8541fbefbf	own	-	-	whole	-
@@ -1561,11 +1561,11 @@ examples/reference-bridge/fabric_sync_test.go	0b14fd23a420	own	-	-	whole	-
 examples/reference-bridge/fifo_other.go	2f2aa2b961d6	own	-	-	whole	-
 examples/reference-bridge/fifo_unix.go	c77734f82757	own	-	-	whole	-
 examples/reference-bridge/fifo_unix_test.go	36bbdc8e56cf	own	-	-	whole	-
-examples/reference-bridge/fleet.go	a0241b9544fe	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one ends in one function
-examples/reference-bridge/fleet_acs.go	4ee937067802	mirrors behaviour	connectedhomeip	examples/all-devices-app/posix/named_pipe/translators/AmbientContextTranslator.cpp	whole	-
+examples/reference-bridge/fleet.go	1eab7fcdcca1	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one ends in one function
+examples/reference-bridge/fleet_acs.go	4ee937067802	mirrors behaviour	connectedhomeip	examples/all-devices-app/all-devices-common/device/types/ambient-context-sensor/impl/LoggingAmbientContextSensor.cpp	passages	-
 examples/reference-bridge/fleet_appliances.go	f8bfb9a99461	mirrors behaviour	matter.js	support/chip-testing/src/RvcTestInstance.ts	whole	-
 examples/reference-bridge/fleet_cert.go	cb99621ad0b9	own	-	-	whole	-
-examples/reference-bridge/fleet_climate.go	f3f325c2d02b	mirrors behaviour	connectedhomeip	examples/all-devices-app/all-devices-common/device/capabilities/fan-load/impl/LoggingFanDelegate.cpp	whole	-
+examples/reference-bridge/fleet_climate.go	f3f325c2d02b	mirrors behaviour	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	passages	-
 examples/reference-bridge/fleet_closure.go	384e692fe42e	mirrors behaviour	connectedhomeip	examples/closure-app/linux/ClosureManager.cpp	whole	-
 examples/reference-bridge/fleet_energy.go	05500cf60f3b	parallel structure	connectedhomeip	examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp	whole	-
 examples/reference-bridge/fleet_energy_market.go	0ef441eb8003	mirrors behaviour	matter.js	support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts	whole	-
@@ -1573,14 +1573,14 @@ examples/reference-bridge/fleet_esa.go	9e76d34c9ac7	mirrors behaviour	connectedh
 examples/reference-bridge/fleet_esa_test.go	37aa1970665e	mirrors behaviour	connectedhomeip	src/python_testing/TC_DEM_2_6.py	whole	-
 examples/reference-bridge/fleet_evse.go	89da80755017	parallel structure	connectedhomeip	examples/evse-app/evse-common/src/EVSEManufacturerImpl.cpp	whole	-
 examples/reference-bridge/fleet_kitchen.go	385432541d6d	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/oven-operational-state-delegate.cpp	whole	-
-examples/reference-bridge/fleet_lighting.go	757e21bdbc79	mirrors behaviour	matter.js	support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts	whole	-
+examples/reference-bridge/fleet_lighting.go	3a5c51e91b6b	mirrors behaviour	matter.js	support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts	whole	-
 examples/reference-bridge/fleet_nim.go	a4518b8f368d	own	-	-	whole	-
-examples/reference-bridge/fleet_node.go	e029f49c57b1	own	-	-	whole	-
+examples/reference-bridge/fleet_node.go	7d95949c5dc8	own	-	-	whole	-
 examples/reference-bridge/fleet_safety.go	101b35aec948	mirrors behaviour	connectedhomeip	src/app/clusters/smoke-co-alarm-server/SmokeCoAlarmCluster.cpp	passages	-
 examples/reference-bridge/fleet_sensors.go	beecce2b7b69	mirrors behaviour	matter.js	support/chip-testing/src/simulators/SwitchSimulator.ts	whole	-
 examples/reference-bridge/fleet_servicearea.go	b47c335b26b4	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestServiceAreaServer.ts	whole	-
 examples/reference-bridge/icd.go	89a678a69eae	mirrors behaviour	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	whole	-
-examples/reference-bridge/jointfabric.go	636df16cc368	mirrors behaviour	-	-	whole	-
+examples/reference-bridge/jointfabric.go	636df16cc368	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	passages	-
 examples/reference-bridge/light_switch.go	9607e8f33647	parallel structure	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts	whole	-
 examples/reference-bridge/main.go	d3a2d751407a	own	-	-	whole	-
 examples/reference-bridge/media.go	a672af954698	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestAccountLoginServer.ts	whole	-
@@ -1607,7 +1607,7 @@ examples/reference-bridge/tls_keys_test.go	af61799aec16	own	-	-	whole	-
 examples/reference-bridge/tracing.go	74a40a63d6cb	own	-	-	whole	-
 examples/reference-bridge/tracing_test.go	2b6bcfd2132a	own	-	-	whole	-
 examples/reference-bridge/unit_testing.go	1af21acb1e1e	parallel structure	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	passages	-
-examples/reference-bridge/wifi.go	77e639fb85bb	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/wifi-diagnostics-stub.cpp	whole	-
+examples/reference-bridge/wifi.go	36afe6b04340	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/wifi-diagnostics-stub.cpp	whole	-
 examples/reference-bridge/wifisim.go	03299fbec28c	own	-	-	whole	-
 examples/reference-controller/cli/bind.go	ee70d3ce13b7	own	-	-	whole	-
 examples/reference-controller/cli/cakey.go	b4a68f81e0d8	own	-	-	whole	-
@@ -1868,7 +1868,7 @@ internal/paritytest/describe.go	402035059fc8	own	-	-	whole	-
 internal/paritytest/dispatcher.go	1a996ef65a1f	own	-	-	whole	-
 internal/paritytest/dispatcher_test.go	e4b920ae7c03	own	-	-	whole	-
 internal/paritytest/onecommit.go	b78880085424	mirrors behaviour	-	-	whole	-
-internal/paritytest/paritytest.go	0c3f7a5733ce	mirrors behaviour	-	-	whole	-
+internal/paritytest/paritytest.go	0c3f7a5733ce	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	passages	-
 internal/paritytest/request.go	0dc30858bddf	own	-	-	whole	-
 internal/portbind/portbind.go	9a3477072827	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	whole	-
 internal/portbind/taken_unix.go	c659a0b46f94	mirrors behaviour	matter.js	packages/general/src/net/Network.ts	whole	-
@@ -2144,14 +2144,14 @@ script/clustergen/declare.go	d7eebebf57e8	mirrors behaviour	matter.js	packages/n
 script/clustergen/default_value_parity_matterjs_test.go	11481dd52e03	ported test	matter.js	packages/model/test/logic/DefaultValueTest.ts	passages	-
 script/clustergen/format.go	b515f9f09424	own	-	-	whole	-
 script/clustergen/gen.go	099de1e2a8f6	mirrors behaviour	matter.js	packages/model/src/logic/EncodedConstraint.ts	whole	-
-script/clustergen/hosts.go	a072f0ac6729	mirrors behaviour	connectedhomeip	examples/evse-app/evse-common/include/EnergyEvseDelegateImpl.h	whole	-
+script/clustergen/hosts.go	a072f0ac6729	mirrors behaviour	connectedhomeip	src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h	passages	-
 script/clustergen/hosts_jointfabric.go	f634d5f18efa	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	passages	a passage only, JointFabricDatastore.h:452-586; the rest of the file is own
 script/clustergen/hull.go	ac4312c9af84	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
 script/clustergen/ports_camera.go	7f4f8c8f2ea9	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
-script/clustergen/ports_device.go	60142761408f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
-script/clustergen/ports_jointfabric.go	fc3b872f8ec5	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
+script/clustergen/ports_device.go	c3633574e9bb	mirrors behaviour	connectedhomeip	examples/energy-management/device-energy-management/include/DEMManufacturerDelegate.h	passages	-
+script/clustergen/ports_jointfabric.go	68d4f3d802a6	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	0315f7d0b6e8	mirrors behaviour	-	-	whole	-
 script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
@@ -2324,7 +2324,7 @@ store/doorlock.go	42fc1e892440	mirrors behaviour	matter.js	packages/node/src/beh
 store/doorlock_test.go	d20c79ae3fee	own	-	-	whole	-
 store/erase.go	cb0db159518f	own	-	-	whole	-
 store/erase_tables_internal_test.go	a5498c1fef8a	own	-	-	whole	-
-store/fabric.go	1d35bbfa38a0	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	whole	-
+store/fabric.go	a0770b6e907e	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	whole	-
 store/fabric_foreign_keys_test.go	c616452b5d80	own	-	-	whole	-
 store/fabric_metadata_required_test.go	c738facad061	own	-	-	whole	-
 store/groupcast.go	f27b16192859	own	-	-	whole	-
@@ -2340,7 +2340,7 @@ store/lock_windows.go	b5aeea703d82	own	-	-	whole	-
 store/memstore/clone.go	21b02822d5a6	own	-	-	whole	-
 store/memstore/memstore.go	5c67fa67fd2b	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	passages	-
 store/memstore/settings_key_test.go	377bdbc02e9f	own	-	-	whole	-
-store/metadata.go	901840b06557	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	whole	-
+store/metadata.go	77051465c4b2	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricManager.ts	whole	-
 store/migrations.go	fb9bfcf20c44	own	-	-	whole	-
 store/ota.go	22c49fd47d15	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
 store/port.go	2100349d2a9a	own	-	-	passages	-
@@ -2392,8 +2392,8 @@ thread/otbr/client_transport_test.go	bbf603c487d6	own	-	-	whole	-
 thread/otbr/doc.go	bf8c672ed461	own	-	-	whole	-
 thread/otbr/errors.go	6a0576de42f0	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestError.ts	whole	-
 thread/otbr/json.go	9b2681d882d1	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/parseHexBytes.ts	passages	-
-thread/otbr/otbrtest/fixtures.go	dfc21211a9b8	mirrors behaviour	-	-	whole	-
-thread/otbr/otbrtest/otbrtest.go	1d6709305816	mirrors behaviour	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	whole	-
+thread/otbr/otbrtest/fixtures.go	dfc21211a9b8	mirrors behaviour	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node.json.ts	passages	-
+thread/otbr/otbrtest/otbrtest.go	1d6709305816	mirrors behaviour	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node.json.ts	passages	-
 thread/otbr/probe.go	4bf67aac94c1	mirrors behaviour	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestProbe.ts	passages	a passage only, OtbrRestProbe.ts:28-51; the rest of the file is own
 thread/otbr/probe_parity_matterjs_test.go	a262d07bd887	ported test	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	passages	-
 thread/otbr/translate.go	34a2316e57b4	parallel structure	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	whole	-

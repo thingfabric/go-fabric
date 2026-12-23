@@ -176,7 +176,7 @@ func TestHandlesSetBeforeIndications(t *testing.T) {
 
 // TestReconnectBackoffGrowsWhileConnectionsFail: a proxy that answers the
 // hello and then drops the connection is redialled on a growing backoff,
-// not every second: only a connection that held for SilenceTimeout starts
+// not at the shortest wait: only a connection that held for SilenceTimeout starts
 // the ladder afresh.
 func TestReconnectBackoffGrowsWhileConnectionsFail(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -207,7 +207,7 @@ func TestReconnectBackoffGrowsWhileConnectionsFail(t *testing.T) {
 		return 0
 	}
 	rp.drop()
-	for _, want := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second} {
+	for _, want := range []time.Duration{initialBackoff, 2 * initialBackoff, 4 * initialBackoff, 8 * initialBackoff} {
 		got := armedBackoff()
 		if got != want {
 			t.Fatalf("reconnect wait %v, want %v", got, want)

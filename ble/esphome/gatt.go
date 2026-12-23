@@ -18,14 +18,17 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
 )
 
-// The bounds of the GATT operations. aioesphomeapi waits DEFAULT_BLE_TIMEOUT
-// for a connect, the services, a read and a write (client.py:224), ten
-// seconds for a notify registration (client.py:1732); the teardown is bounded
-// as matter.js bounds it on noble, BLE_DISCONNECT_TIMEOUT
-// (packages/nodejs-ble/src/NobleBleChannel.ts:38).
+// The bounds of the GATT operations.
 const (
-	bleTimeout        = 30 * time.Second
-	notifyTimeout     = 10 * time.Second
+	// bleTimeout is the attribute protocol's own transaction timeout
+	// (Bluetooth Core, Vol 3, Part F, §3.3.3): a read or a write without an
+	// answer by then has none coming, and the link is of no more use. It
+	// bounds the connect, the services and the notify registration too,
+	// which the proxy answers itself and sooner.
+	bleTimeout = 30 * time.Second
+	// disconnectTimeout bounds the teardown, as matter.js bounds it on noble,
+	// BLE_DISCONNECT_TIMEOUT
+	// (packages/nodejs-ble/src/NobleBleChannel.ts:38).
 	disconnectTimeout = 5 * time.Second
 )
 
@@ -335,7 +338,7 @@ func (k *connection) SubscribeC2(ctx context.Context, on func(data []byte)) erro
 	k.on = on
 	k.mu.Unlock()
 	if _, err := k.do(ctx, &op{name: "notify", want: wire.TypeBluetoothGATTNotifyResponse, handle: k.c2},
-		&wire.AddressHandle{MessageType: wire.TypeBluetoothGATTNotifyRequest, Address: k.addr, Handle: k.c2, Flag: true}, notifyTimeout); err != nil {
+		&wire.AddressHandle{MessageType: wire.TypeBluetoothGATTNotifyRequest, Address: k.addr, Handle: k.c2, Flag: true}, bleTimeout); err != nil {
 		k.stopDelivery()
 		return err
 	}
