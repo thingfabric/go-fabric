@@ -205,7 +205,7 @@ type attributePathWire struct {
 	ClusterID         *datatype.ClusterID      `json:"clusterId,omitempty"`
 	AttributeID       *datatype.AttributeID    `json:"attributeId,omitempty"`
 	ListIndex         *uint16                  `json:"listIndex,omitempty"`
-	WildcardPathFlags *uint32                  `json:"wildcardPathFlags,omitempty"`
+	WildcardPathFlags *im.WildcardPathFlags    `json:"wildcardPathFlags,omitempty"`
 }
 
 type eventPathWire struct {

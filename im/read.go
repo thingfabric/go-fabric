@@ -311,7 +311,9 @@ func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttribu
 		p.ListIndex, err = uint16Field(el)
 	case tagAttrPathWildcardPathFlags:
 		// TlvBitmap(TlvUInt32, WildcardPathFlagsBitmap), TlvAttributePath.ts:27.
-		p.WildcardPathFlags, err = uint32Field(el)
+		var flags uint32
+		flags, err = uint32Field(el)
+		p.WildcardPathFlags = WildcardPathFlags(flags)
 	case tagAttrPathWildcardFilterCfgVer:
 		// TlvUInt32, TlvAttributePath.ts:28.
 		p.WildcardFilterConfigurationVersion, err = uint32Field(el)

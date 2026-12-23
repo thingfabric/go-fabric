@@ -52,6 +52,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `im.ConcreteAttributePath.WildcardPathFlags` and the `im.WildcardSkip…` bits have the type `im.WildcardPathFlags` (was `uint32`). An untyped constant and the bits compile as before; convert a `uint32` with `im.WildcardPathFlags(v)`.
 - `cluster/core`: an AuxiliaryAccessUpdated event for two changes of a fabric names the administrator of the later one, also when the source could not be read after the first; it named the first one's then, unless the second was made by a Groupcast command.
 - `controller/commissioner`: an observer of `FabricAuthority.OnFabricAdded` that panics is logged and the others still run; the panic left `CreateFabric`.
 - `cluster/core`: the operations of a zero `FailSafeControl`, which no server made, panic; they were an error, nothing or disarmed, one by one. `NewOperationalCredentials` refuses it as before.
