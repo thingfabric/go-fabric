@@ -377,7 +377,7 @@ exceeding the budget (O). `host-slow` keeps its verdict "likely timed out at the
 
 | Source | Fact | Affects |
 | --- | --- | --- |
-| `RAC:218-246` | `authorityAt` returns only `Granted` or `Unauthorized`; "TODO - Matter 1.4 - add support for ARLs". `Restricted` is never produced for a remote actor at the pin. | `acl-denied`: in matter.js ACCESS_RESTRICTED is unreachable; chip produces it (`WH:866-871`). Our ARL behaviour has chip as authority. |
+| `RAC:218-246` | `authorityAt` returns only `Granted` or `Unauthorized`; ARLs are a TODO. `Restricted` is never produced for a remote actor at the pin. | `acl-denied`: in matter.js ACCESS_RESTRICTED is unreachable; chip produces it (`WH:866-871`). Our ARL behaviour has chip as authority. |
 | `ASR:25-26`, `SS:543-544`, `:898-904` | the dirty set is handed to a reader that processes the subscription's own request "with a filter"; only paths the request covers are sent. | A.4 last row is R, not O. |
 | `DS:984-992`, `:1615-1617` | a set to an equal value is no change: no version bump, no report. | `accepted-not-applied`: a command that sets the value it already has produces no report either — the ring must compare *before/after of the attribute*, not "a report followed". |
 | `DS:746-749` + `basic-information.element.ts:36-37` (NodeLabel `RW VM`, quality `N`; the bridged cluster derives from it, `bridged-device-basic-information.element.ts:19`, `:30`) | stored values overlay the application's defaults at start. | `stale-name`: matter.js behaves like chip (`BDC:264-274`) — a label a controller wrote survives a restart over the host's configured one. Mechanism is R in both. |

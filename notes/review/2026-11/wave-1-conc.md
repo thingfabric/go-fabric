@@ -77,7 +77,7 @@
 
 - **Severity:** note
 - **Where:** `secure/operational/manager.go:408-432` (`RetransmitBaseInterval`: `lastPeerActivity` zero → idle), `:348-354` (`MarkActiveRx` is the only writer).
-- **Claim:** matter.js sets the active timestamp at creation for every secure session (`NodeSession.ts:120`, "We always set the active timestamp for Secure sessions") and chip initialises `mLastPeerActivityTime` to now (`src/transport/SecureSession.h:349`). On the device the first reliable send on a responder session always follows an inbound secure message, so the choice coincides; it differs for a session this node initiated (OTA requestor, provider link), whose first message is paced by the idle interval.
+- **Claim:** matter.js sets the active timestamp at creation for every secure session (`NodeSession.ts:120`) and chip initialises `mLastPeerActivityTime` to now (`src/transport/SecureSession.h:349`). On the device the first reliable send on a responder session always follows an inbound secure message, so the choice coincides; it differs for a session this node initiated (OTA requestor, provider link), whose first message is paced by the idle interval.
 - **Fix:** Stamp `lastPeerActivity` at `openFromSigma` / `OpenFromPase` time.
 - **Confidence:** confirmed (divergence), impact negligible on the device role.
 

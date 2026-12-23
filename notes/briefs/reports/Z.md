@@ -38,8 +38,7 @@ Name: `Observers`, not `Hooks` — matter.js's node events are `Observable`s
 that observers attach to (`FabricManager.ts:41-48` `#events`), and these
 callbacks only observe: they run after the facade's handler, cannot change
 its outcome, and their failures are logged — matter.js
-`FabricManager.ts:381-386` `unhandled` ("Log unhandled errors but do not
-abort deletion").
+`FabricManager.ts:381-386` `unhandled`, where an error is logged and the deletion goes on.
 
 `node/observers.go`: `Observers{OnFabricAdded, OnFabricRemoved,
 OnFabricUpdated func(FabricInfo) error; OnCommissioningComplete

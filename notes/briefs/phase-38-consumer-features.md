@@ -286,7 +286,7 @@ the parity cases, the difference to the model text if any), the
   server, nil = never synced → InvalidInState as chip); `servedFeatures`
   gains TSUGGEST (`thermostat_server.go:89-90`).
 - Register: `BD-chip-Thermostat-Suggestions` (marker: the doc line
-  `We implement all features beside the following:` `ThermostatServer.ts:81`,
+  `We implement all features beside` `ThermostatServer.ts:81`,
   presence marker as `BD-chip-Thermostat-Schedules` `by_design.md:99`;
   absence stated in the row: no "suggestion" text in the 1790-line
   file); AheadSet entry in `cluster/thermo/ahead.go`.

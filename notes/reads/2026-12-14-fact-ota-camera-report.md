@@ -479,8 +479,7 @@ matter.js requestor that cannot store the image sends nothing on BDX; its provid
 
 - Prepare: the output file is unlinked and opened; failure → `OnPreparedForDownload(OPEN_FAILED)`
   (`LIP:123-135`) → downloader Idle with reason `Failure`, **no BDX exchange at all** (`BXD:131-147`).
-- Per block: the OTA header is accumulated and decoded; a decode error → "Image does not contain a
-  valid header" → `EndDownload(INVALID_FILE_IDENTIFIER)` → BDX **0x16** (`LIP:200-205`, `:218-234`,
+- Per block: the OTA header is accumulated and decoded; a decode error is logged → `EndDownload(INVALID_FILE_IDENTIFIER)` → BDX **0x16** (`LIP:200-205`, `:218-234`,
   `BXD:198-201`). Then the block is written; a failed stream write → `EndDownload(WRITE_FAILED)` →
   BDX **0x1F** (`LIP:208-212`, `BXD:202-205`). Nothing else is checked: no digest, no signature, no
   VID/PID/version comparison in this file.

@@ -20,8 +20,7 @@ Code-Änderung.**
 - matter.js: `validateBasicInfoAttributes` (`val.ts:29-57`) liest nur `uniqueId, serialNumber, vendorName,
   productLabel, manufacturingDate, vendorId, productId` (`:30`; Schnittstelle `:11-19` ohne `productName`); es wirft
   bei VendorID 0 / > 0xFFF4 (`:32-36`) und ProductID 0 (`:38-40`), warnt sonst, **setzt nichts**. `BDBI.ts`
-  defaultet nur `uniqueId` (`:39-43`) und `reachable = true` (`:131`); Klassenkommentar „All attributes are optional
-  except for the "reachable" attribute" (`:20`). Schema: `ProductName` Konformität `O`
+  defaultet nur `uniqueId` (`:39-43`) und `reachable = true` (`:131`); Klassenkommentar: Pflicht ist allein `reachable` (`:20`). Schema: `ProductName` Konformität `O`
   (`packages/model/src/standard/elements/bridged-device-basic-information.element.ts:28`).
 - chip-Datenmodell: `data_model/1.6.1/clusters/BridgedDeviceBasicInformationCluster.xml:277-284` —
   `<optionalConform/>` (`:280`), maxLength 32.

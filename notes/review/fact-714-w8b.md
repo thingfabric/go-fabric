@@ -112,7 +112,7 @@ Kein Treffer in Code, `by_design.md`, `CHANGELOG.md`, `docs/`. Kein Handlungsbed
 ### Gemessen am Pin
 
 - DS:1424-1470 `commit1`: reicht die Werte an den Store (`store?.set(this.#session.transaction, stored)` :1469).
-- DS:1475-1489 `commit2`: Doc :1473 „we make the working values canonical and notify listeners"; die Zuweisung
+- DS:1475-1489 `commit2`: Doc :1473 (die Arbeitswerte gelten, die Beobachter erfahren es); die Zuweisung
   `this.#internals.values = this.#values;` :1488. Benachrichtigt wird hier nicht.
 - DS:1494-1534 `postCommit`: Doc :1492 „Emit "changed" events"; `this.#internals.onChange?.([...changeList])` :1527
   **vor** `emitChanged` (:1530/:1533); das einzelne Emit `event.emit(...params)` :1520.

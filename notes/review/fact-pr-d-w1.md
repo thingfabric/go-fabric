@@ -70,8 +70,7 @@ Typdefinition vor (`git show 485bc4010:secure/mattercert/verify.go | grep`: Zeil
 (`verify.go:631-641`). `NewVerifier`: Länge vor dem Zugriff auf `[0]` (`verify.go:238-244`) — #3.
 
 **Typkommentar (`verify.go:31-40`) — hält.** matter.js
-`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106`: Kommentar „notAfter is not checked right
-now" `:99`, TODO `:100`, `if (cert.notBefore * 1000 > Time.nowMs)` `:101`, `logger.warn` `:102`, auskommentierter
+`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106`: notAfter bleibt ungeprüft (Kommentar `:99`), TODO `:100`, `if (cert.notBefore * 1000 > Time.nowMs)` `:101`, `logger.warn` `:102`, auskommentierter
 `throw` `:103-105`. Go loggt die Warnung nicht — der Kommentar behauptet das auch nicht.
 
 **Satz „its own CA backdates every NOC by a year" (`verify.go:618-619`) — Tatsache hält, Begründung [U].**
@@ -168,7 +167,7 @@ Alle genannten Zeilenbereiche treffen das genannte Konstrukt: `:18-32`, `:110-11
 | --- | --- | --- |
 | `checkRequest` (`:379-386`) | **hält** | sagt „follow … on the typed request; its JSON key matching is the host's" — beansprucht nur die Regel. Nicht übernommen: „must be an object" `:339`, Subjekt „`<name>` payload" `:338` (Form) |
 | `check` (`:309-315`, „Mirrors :280-316") | **hält nicht ganz** | drei Regeln der Quelle haben kein Gegenstück: Schlüssel-Kanonisierung/„unknown key" nach Namen `:290-297` (Go: Feld-ID, `:325-326`), doppelter Schlüssel `:298-301` (Go überschreibt `stated[id]`, `:327`), **null auf optionalem, nicht nullbarem Feld = ungesetzt** `:303-305` (Go lehnt jedes null auf nicht nullbarem Feld ab, `:329-332`). Die letzte ist eine Regel, keine Form; sie ist mit dem JSON-Abgleich an den Host gegangen (`notes/review/issue-e15-server.md:34`, `:56`) |
-| `structCheck` (`:298-300`, „Mirrors :271-278") | **hält für die Regel** | `isRecord`-Prüfung `:275` und „spelled the way this API's events emit it" `:271` sind JSON-Form |
+| `structCheck` (`:298-300`, „Mirrors :271-278") | **hält für die Regel** | `isRecord`-Prüfung `:275` und die Schreibweise der Events `:271` sind JSON-Form |
 | `listCheck` (`:94-97`, „Mirrors :139-160") | **hält nicht ganz** | Längen- und Eintragsregel stimmt (`:143-158`); der Array-Typtest `:152` entfällt; **„the constraint the field states for its entries"** (`Constraint.Entry`, Go `:103-106`) zeigt `:139-160` nicht: `converterFor(entry)` liest `entry.constraint` (`:123`, `:142`), nicht `field.constraint.entry`. Ob matter.js dem Eintrag die Eintragsgrenze der Liste gibt: am Pin `db91886c` ist `ValueModel.constraint` der eigene Wert (`packages/model/src/models/ValueModel.ts:38-40`); welche matter.js-Version matterjs-server `0bd06f2` auflöst **[U]** |
 | `checkFor` (`:143-146`, „Mirrors :162-186") | hält für die Regel | Bool-Typtest `:176-180` entfällt (Go: kein Test, `:164-165`) |
 | `contractFor` (`:271-274`, „Mirrors :237-269") | hält für die Regel | Kollisionsprüfung der kanonischen Schlüssel `:250-255` entfällt (IDs) |

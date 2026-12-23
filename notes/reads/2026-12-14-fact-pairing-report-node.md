@@ -39,7 +39,7 @@ Each row: what the reference device stacks observe there, and what the recorder 
 
 | Point | matter.js | chip | Record |
 | --- | --- | --- | --- |
-| Open | `DC.ts:213-259` (`#open`), `:269-301` (`#openWindow`: enters commissioning mode, starts the window timer). Basic with the node's own passcode `:129-136`; enhanced with an administrator's verifier `:108-119`. Own window lasts 15 min with a fabric, else `advertisementWindow` or the 48 h maximum `:344-349`. | `CWM:258-272` (`OpenCommissioningWindow`: refuses unless the fail-safe is fully disarmed `:263`), `:332-359` basic, `:373-410` enhanced; delegate `OnCommissioningWindowOpened` `:545-548`. A window opened through the cluster is DNS-SD only (`:361-365` basic, `:377-379` enhanced: "commissioned into subsequent fabrics using the operational network only"). | who opened (node / administrator fabric + vendor), kind (basic/enhanced), duration, transports advertised. |
+| Open | `DC.ts:213-259` (`#open`), `:269-301` (`#openWindow`: enters commissioning mode, starts the window timer). Basic with the node's own passcode `:129-136`; enhanced with an administrator's verifier `:108-119`. Own window lasts 15 min with a fabric, else `advertisementWindow` or the 48 h maximum `:344-349`. | `CWM:258-272` (`OpenCommissioningWindow`: refuses unless the fail-safe is fully disarmed `:263`), `:332-359` basic, `:373-410` enhanced; delegate `OnCommissioningWindowOpened` `:545-548`. A window opened through the cluster is DNS-SD only (`:361-365` basic, `:377-379` enhanced: a further fabric commissions over the operational network alone). | who opened (node / administrator fabric + vendor), kind (basic/enhanced), duration, transports advertised. |
 | Refused open | AdministratorCommissioning `Busy` while the fail-safe is armed or an administrator window is open or pending (`node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:216-224`). | `Busy` on either condition (`app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:53-55`, `:93-94`). | the refusal and its reason. |
 | Close — five reasons | (1) window timer `DC.ts:294-296`; (2) 20 failed attempts `:191-198`; (3) commissioned `:164` → `endCommissioning` `:354-359`; (4) RevokeCommissioning (`AdministratorCommissioningServer.ts:134-161`); (5) node close `DC.ts:361-375`; plus (6) replaced by an administrator `:238-240`. All run through one `#closeWindow` `:318-334` that logs "No longer commissioning" with **no reason**. | (1) `HandleCommissioningWindowTimeout` `CWM:616-621`; (2) attempt limit `:169-191`; (3) `kCommissioningComplete` `:67-83`; (4) `CloseCommissioningWindow` from RevokeCommissioning (`AdministratorCommissioningLogic.cpp:113-121`); (5) `Shutdown` `:114-121`. All end in `Cleanup`/`ResetState` `:123-152`; the delegate gets `OnCommissioningWindowClosed` `:598-601` without a reason. | **the reason** — neither stack keeps it. Hook at each caller, not at the common close. |
 
@@ -389,9 +389,8 @@ RevokeCommissioning, node shutdown and a restart are ends of their own in every 
 (responsibility none), with the cause — never one of the controller codes.
 
 **Ecosystem-typical flows.** The trees name ecosystems in exactly three places relevant here, none
-of which distinguishes a commissioning *flow*: the ATT-MTU tolerance attributed to Apple (§2.2); "a
-popular commissioner is passing a null SSID" in ScanNetworks on Thread, unnamed (`NCC:351-354`); and
-"some devices report concurrent support but behave non-concurrent" (`CCF.ts:1007-1008`, about
+of which distinguishes a commissioning *flow*: the ATT-MTU tolerance attributed to Apple (§2.2); a commissioner, unnamed, that sends a null SSID in ScanNetworks on Thread (`NCC:351-354`); and
+devices that claim the concurrent flow and do not keep to it (`CCF.ts:1007-1008`, about
 devices). **How Apple Home, Google Home or Alexa order their commands, how long they arm the
 fail-safe, whether they disarm on a user "cancel", or what they do after a failed attestation is not
 in the trees.** The only readable commissioner behaviours are matter.js's and chip's (earlier note

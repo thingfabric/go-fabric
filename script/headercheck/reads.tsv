@@ -946,7 +946,7 @@ cluster/specserver/written.go	624d52c4ee17	mirrors behaviour	matter.js	packages/
 cluster/specserver/written_test.go	725f510e5487	own	-	-	whole	-
 cluster/switch/recogniser.go	ddc3e4269b0c	mirrors behaviour	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	whole	-
 cluster/switch/recogniser_test.go	4fdc66cf6aec	own	-	-	whole	-
-cluster/switch/server.go	78840c5956b7	parallel structure	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	whole	-
+cluster/switch/server.go	78840c5956b7	mirrors behaviour	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	passages	a passage only, SwitchServer.ts:104-151; the rest of the file is own
 cluster/switch/server_test.go	eda34fe40834	mirrors behaviour	-	-	whole	-
 cluster/switch/sources.go	24f0a6cc4f8c	own	-	-	whole	-
 cluster/switch/transcript_test.go	8e6534a72e39	own	-	-	whole	-
