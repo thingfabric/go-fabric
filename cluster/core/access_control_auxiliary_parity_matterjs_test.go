@@ -157,7 +157,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 
 	var updated []uint8
 	for _, e := range emitter.take() {
-		if ev, ok := e.data.(core.AuxiliaryAccessUpdatedEvent); ok && e.cluster == 0x001F && e.event == 0x0003 {
+		if ev, ok := e.data.(acldef.AuxiliaryAccessUpdatedEvent); ok && e.cluster == 0x001F && e.event == 0x0003 {
 			updated = append(updated, uint8(ev.FabricIndex))
 		}
 	}

@@ -41,8 +41,6 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 		"MessagePresented":              {msgdef.ClusterID, 1, func(f datatype.FabricIndex) any { return msgdef.MessagePresentedEvent{FabricIndex: f} }},
 		"MessageComplete":               {msgdef.ClusterID, 2, func(f datatype.FabricIndex) any { return msgdef.MessageCompleteEvent{FabricIndex: f} }},
 		"CommissioningRequestResult":    {ccdef.ClusterID, 0, func(f datatype.FabricIndex) any { return ccdef.CommissioningRequestResultEvent{FabricIndex: f} }},
-		// The servers' own payloads.
-		"core AuxiliaryAccessUpdated":        {acldef.ClusterID, 3, func(f datatype.FabricIndex) any { return core.AuxiliaryAccessUpdatedEvent{FabricIndex: f} }},
 	}
 	for name, ev := range events {
 		if scope, ok := schema.EventReadScope(ev.cluster, ev.id); !ok || !scope.Sensitive {

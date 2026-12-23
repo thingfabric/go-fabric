@@ -278,7 +278,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 			continue
 		}
 		emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
-			AuxiliaryAccessUpdatedEvent{AdminNodeID: change.admin, FabricIndex: fabric}, contract.EventPriorityInfo)
+			acldef.AuxiliaryAccessUpdatedEvent{AdminNodeId: nullableOf(change.admin), FabricIndex: fabric}, contract.EventPriorityInfo)
 	}
 }
 
