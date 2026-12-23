@@ -24,12 +24,10 @@ client/exchange/errors.go	matter.js	packages/protocol/src/peer/PeerCommunication
 client/exchange/observe.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts
 client/exchange/params.go	matter.js	packages/protocol/src/session/SessionParameters.ts
 client/exchange/seam.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts
-client/handshake/case.go	matter.js	packages/protocol/src/session/case/CaseClient.ts
 client/handshake/doc.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts
 client/handshake/reserved_id.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts
 client/handshake/resumption.go	matter.js	packages/protocol/src/session/SessionManager.ts
 client/handshake/seam.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts
-client/handshake/server.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
 client/handshake/store_resumption.go	matter.js	packages/protocol/src/session/pase/PaseClient.ts
 client/interaction/invoke.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts
 client/interaction/invoke_batch.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts

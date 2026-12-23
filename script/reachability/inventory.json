@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12983,
+  "entry_points": 12988,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -346,9 +346,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30102,
-    "reachable": 22862,
-    "whitelisted": 7224,
+    "total_exported": 30110,
+    "reachable": 22865,
+    "whitelisted": 7229,
     "unreachable": 16
   },
   "by_package": [
@@ -14960,49 +14960,49 @@
       "identifier": "TestCommissionerControlApproved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 190
+      "line": 191
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlCASEOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 137
+      "line": 138
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 343
+      "line": 391
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlCloseBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 367
+      "line": 415
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 272
+      "line": 273
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlDropsTheRequestOfAGoneFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 470
+      "line": 518
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlExpired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 317
+      "line": 318
     },
     {
       "package": "cluster/core",
@@ -15016,7 +15016,7 @@
       "identifier": "TestCommissionerControlPasscodeIsDrawn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 418
+      "line": 466
     },
     {
       "package": "cluster/core",
@@ -15030,21 +15030,28 @@
       "identifier": "TestCommissionerControlRandFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 401
+      "line": 449
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestCommissionerControlSlotIsBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/commissioner_control_test.go",
+      "line": 346
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 301
+      "line": 302
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissioningApprovalRequestMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 442
+      "line": 490
     },
     {
       "package": "cluster/core",
@@ -25170,6 +25177,13 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "FuzzSDPOffer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/sdp_reader_internal_test.go",
+      "line": 119
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestAnswerWithinOfferedDirectionsParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/policy_sdp_parity_matterjsserver_test.go",
@@ -25741,6 +25755,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
       "line": 223
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestReadSDPLineForms",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/sdp_reader_internal_test.go",
+      "line": 14
     },
     {
       "package": "controller/camera",
@@ -26357,6 +26378,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/bits32_internal_test.go",
       "line": 70
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestUnreadableSDPLinesOpenNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/sdp_reader_internal_test.go",
+      "line": 84
     },
     {
       "package": "controller/camera",
@@ -28414,7 +28442,7 @@
       "identifier": "TestArmFailsafeTakesBasicCommissioningInfoByShape",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/reported_parity_matterjs_test.go",
-      "line": 182
+      "line": 181
     },
     {
       "package": "controller/commissioner",
@@ -28771,7 +28799,7 @@
       "identifier": "TestEnsureFailsafeTimerFor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 823
+      "line": 853
     },
     {
       "package": "controller/commissioner",
@@ -28897,28 +28925,28 @@
       "identifier": "TestFlowCumulativeTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 197
+      "line": 227
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowDisarmsFailsafeStartedNotAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 485
+      "line": 515
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowDisarmsFailsafeWhenCallerAborts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 323
+      "line": 353
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowErrorClasses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 221
+      "line": 251
     },
     {
       "package": "controller/commissioner",
@@ -28939,21 +28967,28 @@
       "identifier": "TestFlowRearmsBelowHalf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 166
+      "line": 176
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowReconnectAbort",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 631
+      "line": 661
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestFlowRefusesAnInfoWithoutTheMaximum",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/flow_test.go",
+      "line": 207
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestFlowResetsFailsafeAfterContextEnded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/flow_test.go",
-      "line": 287
+      "line": 317
     },
     {
       "package": "controller/commissioner",
@@ -41812,35 +41847,35 @@
       "identifier": "TestMdnsAdvertisementHostOwnedByOS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_advertiser_parity_matterjs_test.go",
-      "line": 348
+      "line": 349
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsAdvertisementInterfaceScope",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_advertiser_parity_matterjs_test.go",
-      "line": 579
+      "line": 580
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsAdvertisementOSHostNameVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_advertiser_parity_matterjs_test.go",
-      "line": 381
+      "line": 382
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsAdvertisementParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_advertiser_parity_matterjs_test.go",
-      "line": 132
+      "line": 133
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsAnnouncementOverflow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_advertiser_parity_matterjs_test.go",
-      "line": 302
+      "line": 303
     },
     {
       "package": "mdns",

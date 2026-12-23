@@ -55,31 +55,31 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1351,
-    "citation": "element.ts:568-573",
-    "error": "line beyond end of file"
-  },
-  {
-    "file": "notes/parity/by_design.md",
     "line": 1352,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1533,
+    "line": 1353,
+    "citation": "element.ts:568-573",
+    "error": "line beyond end of file"
+  },
+  {
+    "file": "notes/parity/by_design.md",
+    "line": 1534,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3116,
+    "line": 3117,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 5086,
+    "line": 5087,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
