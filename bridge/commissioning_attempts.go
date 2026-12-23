@@ -114,7 +114,7 @@ func (a failedAttempt) String() string {
 // afterwards; chip calls
 // CommissioningWindowManager::Cleanup once mFailedCommissioningAttempts
 // reaches kMaxFailedCommissioningAttempts
-// (CommissioningWindowManager.cpp:160-192). Neither can lock pairing out
+// (src/app/server/CommissioningWindowManager.cpp:171-207 at 043d5633). Neither can lock pairing out
 // beyond the window, because neither keeps a passcode acceptor armed once
 // the window closes. This bridge does: an uncommissioned daemon answers
 // PASE from its configured passcode with no window open, so the refusal

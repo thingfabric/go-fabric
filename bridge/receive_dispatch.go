@@ -1610,10 +1610,10 @@ func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]by
 	return reg.AttestationChallengeFor(sessionID)
 }
 
-// deferReportsFor holds off the next report of every subscription that
-// selects an endpoint the invoke dispatches to, by DelayMinMs plus a
-// random jitter below DelayJitterWindowMs: matter.js InteractionServer
-// #deferReports, run before dispatch whether or not the commands succeed.
+// deferReportsFor delays, before the dispatch, the subscriptions that could
+// report on what the invoke touches ([subscription.Manager.DeferReports]), by
+// DelayMinMs and a random part below DelayJitterWindowMs, as matter.js
+// packages/node/src/node/server/InteractionServer.ts:953-975 at effbe2151.
 // The endpoints are those a command passes its checks on — access, fabric
 // scope, timed quality, existence — and those a wildcard-endpoint command
 // expands to ([im.DispatchEndpoints]); a command that fails its checks

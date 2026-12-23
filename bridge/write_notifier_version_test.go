@@ -297,7 +297,7 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // and is reported once, whether the host's change notifier covering the
 // attribute fires inside the write or after it, and a later notification
 // that moved nothing advances nothing and reports nothing. matter.js
-// writes each attribute data in a transaction of its own
+// gives each attribute data its own transaction
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
 // at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed

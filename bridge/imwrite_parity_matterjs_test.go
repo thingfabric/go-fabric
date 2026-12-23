@@ -158,9 +158,8 @@ func onTimePath() im.ConcreteAttributePath {
 
 // TestWriteWildcardPathFlagsEndsTheInteractionParity: a path with
 // WildcardPathFlags ends the write with StatusResponse(INVALID_ACTION) when
-// it is reached — the check is the first step of each element of
-// AttributeWriteResponse.process (:59-66 at effbe2151), so the elements before
-// it have been written.
+// its turn comes (packages/protocol/src/action/server/AttributeWriteResponse.ts:66-73
+// at effbe2151), so the elements before it have been written.
 func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -367,7 +366,8 @@ func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 // write only its writes, MoreChunkedMessages and SuppressResponse are read
 // (InteractionServer.ts:592-594 at effbe2151): its Timed flag is not judged
 // again, and a SuppressResponse on it ends the interaction with
-// INVALID_ACTION, itself suppressed, the chunk not applied (:604-609).
+// INVALID_ACTION, itself suppressed, the chunk not applied
+// (InteractionServer.ts:604-609).
 func TestWriteContinuationChunkParity(t *testing.T) {
 	t.Parallel()
 	chunk := func(v uint16, more, suppress, timed bool) im.WriteRequest {

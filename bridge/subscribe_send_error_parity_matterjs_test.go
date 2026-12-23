@@ -459,8 +459,8 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 	})
 }
 
-// TestRefusedReportEndsTheSubscriptionParity: a report the peer answers
-// with an error status ends the subscription at once, without a retry,
+// TestRefusedReportEndsTheSubscriptionParity: an error status in answer to a
+// report ends the subscription at once, without a retry,
 // and leaves its sessions. matter.js ServerSubscription.ts:976-988 at
 // effbe2151: every error status marks the subscription terminated and
 // #closeFromUpdate cancels it.

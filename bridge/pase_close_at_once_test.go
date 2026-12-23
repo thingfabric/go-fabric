@@ -94,7 +94,7 @@ func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.D
 }
 
 // TestCommissioningCompleteClearsThePASESessionAtOnce pins Matter
-// §11.10.6.6 step 4 as matter.js performs it — the PASE session is closed
+// §11.10.7.6 step 4 as matter.js performs it — the PASE session is closed
 // inside the command, before the response is built, silently and with no
 // timer (FailsafeContext.ts:156-157, :191-196,
 // Session.ts:331-344, NodeSession.ts:450-453 at effbe2151) — on a bridge

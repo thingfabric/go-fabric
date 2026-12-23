@@ -135,7 +135,7 @@ func (r *attemptRig) openEnhanced(t *testing.T) {
 func TestCommissioningAttemptLimitParity(t *testing.T) {
 	t.Parallel()
 
-	// :82 — DeviceCommissioner.ts:191-198 (the cap closes the window).
+	// CommissioningAttemptLimitTest.ts:82 — DeviceCommissioner.ts:191-198 (the cap closes the window).
 	t.Run("closes the commissioning window after 20 abandoned commissioning attempts", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
@@ -164,7 +164,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		})
 	})
 
-	// :95 — DeviceCommissioner.ts:289-299 (every open is a new window with
+	// CommissioningAttemptLimitTest.ts:95 — DeviceCommissioner.ts:289-299 (every open is a new window with
 	// failedAttempts 0, the restart of the node's own window included).
 	t.Run("starts counting again in a window the node opens anew", func(t *testing.T) {
 		t.Parallel()
@@ -185,7 +185,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		})
 	})
 
-	// :119 — PaseServer.ts:39-44, :118-120: a pairing that established its
+	// CommissioningAttemptLimitTest.ts:119 — PaseServer.ts:39-44, :118-120: a pairing that established its
 	// session does not emit pairingFailed; its fail-safe decides the
 	// attempt. Ported as its outcome only: no pairing runs here, the
 	// session's own 60 s arm (GeneralCommissioningServer.ts:57-67) is made
@@ -216,7 +216,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		})
 	})
 
-	// :142 — FailsafeContext.ts:152/:159: the window closes on
+	// CommissioningAttemptLimitTest.ts:142 — FailsafeContext.ts:152/:159: the window closes on
 	// commissioned before the context closes, so its end is not counted.
 	t.Run("does not count a successful commissioning as a failed attempt", func(t *testing.T) {
 		t.Parallel()
@@ -243,7 +243,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 		})
 	})
 
-	// :153 — matter.js emits pairingFailed by hand on the window's
+	// CommissioningAttemptLimitTest.ts:153 — matter.js emits pairingFailed by hand on the window's
 	// PaseServer; the PASE entry of the counter is the Go equivalent.
 	t.Run("closes an enhanced commissioning window after 20 failed PASE pairings", func(t *testing.T) {
 		t.Parallel()
@@ -365,7 +365,8 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 	})
 }
 
-// TestCommissioningAttemptLimitPASEFailureParity ports :108 over the
+// TestCommissioningAttemptLimitPASEFailureParity ports
+// CommissioningAttemptLimitTest.ts:108 over the
 // production router: a PBKDFParamRequest the acceptor rejects is one failed
 // attempt, and the window stays open.
 func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
