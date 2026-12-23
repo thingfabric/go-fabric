@@ -4,6 +4,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -52,11 +53,9 @@ type NetworkCommissioning struct {
 	// Connected ([NetworkCommissioning.OnAttributeChange]).
 	changes cluster.AttributeChanges
 
-	interfaceID         []byte
-	interfaceEnabled    bool
-	lastNetworkingStat  *uint8 // nullable
-	lastNetworkID       []byte // nullable
-	lastConnectErrorVal *int32 // nullable
+	// interfaceID is the interface's id, the one network of the node.
+	interfaceID      []byte
+	interfaceEnabled bool
 }
 
 // FeatureMap bits per Matter §11.9.4.
@@ -64,23 +63,6 @@ const (
 	NetworkCommFeatureWiFi     = uint32(netcommdef.FeatureWiFiNetworkInterface)
 	NetworkCommFeatureThread   = uint32(netcommdef.FeatureThreadNetworkInterface)
 	NetworkCommFeatureEthernet = uint32(netcommdef.FeatureEthernetNetworkInterface)
-)
-
-// NetworkCommissioningStatusEnum values per Matter §11.9.5.4.
-const (
-	NetworkingStatusSuccess                = uint8(netcommdef.NetworkCommissioningStatusSuccess)
-	NetworkingStatusOutOfRange             = uint8(netcommdef.NetworkCommissioningStatusOutOfRange)
-	NetworkingStatusBoundsExceeded         = uint8(netcommdef.NetworkCommissioningStatusBoundsExceeded)
-	NetworkingStatusNetworkIDNotFound      = uint8(netcommdef.NetworkCommissioningStatusNetworkIdNotFound)
-	NetworkingStatusDuplicateNetworkID     = uint8(netcommdef.NetworkCommissioningStatusDuplicateNetworkId)
-	NetworkingStatusNetworkNotFound        = uint8(netcommdef.NetworkCommissioningStatusNetworkNotFound)
-	NetworkingStatusRegulatoryError        = uint8(netcommdef.NetworkCommissioningStatusRegulatoryError)
-	NetworkingStatusAuthFailure            = uint8(netcommdef.NetworkCommissioningStatusAuthFailure)
-	NetworkingStatusUnsupportedSecurity    = uint8(netcommdef.NetworkCommissioningStatusUnsupportedSecurity)
-	NetworkingStatusOtherConnectionFailure = uint8(netcommdef.NetworkCommissioningStatusOtherConnectionFailure)
-	NetworkingStatusIPV6Failed             = uint8(netcommdef.NetworkCommissioningStatusIpv6Failed)
-	NetworkingStatusIPBindFailed           = uint8(netcommdef.NetworkCommissioningStatusIpBindFailed)
-	NetworkingStatusUnknownError           = uint8(netcommdef.NetworkCommissioningStatusUnknownError)
 )
 
 // Cluster ID + revision per Matter §11.9.
@@ -112,12 +94,6 @@ var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Featu
 // 0x05 NetworkConfigResponse, 0x06 ConnectNetwork,
 // 0x07 ConnectNetworkResponse, 0x08 ReorderNetwork.
 
-// NetworkInfoStruct mirrors Matter §11.9.5.5.
-type NetworkInfoStruct struct {
-	NetworkID []byte
-	Connected bool
-}
-
 // NetworkCommissioningConfig drives [NewNetworkCommissioning].
 type NetworkCommissioningConfig struct {
 	// InterfaceID is the byte-encoded identifier of the local
@@ -132,19 +108,7 @@ func NewNetworkCommissioning(cfg NetworkCommissioningConfig) (*NetworkCommission
 	if len(id) == 0 {
 		id = []byte("eth0")
 	}
-	// The node is on its Ethernet network from the start: the last
-	// networking outcome is Success on that network, and there was no
-	// connect error. TC-CNET-4.3 reads exactly that (steps 5-7); matter.js
-	// configures its bridge test node the same way
-	// (support/chip-testing/src/BridgeTestInstance.ts networkCommissioning:
-	// lastNetworkingStatus Success, lastNetworkId the network id).
-	success := NetworkingStatusSuccess
-	n := &NetworkCommissioning{
-		interfaceID:        append([]byte(nil), id...),
-		interfaceEnabled:   true,
-		lastNetworkingStat: &success,
-		lastNetworkID:      append([]byte(nil), id...),
-	}
+	n := &NetworkCommissioning{interfaceID: bytes.Clone(id), interfaceEnabled: true}
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 from
 	// controllers does not falsely suppress the initial cluster report.
 	// A write that changes InterfaceEnabled bumps it again (MatterWrite).
@@ -186,27 +150,24 @@ func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 	case netcommAttrMaxNetworks:
 		return uint8(1), true
 	case netcommAttrNetworks:
-		return []NetworkInfoStruct{{
-			NetworkID: append([]byte(nil), n.interfaceID...),
+		return spec.List[netcommdef.NetworkInfoStruct]{{
+			NetworkId: bytes.Clone(n.interfaceID),
 			Connected: n.interfaceEnabled,
 		}}, true
 	case netcommAttrInterfaceEnabled:
 		return n.interfaceEnabled, true
+	// The node is on its Ethernet network from the start: the last
+	// networking outcome is Success on that network, and there was no
+	// connect error. TC-CNET-4.3 reads exactly that (steps 5-7); matter.js
+	// configures its bridge test node the same way
+	// (support/chip-testing/src/BridgeTestInstance.ts networkCommissioning:
+	// lastNetworkingStatus Success, lastNetworkId the network id).
 	case netcommAttrLastNetworkingStatus:
-		if n.lastNetworkingStat == nil {
-			return nil, true
-		}
-		return *n.lastNetworkingStat, true
+		return uint8(netcommdef.NetworkCommissioningStatusSuccess), true
 	case netcommAttrLastNetworkID:
-		if n.lastNetworkID == nil {
-			return nil, true
-		}
-		return append([]byte(nil), n.lastNetworkID...), true
+		return bytes.Clone(n.interfaceID), true
 	case netcommAttrLastConnectErrorValue:
-		if n.lastConnectErrorVal == nil {
-			return nil, true
-		}
-		return *n.lastConnectErrorVal, true
+		return nil, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
 		return netcommInst.ReadGlobal(attrID)
 	}
@@ -292,8 +253,8 @@ func netcommInterfaceEnabledOf(inst *specserver.Elements, values map[datatype.At
 	return enabled, set, nil
 }
 
-// MatterInvoke rejects every command — go-fabric ships Ethernet-only
-// and Ethernet has no commissioning surface.
+// MatterInvoke rejects every command: the Wi-Fi and the Thread server have
+// them, an Ethernet interface takes none.
 func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: NetworkCommissioning command 0x%02X not supported (Ethernet-only)", cmdID)
 }

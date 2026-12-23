@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -58,12 +59,12 @@ func TestNetcomm_DefaultInterfaceID(t *testing.T) {
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
-	nets := v.([]core.NetworkInfoStruct)
+	nets := v.(spec.List[netcommdef.NetworkInfoStruct])
 	if len(nets) != 1 {
 		t.Fatalf("Networks len = %d, want 1", len(nets))
 	}
-	if !bytes.Equal(nets[0].NetworkID, []byte("eth0")) {
-		t.Fatalf("NetworkID = %q, want eth0", nets[0].NetworkID)
+	if !bytes.Equal(nets[0].NetworkId, []byte("eth0")) {
+		t.Fatalf("NetworkID = %q, want eth0", nets[0].NetworkId)
 	}
 }
 
@@ -75,9 +76,9 @@ func TestNetcomm_CustomInterfaceID(t *testing.T) {
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
-	nets := v.([]core.NetworkInfoStruct)
-	if !bytes.Equal(nets[0].NetworkID, custom) {
-		t.Fatalf("NetworkID = %q, want %q", nets[0].NetworkID, custom)
+	nets := v.(spec.List[netcommdef.NetworkInfoStruct])
+	if !bytes.Equal(nets[0].NetworkId, custom) {
+		t.Fatalf("NetworkID = %q, want %q", nets[0].NetworkId, custom)
 	}
 }
 
@@ -102,7 +103,7 @@ func TestNetcomm_ReadNetworks_OneEntry_Connected(t *testing.T) {
 	if !ok {
 		t.Fatal("Networks: ok=false")
 	}
-	nets := v.([]core.NetworkInfoStruct)
+	nets := v.(spec.List[netcommdef.NetworkInfoStruct])
 	if len(nets) != 1 {
 		t.Fatalf("Networks len = %d, want 1", len(nets))
 	}
@@ -157,7 +158,7 @@ func TestNetcomm_ReadLastNetworkingStatus_SuccessOnEthernet(t *testing.T) {
 	if !ok {
 		t.Fatal("LastNetworkingStatus: ok=false")
 	}
-	if v != core.NetworkingStatusSuccess {
+	if v != uint8(netcommdef.NetworkCommissioningStatusSuccess) {
 		t.Fatalf("LastNetworkingStatus = %v, want Success", v)
 	}
 }
@@ -172,7 +173,7 @@ func TestNetcomm_ReadLastNetworkID_IsTheInterface(t *testing.T) {
 		t.Fatal("LastNetworkID: ok=false")
 	}
 	nets, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
-	if id, isBytes := v.([]byte); !isBytes || !bytes.Equal(id, nets.([]core.NetworkInfoStruct)[0].NetworkID) {
+	if id, isBytes := v.([]byte); !isBytes || !bytes.Equal(id, nets.(spec.List[netcommdef.NetworkInfoStruct])[0].NetworkId) {
 		t.Fatalf("LastNetworkID = %v, want the network id of Networks[0]", v)
 	}
 }
@@ -320,18 +321,18 @@ func TestNetcomm_Networks_DefensiveCopy(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	v, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
-	nets := v.([]core.NetworkInfoStruct)
+	nets := v.(spec.List[netcommdef.NetworkInfoStruct])
 	// Mutate the returned slice.
 	nets[0].Connected = false
-	nets[0].NetworkID = []byte("tampered")
+	nets[0].NetworkId = []byte("tampered")
 
 	// Read again — internal state must be unchanged.
 	v2, _ := nc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0001)
-	nets2 := v2.([]core.NetworkInfoStruct)
+	nets2 := v2.(spec.List[netcommdef.NetworkInfoStruct])
 	if !nets2[0].Connected {
 		t.Fatal("defensive copy failed: Connected was mutated in internal state")
 	}
-	if bytes.Equal(nets2[0].NetworkID, []byte("tampered")) {
+	if bytes.Equal(nets2[0].NetworkId, []byte("tampered")) {
 		t.Fatal("defensive copy failed: NetworkID was mutated in internal state")
 	}
 }

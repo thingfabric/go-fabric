@@ -832,23 +832,6 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		// "Nil supported link layer types" and tears the fabric down via
 		// RemoveFabric ~5 s after Subscribe-Initial.
 		mattercore.NetworkInterfaceList(x).EncodeTLV(enc, tag)
-	case []mattercore.NetworkInfoStruct:
-		// NetworkCommissioning.Networks (Matter §11.9.6.2). list of
-		// struct{ NetworkID octet_string<32>, Connected bool }.
-		// Apple Home reads this immediately after GeneralCommissioning;
-		// without an explicit case the writer emits null and Apple's
-		// IM-decoder discards every subsequent cluster on the
-		// subscribe-initial stream — surfacing as Code=24 HAP build
-		// failure even though Subscribe-initial reports continue
-		// arriving on the wire.
-		enc.StartArray(tag)
-		for _, ni := range x {
-			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutOctets(tlv.ContextTag(0), ni.NetworkID)
-			enc.PutBool(tlv.ContextTag(1), ni.Connected)
-			_ = enc.EndContainer()
-		}
-		_ = enc.EndContainer()
 	case []mattercore.GroupInfoMapStruct:
 		// GroupKeyManagement.GroupTable (Matter §11.2.6.2).
 		// fabric-sensitive list of struct{ GroupId u16, Endpoints

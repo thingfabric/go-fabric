@@ -11,9 +11,11 @@ package bridge
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"testing"
 
+	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -277,11 +279,14 @@ func TestDefaultAttributeValueWriter_Uint16Slice(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_NetworkInfoStructSlice(t *testing.T) {
 	t.Parallel()
-	v := []mattercore.NetworkInfoStruct{
-		{NetworkID: []byte{0x01, 0x02, 0x03, 0x04}, Connected: true},
-		{NetworkID: []byte{0xFF}, Connected: false},
+	v := spec.List[netcommdef.NetworkInfoStruct]{
+		{NetworkId: []byte{0x01, 0x02, 0x03, 0x04}, Connected: true},
+		{NetworkId: []byte{0xFF}, Connected: false},
 	}
-	verifyNonEmpty(t, "[]NetworkInfoStruct", callAttributeWriter(im.AttributeValue{Value: v}))
+	got, err := callAttributeWriter(im.AttributeValue{Value: v}).Bytes()
+	if want := "16153000040102030429011815300001ff28011818"; err != nil || hex.EncodeToString(got) != want {
+		t.Errorf("Networks encoded %x (%v), want %s", got, err, want)
+	}
 }
 
 func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
