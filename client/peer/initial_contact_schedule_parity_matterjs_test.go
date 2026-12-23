@@ -476,7 +476,7 @@ func TestInitialContactRefreshKickBeforeSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer x.Close()
-		if !a.isRefresh || a.earlier < DefaultTiming().KickMinRetransmissions {
+		if !a.isRefresh || a.backoffOffset < DefaultTiming().KickMinRetransmissions {
 			t.Fatalf("attempt %+v, want a refresh past the retransmission threshold", a)
 		}
 		if got := a.kickBlocker(x.RetransmissionRestartSaving(), false); got != kickBlockedSaving {
