@@ -205,6 +205,7 @@ matter.js leaves a behaviour open. Derived from it:
 | `cluster/spec/microwaveovencontrol/server_gen.go` | `src/app/clusters/microwave-oven-control-server/AppDelegate.h` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/microwave-oven-control-server/IntegrationDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/spec/pushavstreamtransport/server_gen.go` | `src/app/clusters/push-av-stream-transport-server/push-av-stream-transport-delegate.h` | 2025 Project CHIP Authors |
+| `cluster/spec/threadborderroutermanagement/server_gen.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
 | `cluster/spec/webrtctransportprovider/server_gen.go` | `src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h` | 2025 Project CHIP Authors |
 | `cluster/thermo/setpoints.go` | `src/app/clusters/thermostat-server/Setpoints.cpp` | 2026 Project CHIP Authors |
 |  | `src/app/clusters/thermostat-server/Setpoints.h` | 2026 Project CHIP Authors |
@@ -272,6 +273,7 @@ matter.js leaves a behaviour open. Derived from it:
 |  | `src/setup_payload/AdditionalDataPayloadGenerator.h` | 2021 Project CHIP Authors |
 | `node/commissioner_reach.go` | `src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp` | 2025 Project CHIP Authors |
 |  | `src/credentials/jcm/VendorIdVerificationClient.cpp` | 2025 Project CHIP Authors |
+| `script/clustergen/declare.go` | `src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h` | 2026 Project CHIP Authors |
 | `script/clustergen/hosts.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementLogic.h` | 2025 Project CHIP Authors |
 | `script/clustergen/hosts_jointfabric.go` | `src/app/server/JointFabricDatastore.h` | 2025 Project CHIP Authors |
 | `script/clustergen/ports_camera.go` | `src/app/clusters/camera-av-settings-user-level-management-server/CameraAvSettingsUserLevelManagementCluster.h` | 2025 Project CHIP Authors |

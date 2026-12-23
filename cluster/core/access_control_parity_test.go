@@ -256,8 +256,8 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 //
 // Mirrors matter.js packages/node/src/behaviors/access-control/
 // AccessControlServer.ts (acl write → emit entryChanged at priority Info).
-// Matches the audit item and matter.js
-// access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
+// The event is
+// packages/model/src/standard/elements/access-control.element.ts:73 (AccessControlEntryChanged event, priority Info).
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControlWithStore(t, &seededACLStore{})

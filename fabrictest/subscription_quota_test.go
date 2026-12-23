@@ -92,7 +92,9 @@ func TestFabricAtItsSubscriptionQuotaMakesRoom(t *testing.T) {
 	}
 	// A request for a path the subject may not read takes nobody's place
 	// and is answered as it is with room: connectedhomeip checks the
-	// access before it makes room (InteractionModelEngine.cpp:861-875).
+	// access before it makes room (InteractionModelEngine.cpp:849-859, ParseAttributePaths;
+	// :890-897, the refusal without hasValidAttributePath; :900,
+	// EnsureResourceForSubscription).
 	denied := onOffSubscription(ep)
 	denied.Attributes = []im.ConcreteAttributePath{rootAttr(acl.ClusterID, acl.AttrAcl)}
 	var se *interaction.StatusError

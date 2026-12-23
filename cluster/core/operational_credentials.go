@@ -1965,9 +1965,7 @@ func encodeNOCSRElements(csr, nonce []byte) []byte {
 // without the 0x04 prefix, info = "CompressedFabric", L = 8.
 //
 // Inlined here (instead of importing internal/.../fabric) to avoid
-// the cluster package taking a dependency on the fabric package
-// — the fabric package historically pulled in the broader Matter
-// runtime stack.
+// the cluster package taking a dependency on the fabric package.
 func computeCompressedFabricID(rootPubKey []byte, fabricID datatype.FabricID) ([]byte, error) {
 	if len(rootPubKey) != 65 || rootPubKey[0] != 0x04 {
 		return nil, fmt.Errorf("core: compressed fabric id: invalid root pub key (len=%d)", len(rootPubKey))

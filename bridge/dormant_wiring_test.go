@@ -238,8 +238,8 @@ func TestForgetSigma1Replied_ClearsEntry(t *testing.T) {
 
 // TestPerExchangeCaseProvider_EvictHookForgetsSigma1 verifies the reaper's
 // eviction hook, when wired to Bridge.ForgetSigma1Replied, removes the
-// dedupe entry for the evicted exchange id — closing the aborted-handshake
-// leak the dormant audit flagged.
+// dedupe entry for the evicted exchange id: an aborted handshake leaves
+// none behind.
 func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	t.Parallel()
 	b, err := New(

@@ -2,7 +2,6 @@
 bdx/doc.go	matter.js	packages/protocol/src/bdx
 bdx/errors.go	matter.js	packages/protocol/src/bdx/BdxError.ts
 bdx/flow.go	matter.js	packages/protocol/src/bdx
-bdx/outbound.go	matter.js	packages/protocol/src/bdx/flow/OutboundFlow.ts
 bdx/send.go	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts
 bdx/session.go	matter.js	packages/protocol/src/bdx/flow/InboundFlow.ts
 bdx/sink.go	matter.js	packages/protocol/src/bdx
@@ -53,7 +52,6 @@ cluster/light/colorcontrol_commands.go	matter.js	packages/node/src/behaviors/col
 cluster/light/colorcontrol_fields.go	matter.js	packages/model/src/standard/elements/color-control.element.ts
 cluster/light/colorcontrol_modes.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/light/colorcontrol_set.go	matter.js	packages/node/src/behavior/Transitions.ts
-cluster/light/colorcontrol_transitions.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/light/colorcontrol_typed.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts
 cluster/lock/auth.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts
 cluster/lock/fabric_state.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts
@@ -77,16 +75,13 @@ cluster/spec/stored.go	matter.js	packages/model/src/logic/cluster-variance/Illeg
 cluster/spec/value.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/spec/vocabseam.go	matter.js	packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts
 cluster/specserver/dotted_bound_internal_test.go	matter.js	packages/node/test/node/DotQualifiedConstraintTest.ts
-cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/switch/sources.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/switch/typed.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts
 cluster/threadbr/management.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp
 contract/keystore.go	connectedhomeip	src/crypto/OperationalKeystore.h
-controller/attestation/cd.go	matter.js	packages/protocol/src/certificate/kinds/CertificationDeclaration.ts
 controller/attestation/cert.go	matter.js	packages/protocol/src/certificate/kinds/Certificate.ts
 controller/attestation/doc.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
 controller/attestation/keyid.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
-controller/attestation/profile.go	matter.js	packages/protocol/src/certificate/kinds/AttestationCertificates.ts
 controller/attestation/store.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
 controller/attestation/trust.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts
 controller/ble/central.go	matter.js	packages/protocol/src/common/BleScanner.ts
@@ -103,7 +98,6 @@ controller/camera/diagreport.go	matterjs-server	packages/ws-controller/src/camer
 controller/camera/doc.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts
 controller/camera/leases.go	matterjs-server	packages/ws-controller/src/camera
-controller/camera/manager.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
 controller/camera/node_reports.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts
 controller/camera/offer.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/policy_sdp_levels.go	matterjs-server	packages/ws-controller/src/camera/codecLevels.ts
@@ -119,7 +113,6 @@ controller/client/event_history.go	matter.js	packages/node/src
 controller/client/export_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/fabriclist.go	matter.js	packages/node/src
 controller/client/image_bounds.go	matter.js	packages/node/src
-controller/client/interact.go	matter.js	packages/node/src/node/client/ClientNodeInteraction.ts
 controller/client/jobs.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/json.go	matter.js	packages/node/src
 controller/client/known.go	matter.js	packages/node/src
@@ -158,7 +151,6 @@ controller/topology/image.go	matterjs-server	packages/ws-controller/src/util/bri
 controller/topology/thread.go	matterjs-server	packages/ws-client/src/topology/topology-utils.ts
 controller/topology/topology.go	matterjs-server	packages/ws-client/src/models/model.ts
 dcl/doc.go	matter.js	packages/protocol/src/dcl/DclClient.ts
-dcl/ota.go	matter.js	packages/protocol/src/dcl/DclOtaUpdateService.ts
 dcl/seam.go	matter.js	packages/protocol/src/dcl
 dcl/store.go	matter.js	packages/protocol/src/dcl
 examples/reference-bridge/fleet_appliances.go	matter.js	support/chip-testing/src/RvcTestInstance.ts
@@ -183,7 +175,6 @@ internal/chipdm/report.go	matter.js	support/codegen/src/chipdm
 internal/chipdm/snapshot.go	matter.js	support/codegen/src/chipdm
 internal/chipdm/source.go	matter.js	support/codegen/src/chipdm
 mdns/advertiser.go	matter.js	packages/protocol/src/advertisement/Advertisement.ts
-mdns/announce.go	matter.js	packages/protocol/src/mdns/MdnsServer.ts
 mdns/commissioner.go	matter.js	packages/protocol/src/advertisement/mdns/CommissionerMdnsAdvertisement.ts
 mdns/diagnose.go	matter.js	packages/protocol/src/mdns
 mdns/diagnose_browse.go	matter.js	packages/protocol/src/mdns
@@ -250,7 +241,6 @@ thread/security_policy.go	matter.js	packages/protocol/src/thread/SecurityPolicy.
 thread/tlv.go	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts
 thread/view.go	matter.js	packages/protocol/src/thread
 transport/btp/accept.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts
-transport/btp/codec.go	matter.js	packages/protocol/src/codec/BtpCodec.ts
 transport/btp/conn.go	matter.js	packages/protocol/src/ble/Ble.ts
 transport/btp/doc.go	matter.js	packages/protocol/src/ble/BleConsts.ts
 transport/btp/window.go	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts

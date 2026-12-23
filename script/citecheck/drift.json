@@ -464,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 947,
+    "line": 949,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -514,7 +514,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 740,
+    "line": 742,
     "citation": "ScenesManagementServer.ts:85-89",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "at": "effbe2151",

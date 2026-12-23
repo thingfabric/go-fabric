@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 package main
 
@@ -475,7 +475,7 @@ var ports = map[string]portSet{
 			"SavePreferred(ctx context.Context, extendedPanID []byte) error",
 		},
 	}}},
-	"ThreadBorderRouterManagement": {ports: []portDecl{{
+	"ThreadBorderRouterManagement": {chip: "2026 Project CHIP Authors", ports: []portDecl{{
 		name: "BorderRouter",
 		doc: []string{
 			"BorderRouter is the Thread Border Router the kit's",

@@ -56,15 +56,16 @@ type OTAUpdateAttempt struct {
 // Peer is the requestor of the attempt.
 func (a *OTAUpdateAttempt) Peer() OTAPeer { return a.peer }
 
-// Token is the update token of the offer; nil while the query made no
-// offer.
+// Token identifies the offer in the requestor's apply and notify; it is nil
+// before there is one (OtaUpdateAttempts.ts:36-39 at effbe2151, the getter of #token).
 func (a *OTAUpdateAttempt) Token() []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return slices.Clone(a.token)
 }
 
-// Version is the offered version; false while the query made no offer.
+// Version is the software version on offer, with false before there is one
+// (OtaUpdateAttempts.ts:41-44 at effbe2151, the getter of #version).
 func (a *OTAUpdateAttempt) Version() (uint32, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -86,15 +87,16 @@ func (a *OTAUpdateAttempt) Status() OTAUpdateStatus {
 	return a.status
 }
 
-// LastActivity is the time of the last status change or transfer progress.
+// LastActivity is when the requestor was last seen to do something: its status
+// moved, or a block of the image went out (OtaUpdateAttempts.ts:55-58 at effbe2151, lastActivity).
 func (a *OTAUpdateAttempt) LastActivity() time.Time {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.lastActivity
 }
 
-// ApplyDelay is, with Applying, the delay the requestor waits out before
-// it applies; zero otherwise.
+// ApplyDelay is how long an applying requestor was told to hold the update back;
+// it is zero in every other status (OtaUpdateAttempts.ts:60-63 at effbe2151, applyDelay).
 func (a *OTAUpdateAttempt) ApplyDelay() time.Duration {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -176,8 +178,9 @@ func (a *OTAUpdateAttempt) Touch() {
 	a.mu.Unlock()
 }
 
-// IsStale reports whether the requestor showed no activity for the OTA
-// progress timeout, plus the delay of an apply.
+// IsStale reports whether the attempt has been silent for too long: the OTA
+// progress timeout since [OTAUpdateAttempt.LastActivity], to which an apply
+// adds its own delay.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:107-110 at effbe2151
 // (isStale).

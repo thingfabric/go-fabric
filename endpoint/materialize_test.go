@@ -161,10 +161,8 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 
 // TestBridgedNodeRevisionFromSchema asserts that bridged endpoints
 // emit `BridgedNode` (0x0013) with the revision sourced from the
-// codegen'd schema table, NOT a hardcoded constant. Mirrors the V3.1
-// audit P1-6 fix: previously `materialize.go` had `Revision: 3`
-// hardcoded, which would silently desync the next time matter.js
-// bumps the bridged-node revision and the schema is regenerated.
+// generated schema table and not from a constant, so that a regenerated
+// schema with another revision changes what is served.
 // The lookup goes via `deviceTypeRevision(0x0013)` →
 // `schema.DeviceTypeRevision(0x13)`.
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {

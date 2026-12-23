@@ -29,16 +29,21 @@ its package comments describe the measurements in detail.
    header-check` compares every file with the commit the branch starts from: one
    that lost a notice, renamed or split off files included, needs a row of
    `decided.tsv` that says what was read.
-4. **A file with the structure of a source file declares it:**
+4. **A file, or a connected part of a file, that follows a source file function
+   by function declares it:**
    `// Structure: parallel to <path> (<project>) — <reason>.`, a comment of its
    own. The reason is one of these:
    - `pin lifts are followed function by function`
    - `the order of its steps is the behaviour, held by Test…`
    - `the protocol fixes its steps`
 
+   A part is connected when three or more of its functions follow one another in
+   the order the source has theirs in; functions of the module's own may stand
+   between them. A file that follows two sources declares both.
+
    A file that follows a source and declares nothing fails, unless a row of
-   `reads.tsv` gives the reason: the domain divides the matter so, or only a
-   passage follows the source. `make structure-list` prints the declared files
+   `reads.tsv` gives the reason: the domain divides the matter so, or fewer than
+   three functions follow the source. `make structure-list` prints the declared files
    as tab-separated columns: file, source, project, reason, lines of code, and
    the commits of the source in the six months before its pin;
    `REASON='pin lifts'` keeps the rows of one reason.
@@ -58,7 +63,7 @@ every check, and stored nowhere.
 | --- | --- |
 | own | names no source |
 | mirrors behaviour | cites the source whose behaviour it has |
-| parallel structure | declares the source file whose structure it has (rule 4) |
+| parallel structure | declares the source file whose structure it, or a connected part of it, has (rule 4) |
 | ported test | a test that names the test file it ports, or that `script/testparity` records as the port of one |
 | generated | says that a program writes it |
 | data, third party | has no head; a row of `unchecked.tsv` gives the class and the reason |

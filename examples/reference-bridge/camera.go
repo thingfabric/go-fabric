@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to examples/camera-app/linux/src/clusters/camera-avstream-mgmt/camera-av-stream-manager.cpp (connectedhomeip) — the protocol fixes its steps.
+
+// Structure: parallel to examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp (connectedhomeip) — the protocol fixes its steps.
+
 package main
 
 import (

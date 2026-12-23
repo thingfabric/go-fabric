@@ -11,9 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// TestUniqueIDFor_DistinctAcrossSourceKeys is the regression guard for
-// the Apple Home pair-abort root cause — `uniqueIDSalted` once fell back to
-// one constant literal string for the concrete key type the assembler
+// TestUniqueIDFor_DistinctAcrossSourceKeys: `uniqueIDSalted` once fell back to
+// one constant string for the concrete key type the assembler
 // actually carried, because the type switch only matched `Stringer` /
 // `Central()/Address()` interfaces and that type satisfied neither. The
 // result was every bridged endpoint sharing

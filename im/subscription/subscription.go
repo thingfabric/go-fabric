@@ -213,13 +213,9 @@ func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...cont
 //	if sendInterval < subscriptionMinInterval:   // the publisher's, 2 s by default
 //	    sendInterval = subscriptionMinInterval
 //
-// The previous 5 s hard cap was an empirical workaround for a
-// chip-tool `ExchangeContext` timeout observed at ~10.45 s — the
-// audit found the workaround generates ~10× more wire traffic than matter.js
-// for a MaxInterval of 60 s (every 5 s instead of every 48 s). The proper
-// fix for the chip exchange timeout is the per-chunk
-// IM:StatusResponse wait applied separately; every chunk's StatusResponse
-// resets the exchange's MRP timer.
+// For a MaxInterval of 60 s that is a report every 48 s. A long report does
+// not need a shorter interval to keep the peer's exchange alive: every
+// chunk waits for its StatusResponse, which resets the exchange's MRP timer.
 //
 // The MaxInterval it follows from has no random part. matter.js adds one, up to
 // 10 s by default, to the value it grants, so that devices powered on together

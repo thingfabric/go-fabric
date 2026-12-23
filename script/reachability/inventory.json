@@ -16360,7 +16360,7 @@
       "identifier": "TestParityMatterJS_DeviceTypeRevisions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 421
+      "line": 417
     },
     {
       "package": "cluster/core",
@@ -16388,14 +16388,14 @@
       "identifier": "TestParityMatterJS_MandatoryAttributeCoverage",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 334
+      "line": 330
     },
     {
       "package": "cluster/core",
       "identifier": "TestParityMatterJS_NoSpuriousAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/parity_matterjs_test.go",
-      "line": 388
+      "line": 384
     },
     {
       "package": "cluster/core",
@@ -33741,7 +33741,7 @@
       "identifier": "TestAssemblerUniqueIDSalt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 123
+      "line": 122
     },
     {
       "package": "endpoint",
@@ -33846,7 +33846,7 @@
       "identifier": "TestBridgedNodeRevisionFromSchema",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 170
+      "line": 168
     },
     {
       "package": "endpoint",
@@ -33916,7 +33916,7 @@
       "identifier": "TestClusterServersBridgedNodeHostTypeListedOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_test.go",
-      "line": 191
+      "line": 189
     },
     {
       "package": "endpoint",
@@ -35148,35 +35148,35 @@
       "identifier": "TestUniqueIDFor_DistinctAcrossSourceKeys",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 28
+      "line": 27
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_NilKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 112
+      "line": 111
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_PointerAndValueAgree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 73
+      "line": 72
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_StableAcrossInvocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 56
+      "line": 55
     },
     {
       "package": "endpoint",
       "identifier": "TestUniqueIDFor_UsesTheWholeKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/uniqueid_test.go",
-      "line": 90
+      "line": 89
     },
     {
       "package": "endpoint",

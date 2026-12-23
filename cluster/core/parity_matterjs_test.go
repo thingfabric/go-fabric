@@ -326,11 +326,7 @@ func TestParityMatterJS_ClusterIDs(t *testing.T) {
 
 // TestParityMatterJS_MandatoryAttributeCoverage asserts that every
 // matter.js-mandatory attribute (conformance "M" or "P, M") for a
-// cluster is implemented by go-fabric. A pair-abort
-// chain revealed multiple symptoms (ConfigurationVersion default=0,
-// HardwareVersionString empty); the underlying root cause was a
-// missing-or-violated mandatory attribute. This test catches the
-// same class of bug at PR time.
+// cluster is implemented by go-fabric.
 func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)

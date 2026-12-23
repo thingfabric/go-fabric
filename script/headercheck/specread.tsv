@@ -1233,6 +1233,7 @@ cluster/measurement/measurement.go	5e2e21c552446fd0
 cluster/measurement/measurement.go	70fab3c6f8028ea7
 cluster/measurement/measurement.go	76cba11fa0043730
 cluster/measurement/measurement.go	80eb86e3a5a77234
+cluster/measurement/measurement.go	b20249f2770633f9
 cluster/measurement/measurement_globalattr_test.go	83af8e015b42c1a5
 cluster/measurement/measurement_test.go	38eeb0dfee62f770
 cluster/measurement/measurement_test.go	7e552287615ffc64
@@ -2576,7 +2577,6 @@ docs/roadmap.md	d02de035e139522d
 docs/roadmap.md	d5b669487f41aabe
 docs/roadmap.md	de2b8e85ef901ad0
 docs/roadmap.md	ed8cad6045a751b3
-docs/roadmap.md	f1ca7fd827d5a927
 docs/roadmap.md	f5b265bcc5809e80
 docs/security.md	1945e00c637f6024
 docs/security.md	9443f936c7e3ca6f
@@ -2834,7 +2834,9 @@ examples/reference-bridge/fleet_lighting_native_test.go	14d71cc31a24305a
 examples/reference-bridge/fleet_lighting_native_test.go	1b211251a3118663
 examples/reference-bridge/fleet_lighting_native_test.go	a09586a0a96f45c5
 examples/reference-bridge/fleet_nim.go	5421fa6d5ee3df55
+examples/reference-bridge/fleet_safety.go	6aee4ac1572cd94b
 examples/reference-bridge/fleet_safety.go	b01ab6bffa97d175
+examples/reference-bridge/fleet_safety.go	d59ba6d9bffb6add
 examples/reference-bridge/fleet_sensors.go	1d771829ccf9e419
 examples/reference-bridge/fleet_sensors.go	f48d2ec72d73f23e
 examples/reference-bridge/fleet_sensors.go	fc7ebd61953aa17d

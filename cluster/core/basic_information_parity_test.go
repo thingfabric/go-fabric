@@ -58,9 +58,7 @@ func TestParityMatterJS_BasicInfoServer_ClusterID(t *testing.T) {
 // TestParityMatterJS_BasicInfoServer_ClusterRevision6 pins revision 6.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:20 (ClusterRevision default: 6). A revision
-// drift here is the class of bug that caused the Apple Home pair-abort from
-// `AttributeRead BasicInformation` failures (empirically verified audit item).
+// basic-information.element.ts:20 (ClusterRevision default: 6).
 func TestParityMatterJS_BasicInfoServer_ClusterRevision6(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
@@ -198,8 +196,7 @@ func TestParityMatterJS_BasicInfoServer_MaxPathsPerInvoke10(t *testing.T) {
 //   - CaseSessionsPerFabric: default 3, constraint "3 to 10000"
 //   - SubscriptionsPerFabric: default 3, constraint "3 to 10000"
 //
-// root cause: zero values silently disabled Apple's subscription
-// pipeline — controllers interpreted 0 as "no subscriptions allowed".
+// A configuration of zero values is raised to the floor.
 func TestParityMatterJS_BasicInfoServer_CapabilityMinimaFloorAt3(t *testing.T) {
 	t.Parallel()
 	cfg := validBasicInfoConfig()

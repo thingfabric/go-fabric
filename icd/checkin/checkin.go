@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/protocol/src/icd/CheckInMessage.ts (matter.js) — pin lifts are followed function by function.
+
 // Package checkin is the Check-In Protocol message codec and its counter
 // validation (Matter Core §4.22.3), the payload an intermittently connected
 // device sends unsecured as Secure Channel opcode 0x50 and a registered

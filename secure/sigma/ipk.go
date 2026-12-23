@@ -53,13 +53,11 @@ const OperationalIPKSize = 16
 //     packages/general/src/crypto/StandardCrypto.ts:176-193, see
 //     [OperationalIPKSize].
 //
-// Deriving it is not optional and not cosmetic. Matter Core §4.14.2.6 makes
+// Matter Core §4.14.2.6 makes
 // the IPK the leading prefix of every CASE Sigma HKDF salt, so feeding the
 // raw AddNOC value straight into the handshake produces a different S2K than
 // the initiator computed, and a commissioner rejects Sigma2 with
-// SecureChannel/INVALID_PARAMETER. Hosts had to hand-write this derivation
-// from a doc comment before it was exported; it is security-relevant key
-// material and belongs next to the code that consumes it.
+// SecureChannel/INVALID_PARAMETER.
 func DeriveOperationalIPK(rawIPK []byte, compressedFabricID [8]byte) ([OperationalIPKSize]byte, error) {
 	var out [OperationalIPKSize]byte
 	if len(rawIPK) != OperationalIPKSize {

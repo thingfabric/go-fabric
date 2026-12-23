@@ -269,10 +269,9 @@ func TestValidateRCAC_SKIMismatch(t *testing.T) {
 // BasicConstraints PathLenConstraint is accepted. chip-tool and the
 // default openssl-generated commissioner RCACs omit the constraint
 // (an absent constraint means "no caller-imposed depth limit") and
-// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence.
-// A stricter validation here rejected every chip-tool commissioning
-// at SendTrustedRootCert; see the regression diagnosis on
-// audit/full-parity.
+// chip CHIPCert.cpp:1138 gates the upper-bound check on its presence. Refusing
+// one without it would refuse every chip-tool commissioning at
+// SendTrustedRootCert.
 func TestValidateRCAC_PathLenAbsent(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

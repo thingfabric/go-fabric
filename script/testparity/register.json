@@ -10485,7 +10485,8 @@
       "status": "partial",
       "go": [
         "client/exchange:TestSessionIntervals",
-        "client/exchange:TestSessionIntervalsForAdvertisement"
+        "client/exchange:TestSessionIntervalsForAdvertisement",
+        "mdns:TestParityMatterJS_AdvertisedIntervalsAreCapped"
       ],
       "missing": [
         "accepts an active threshold over 65535 milliseconds",

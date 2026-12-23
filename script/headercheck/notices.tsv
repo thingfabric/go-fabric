@@ -150,6 +150,7 @@ connectedhomeip	src/app/clusters/thermostat-server/Setpoints.h	2026 Project CHIP
 connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatClusterSchedules.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thermostat-server/tests/TestThermostatSuggestionsAndHold.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementCluster.cpp	2026 Project CHIP Authors
+connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementCluster.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-border-router-management-server/tests/TestThreadBorderRouterManagementClusterNew.cpp	2026 Project CHIP Authors
 connectedhomeip	src/app/clusters/thread-network-diagnostics-server/DirectThreadNetworkDiagnosticsProvider.cpp	2024-2026 Project CHIP Authors

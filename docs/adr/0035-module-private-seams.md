@@ -32,8 +32,8 @@ higher one.
 
 At `cb0801c49` there were **76** exported seam variables in 14 packages;
 **61** erased a type of the implementing package to `any`, each with its
-own "not a X" branch, and most callers asserted the result back
-(`seams-verdict.md`, Corrections). Only one of the 76 broke a real import
+own "not a X" branch, and most callers asserted the result back.
+Only one of the 76 broke a real import
 cycle (`specseam.LeaveSessionTurn`: `bridge` depends on `cluster/camera`);
 the other 75 broke visibility only. No ADR decided the pattern: ADR 0002's
 "seam" is a testable gate and rejects type erasure, ADR 0003 rejects
@@ -54,7 +54,7 @@ compiler did not check.
    composing the same packages needs too: it is public API, typed, on the
    implementing package. A seam stays only where the reader is test
    support, the facade's own composition, or a step that must not be
-   callable alone (`internal/sealseam`, `seams-verdict.md` `:116-119`).
+   callable alone (`internal/sealseam`).
 2. **One form per seam, the compiler checks everything past one line.**
    - **Form R — one resolver per subject type.** The seam package
      declares a view typed over lower packages and one resolver
@@ -72,7 +72,7 @@ compiler did not check.
      `controllerseam`).
    - **Typed** where the seam can name every type
      (`internal/sealseam`; `internal/deviceseam`, whose `ep any` is real
-     polymorphism over endpoint kinds, `seams-verdict.md` `:84`).
+     polymorphism over endpoint kinds).
    Each package doc states its form and the direction of its edge.
 3. **The four (b) groups become public API.**
    - **Observers.** The facade's slots on the root servers become
@@ -135,8 +135,7 @@ compiler did not check.
   method on the implementing package. The alternative the verdict
   weighed — a sealed public method taking an internal token type — gives
   full typing but puts uncallable methods into every public godoc, which
-  the architecture standard excludes (`seams-verdict.md`,
-  Recommendation 5).
+  nobody outside could use.
 
 ## Consequences
 

@@ -90,8 +90,8 @@ committed key signs again (`:179-180`).
   draw a pending key, activate it before the commit or revert it, so the
   fail-safe's key lifecycle would stay in the node and the key would be
   drawn where the node can read it. Rejected.
-- **matter.js's shape, no seam**: copies a limitation; no key could stay
-  out of the process. Rejected (architecture standard).
+- **matter.js's shape, no seam**: the fabric holds its key pair
+  (`Fabric.ts:75`), so no key could stay out of the process. Rejected.
 - **connectedhomeip's index at CSRRequest**: reserving the AddNOC fabric's
   index ahead would reach into the index counter. Rejected.
 - **Removing the key fields from the store**: a database format break for

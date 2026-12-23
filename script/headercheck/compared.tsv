@@ -731,3 +731,9 @@ thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtur
 thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/node-camel.json.ts	1-26	portion	the statements of the lines
 thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/leader-data.json.ts	1-14	portion	the statements of the lines
 thread/otbr/otbrtest/fixtures.go	matter.js	packages/thread-br-client/test/fixtures/otbr-rest/dataset-active.hex.ts	1-9	portion	the statements of the lines
+script/clustergen/declare.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	82-119	portion	the statements of the lines
+cluster/spec/threadborderroutermanagement/server_gen.go	connectedhomeip	src/app/clusters/thread-border-router-management-server/ThreadBorderRouterManagementDelegate.h	82-119	portion	the statements of the lines
+cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-tariff/include/CommodityTariffSamples.h	211-352, 396-414	portion	the statements of the lines
+cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/commodity-price/src/CommodityPriceEventTriggers.cpp	47-67	portion	the statements of the lines
+cluster/energy/commodity_test.go	connectedhomeip	examples/energy-gateway-app/electrical-grid-conditions/src/ElectricalGridConditionsEventTriggers.cpp	43-49	portion	the statements of the lines
+cluster/lock/credentials.go	matter.js	packages/node/src/behaviors/door-lock/DoorLockServer.ts	419-649, 1380-1483	portion	the statements of the lines

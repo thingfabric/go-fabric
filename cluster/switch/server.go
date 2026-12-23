@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/switch/SwitchServer.ts (matter.js) — pin lifts are followed function by function.
+
 // Package switchserver is the Matter Switch cluster server (0x003B), with
 // the behaviour of matter.js SwitchBaseServer
 // (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the

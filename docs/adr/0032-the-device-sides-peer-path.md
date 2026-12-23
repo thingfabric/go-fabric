@@ -133,7 +133,7 @@ note `peer`, Shape 2).
   Except: on such a session a SubscribeRequest is refused, a read reports no
   events, and a request names no session to the clusters (the client stack
   does not share the bridge's session-id space). Behind it in structure:
-  two stacks composed, where matter.js has one. No claim of better.
+  two stacks composed, where matter.js has one.
 - **Than connectedhomeip's camera app**: equal on the camera path (attach
   to a large-payload session, else establish with the capability); the
   quality is inferred from the schema in one place rather than passed by
@@ -179,7 +179,7 @@ note `peer`, Shape 2).
 - A node serves its endpoint tree on the sessions its client stacks open —
   a peer sends its next request on the session it last received on
   (`packages/protocol/src/peer/PeerExchangeProvider.ts:103-115`,
-  `Peer.ts:440-448`) — with the bridge's dispatcher, gates and request
+  `Peer.ts:430-450`, `newestSession`) — with the bridge's dispatcher, gates and request
   facts. The remainder (no subscription, no events in a read, no session id)
   is an open point of this shape; the single session layer closes it.
 
