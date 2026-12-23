@@ -4147,32 +4147,32 @@
         {
           "it": "installs the bytes of an epoch key given as an ArrayBuffer",
           "class": "js-runtime-only",
-          "reason": "An ArrayBuffer beside a Uint8Array is a JavaScript byte representation; the Go key is a []byte (cluster/core/group_key_management.go:674-690)."
+          "reason": "An ArrayBuffer beside a Uint8Array is a JavaScript byte representation; the Go key is a []byte (cluster/core/group_key_management.go:667-683)."
         },
         {
           "it": "installs a replacement epoch key given as an ArrayBuffer",
           "class": "js-runtime-only",
-          "reason": "An ArrayBuffer beside a Uint8Array is a JavaScript byte representation; the Go key is a []byte (cluster/core/group_key_management.go:674-690)."
+          "reason": "An ArrayBuffer beside a Uint8Array is a JavaScript byte representation; the Go key is a []byte (cluster/core/group_key_management.go:667-683)."
         },
         {
           "it": "refuses a local state write of a key set without a first epoch key",
           "class": "js-runtime-only",
-          "reason": "Go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1196, the server's exported methods are the contract.ClusterServer ones)."
+          "reason": "Go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1188, the server's exported methods are the contract.ClusterServer ones)."
         },
         {
           "it": "installs a key set that a local state write adds",
           "class": "js-runtime-only",
-          "reason": "Go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1196, the server's exported methods are the contract.ClusterServer ones)."
+          "reason": "Go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1188, the server's exported methods are the contract.ClusterServer ones)."
         },
         {
           "it": "syncs the other fabrics when the sync of one fabric fails",
           "class": "js-runtime-only",
-          "reason": "The case writes the key sets of two fabrics in one application state write; go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1196, the server's exported methods are the contract.ClusterServer ones)."
+          "reason": "The case writes the key sets of two fabrics in one application state write; go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1188, the server's exported methods are the contract.ClusterServer ones)."
         },
         {
           "it": "keeps removing key sets after the IPK key set leaves the state",
           "class": "js-runtime-only",
-          "reason": "The case removes key sets by application state writes of groupKeySets; go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1196, the server's exported methods are the contract.ClusterServer ones)."
+          "reason": "The case removes key sets by application state writes of groupKeySets; go has no application state write of GroupKeySets: the key sets reach the store only through KeySetWrite and KeySetRemove (cluster/core/group_key_management.go:1188, the server's exported methods are the contract.ClusterServer ones)."
         }
       ]
     },
