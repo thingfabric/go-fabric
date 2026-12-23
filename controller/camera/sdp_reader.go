@@ -4,15 +4,16 @@
 package camera
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // The reader takes from an SDP text what the camera policies ask of it, by the
 // line forms of RFC 8866: the m-lines and, of the attributes, the direction,
-// bundle-only, rtpmap and fmtp. It reads every text: an m-line or a codec it
-// cannot read is kept as one that nothing can be sent for, and an attribute it
-// does not know is passed over.
+// bundle-only, rtpmap and fmtp. It reads every text: an m-line, a direction or
+// a codec it cannot read is kept as one that nothing can be sent for, and an
+// attribute it does not know is passed over.
 
 // sdpText is what the policies see of an SDP text.
 type sdpText struct {
@@ -26,8 +27,9 @@ type sdpText struct {
 type sdpSection struct {
 	// kind is the media type.
 	kind string
-	// unreadable is an m-line without a port or a protocol. The section keeps
-	// its number, so that a direction can still be written into it.
+	// unreadable is an m-line without a port or a protocol, or a direction
+	// nobody can read. The section keeps its number, so that a direction can
+	// still be written into it.
 	unreadable bool
 	port       uint16
 	direction  string
@@ -46,6 +48,7 @@ type payloadParameters struct{ payload, parameters string }
 // counts by.
 func readSDP(text string) sdpText {
 	var out sdpText
+	unreadable := false // the session's direction
 	for _, line := range splitSDPLines(text) {
 		if value, ok := strings.CutPrefix(line.text, "m="); ok {
 			out.sections = append(out.sections, readMediaLine(value))
@@ -55,12 +58,21 @@ func readSDP(text string) sdpText {
 		if !ok {
 			continue
 		}
-		direction, isDirection := a.direction()
-		switch n := len(out.sections); {
-		case n > 0:
+		if n := len(out.sections); n > 0 {
 			out.sections[n-1].add(a)
-		case isDirection:
-			out.direction = direction
+			continue
+		}
+		if d, ok := a.direction(); ok {
+			out.direction = d
+		} else if a.likeDirection() {
+			unreadable = true
+		}
+	}
+	if unreadable {
+		// It would hold for the sections without one of their own.
+		for i := range out.sections {
+			s := &out.sections[i]
+			s.unreadable = s.unreadable || s.direction == ""
 		}
 	}
 	return out
@@ -85,6 +97,8 @@ func (s *sdpSection) add(a sdpAttribute) {
 		return
 	}
 	switch {
+	case a.likeDirection():
+		s.unreadable = true
 	case a.is("bundle-only"):
 		s.bundleOnly = true
 	case a.name == "rtpmap":
@@ -117,11 +131,18 @@ func readAttribute(line string) (sdpAttribute, bool) {
 // is reports whether a is the property name, which has no value.
 func (a sdpAttribute) is(name string) bool { return a.name == name && !a.hasValue }
 
-// direction is the direction a states (RFC 8866 §6.7), false for another
-// attribute. The name has to be the whole word: an attribute that only begins
-// like one is unknown, and an unknown one is ignored (RFC 8866 §5.13).
+var sdpDirections = []string{"sendrecv", "sendonly", "recvonly", "inactive"}
+
+// likeDirection reports that a begins like a direction. When it is none it may
+// be a refusal somebody misspelled: it is not passed over as unknown.
+func (a sdpAttribute) likeDirection() bool {
+	return slices.ContainsFunc(sdpDirections, func(d string) bool { return strings.HasPrefix(a.name, d) })
+}
+
+// direction is the direction a states (RFC 8866 §6.7), its name being the whole
+// word; false for another attribute.
 func (a sdpAttribute) direction() (string, bool) {
-	for _, d := range []string{"sendrecv", "sendonly", "recvonly", "inactive"} {
+	for _, d := range sdpDirections {
 		if a.is(d) {
 			return d, true
 		}

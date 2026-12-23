@@ -20,6 +20,7 @@ func TestReadSDPLineForms(t *testing.T) {
 		return sdpText{sections: []sdpSection{s}}
 	}
 	nothing := section(func(*sdpSection) {})
+	unreadable := section(func(s *sdpSection) { s.unreadable = true })
 	direction := func(d string) sdpText { return section(func(s *sdpSection) { s.direction = d }) }
 	codec := func(payload, codec string) sdpText {
 		return section(func(s *sdpSection) { s.codecs = []payloadCodec{{payload, codec}} })
@@ -42,15 +43,17 @@ func TestReadSDPLineForms(t *testing.T) {
 		"a count of ports":        {"m=audio 9/2 RTP/AVP 0", line(sdpSection{kind: "audio", unreadable: true})},
 		"another line":            {"M=audio 9 RTP/AVP 0\nm audio 9", sdpText{}},
 
-		// The direction is the whole word: a longer one is an attribute nobody
-		// knows, and those are ignored.
+		// The direction is the whole word: one that only begins like it could
+		// have meant a refusal, so nothing is sent for its section.
 		"a direction":               {video + "\na=recvonly", direction("recvonly")},
 		"a direction and blanks":    {video + "\na=recvonly \t", direction("recvonly")},
 		"the last direction":        {video + "\na=recvonly\na=inactive", direction("inactive")},
-		"a longer word":             {video + "\na=recvonly-ish", nothing},
-		"a direction with a value":  {video + "\na=recvonly:1", nothing},
+		"a longer word":             {video + "\na=recvonly-ish", unreadable},
+		"a direction with a value":  {video + "\na=recvonly:1", unreadable},
 		"a direction in upper case": {video + "\na=RECVONLY", nothing},
 		"the session's direction":   {"a=sendonly\n" + video, sdpText{direction: "sendonly", sections: nothing.sections}},
+		"the session's longer word": {"a=inactive-x\n" + video, unreadable},
+		"the section's own instead": {"a=inactive-x\n" + video + "\na=recvonly", direction("recvonly")},
 
 		"bundle-only":        {video + "\na=bundle-only", section(func(s *sdpSection) { s.bundleOnly = true })},
 		"bundle-only longer": {video + "\na=bundle-only-ish", nothing},
@@ -88,6 +91,21 @@ func TestUnreadableSDPLinesOpenNothing(t *testing.T) {
 		}
 		if muted := withoutTalkback(offer, got.sendingAudioSections); muted != mline+"\na=recvonly\n" {
 			t.Errorf("%q without talkback is %q", mline, muted)
+		}
+	}
+	const rtp = "m=audio 9 RTP/AVP 0\n"
+	for _, c := range [][2]string{
+		{rtp + "a=inactive-x\n", rtp + "a=inactive-x\na=recvonly\n"},
+		{rtp + "a=sendrecv-x\n", rtp + "a=sendrecv-x\na=recvonly\n"},
+		{rtp + "a=sendonly\na=recvonly:1\n", rtp + "a=inactive\na=recvonly:1\n"},
+		{"a=inactive-x\n" + rtp, "a=inactive-x\n" + rtp + "a=recvonly\n"},
+	} {
+		got := parseSdpVideoConstraints(c[0])
+		if got.audio.state != mediaRefused {
+			t.Errorf("%q: audio %+v, want it refused", c[0], got.audio)
+		}
+		if muted := withoutTalkback(c[0], got.sendingAudioSections); muted != c[1] {
+			t.Errorf("%q without talkback is %q, want %q", c[0], muted, c[1])
 		}
 	}
 	got := parseSdpVideoConstraints("m=video 9 RTP/AVP 96\na=rtpmap:96\n")

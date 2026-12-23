@@ -1120,8 +1120,8 @@ controller/camera/provider_sessions_parity_matterjsserver_test.go	dd0f4262a246	p
 controller/camera/registry.go	d2d502ec347f	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts	whole	the names are what a registry is told and asked; one transition function decides every end, and its portions are in compared.tsv
 controller/camera/registry_after_close_internal_test.go	8f7e25e9488d	own	-	-	whole	-
 controller/camera/registry_next_internal_test.go	5f1d10e12f6a	own	-	-	whole	-
-controller/camera/sdp_reader.go	83f385a357cd	own	-	-	whole	-
-controller/camera/sdp_reader_internal_test.go	b6a049e96f15	own	-	-	whole	-
+controller/camera/sdp_reader.go	2b1afe8d6cf6	own	-	-	whole	-
+controller/camera/sdp_reader_internal_test.go	a1939d373a83	own	-	-	whole	-
 controller/camera/service.go	0b806c0828fe	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	-
 controller/camera/service_parity_matterjsserver_test.go	183799343ec6	ported test	matterjs-server	packages/ws-controller/test/MatterControllerCameraStreamsTest.ts	passages	-
 controller/camera/session.go	d30d399b68b3	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
