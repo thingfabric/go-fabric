@@ -244,6 +244,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller/dcl`: `CertificateStore.Close` cancels a running `Update` of a caller too, instead of waiting for the ledger to answer it, and that `Update` returns `ErrStoreClosed`; it returned nil. An `Update` whose context ends in the middle stops there, keeps what it fetched and returns the context's error; it went through the remaining roots, each failing, and could return nil.
 - `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and on an emptied one it put the key back; both are `ErrFabricMismatch`.
 - `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.
 - `cluster`: a listener of `AttributeChanges` that panics no longer keeps the change from the listeners after it, nor does its panic reach the caller of the set, write or command that made the change, as an observer of matter.js's `$Changed` events. It is logged as `cluster.attribute_changes.listener_panic` to the logger of the node that serves the cluster.

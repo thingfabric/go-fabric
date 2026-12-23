@@ -775,7 +775,8 @@ type InstalledRevocation struct {
 var ErrInvalidRevocationSet = errors.New("dcl: invalid revocation set")
 
 // ErrStoreClosed is IsRevoked's answer on a store that is closing or
-// closed — matter.js's ClosedError (DclCertificateService.ts:706-710).
+// closed — matter.js's ClosedError (DclCertificateService.ts:706-710) — and
+// that of a [CertificateStore.Update] Close cut short.
 var ErrStoreClosed = errors.New("dcl: certificate store closed")
 
 func revocationSetErrorf(format string, args ...any) error {

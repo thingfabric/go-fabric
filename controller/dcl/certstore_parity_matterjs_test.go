@@ -144,6 +144,8 @@ type dclCertSvcGate struct {
 	started chan struct{}
 	done    chan struct{}
 	err     error
+	// deaf holds a request past the end of its context.
+	deaf bool
 }
 
 func (g *dclCertSvcGate) settle(err error) {
@@ -192,9 +194,13 @@ func (f *dclCertSvcFetch) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.mu.Unlock()
 	if g != nil {
 		g.once.Do(func() { close(g.started) })
+		ended := r.Context().Done()
+		if g.deaf {
+			ended = nil
+		}
 		select {
 		case <-g.done:
-		case <-r.Context().Done():
+		case <-ended:
 			return nil, r.Context().Err()
 		}
 		if g.err != nil {
@@ -456,6 +462,7 @@ func TestDclCertificateServicePeriodicUpdates(t *testing.T) {
 		store := &dclCertSvcSaves{}
 		s := dclCertSvcOpen(t, f, CertificateOptions{Clock: clock, Store: store, UpdateInterval: time.Minute})
 		g := f.gate()
+		g.deaf = true
 		updating := make(chan bool)
 		go func() { updating <- s.Update(context.Background(), true) == nil }()
 		<-g.started
