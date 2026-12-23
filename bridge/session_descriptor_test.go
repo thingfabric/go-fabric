@@ -227,7 +227,7 @@ func TestOperationalSessionLookup(t *testing.T) {
 	}
 	e, err := mgr.OpenEstablishing(s, operational.CASESession{
 		FabricIndex: 2, LocalNodeID: 0x20, PeerNodeID: 0x10, PeerCATs: []uint32{0x0001_0001},
-		PeerParameters: &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000, SupportedTransports: sessionparams.TransportTCPServer, MaxTCPMessageSize: 32000},
+		PeerParameters: &sessionparams.Parameters{SessionIdleInterval: 5000, SessionActiveInterval: 1000, SessionActiveThreshold: 2000, SupportedTransports: sessionparams.TransportTCPServer, MaxTCPMessageSize: 32000, SpecificationVersion: sessionparams.MinTCPSpecificationVersion},
 	})
 	if err != nil {
 		t.Fatal(err)

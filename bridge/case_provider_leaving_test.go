@@ -231,3 +231,50 @@ func (r endingCaseResponder) ProcessSigma3(payload []byte) (*sigma.Established, 
 	r.end()
 	return est, err
 }
+
+// TestCASEStakeFollowsTheResponder: of two resumes on one adapter at once the
+// second meets the responder after the first is noted, so the id to return to
+// the host is the one the responder announced last.
+func TestCASEStakeFollowsTheResponder(t *testing.T) {
+	t.Parallel()
+	first, secret1, rid1 := buildResumeSigma1(t)
+	second, secret2, rid2 := buildResumeSigma1(t)
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{
+		Identity: newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+	}})
+	done := make(chan stepResult, 1)
+	r := &overtakenResponder{caseResponder: a.responder}
+	r.during = func() {
+		go func() {
+			res, _ := a.step(caseAwaitSigma1, second)
+			done <- res
+		}()
+		time.Sleep(50 * time.Millisecond) // the second overtakes, if it can
+	}
+	a.responder = r
+	res1, err := a.step(caseAwaitSigma1, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2 := <-done
+	if res1.session == 0 || res2.session <= res1.session || a.staked != res2.session {
+		t.Errorf("sessions %#x, then %#x, staked %#x; want the second's", res1.session, res2.session, a.staked)
+	}
+}
+
+// overtakenResponder runs during once its first Sigma1 was taken.
+type overtakenResponder struct {
+	caseResponder
+	during func()
+}
+
+func (r *overtakenResponder) ProcessSigma1(payload []byte) (sigma.Sigma1ProcessResult, error) {
+	res, err := r.caseResponder.ProcessSigma1(payload)
+	if during := r.during; during != nil {
+		r.during = nil
+		during()
+	}
+	return res, err
+}
