@@ -546,7 +546,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	n.mu.Lock()
 	n.stopObserve = stop
 	n.mu.Unlock()
-	return true, n.syncAutoSubscribeLocked(ctx, nil)
+	return true, n.syncToSettings(ctx)
 }
 
 // Stop takes the node offline: the default subscription closes and, when

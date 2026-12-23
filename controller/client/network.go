@@ -129,24 +129,29 @@ func (n *Node) tellStatuses() (told <-chan struct{}) {
 func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
-	return n.syncAutoSubscribeLocked(ctx, nil)
+	return n.syncToSettings(ctx)
 }
 
-// syncAutoSubscribeLocked is NetworkClient.#syncAutoSubscribe
+// syncToSettings brings the default subscription to what the node's settings
+// ask for (desiredState, NetworkClient.ts:131 at effbe2151). The caller holds
+// subSync.
+func (n *Node) syncToSettings(ctx context.Context) error {
+	n.mu.RLock()
+	desired := n.settings.autoSubscribe && !n.settings.disabled
+	n.mu.RUnlock()
+	return n.syncSubscription(ctx, desired)
+}
+
+// syncSubscription is NetworkClient.#syncAutoSubscribe
 // (NetworkClient.ts:131-238 at effbe2151): a newly commissioned node reads
-// the default subscription's paths once (:143-153, unless NoInitialRead);
-// then, when a subscription is desired and none is held, the default
+// the default subscription's paths once (NetworkClient.ts:143-153, unless
+// NoInitialRead); then, when a subscription is desired and none is held, the default
 // subscription is established, sustained, with the event minimum past the
 // highest event seen and a bootstrap read unless the initial read ran
-// (:164-206); when none is desired the held one ends (:159-162). desire
-// overrides the node's autoSubscribe (desiredState, :131). The caller
-// holds subSync.
-func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error {
+// (NetworkClient.ts:164-206); when none is desired the held one ends
+// (NetworkClient.ts:159-162). The caller holds subSync.
+func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 	n.mu.Lock()
-	desired := n.settings.autoSubscribe && !n.settings.disabled
-	if desire != nil {
-		desired = *desire && !n.settings.disabled
-	}
 	newly := n.newlyCommissioned
 	if n.noInitialRead {
 		n.newlyCommissioned = false
@@ -246,8 +251,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 		return notReplaced(err)
 	}
 	if started {
-		off := false
-		if err := n.syncAutoSubscribeLocked(ctx, &off); err != nil {
+		if err := n.syncSubscription(ctx, false); err != nil {
 			return notReplaced(err)
 		}
 	}
@@ -257,7 +261,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	if !started {
 		return nil
 	}
-	err := n.syncAutoSubscribeLocked(ctx, nil)
+	err := n.syncToSettings(ctx)
 	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
