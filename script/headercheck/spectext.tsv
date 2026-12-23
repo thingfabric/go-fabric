@@ -484,7 +484,7 @@ bridge/pase_order_test.go	bf0cddf1ea3e	0
 bridge/pase_pairing_in_progress_test.go	b6beab058e29	0
 bridge/pase_pbkdf_request_fields_test.go	9544172a1614	0
 bridge/pase_provider.go	924446a64912	0
-bridge/pase_provider_test.go	0de509c68bce	0
+bridge/pase_provider_test.go	802a8fb537fd	0
 bridge/pase_session_params_test.go	816f3b7f1e81	0
 bridge/pase_step.go	9ddbc57d6b4d	0
 bridge/pase_step_test.go	3fa132042a45	0

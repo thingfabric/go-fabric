@@ -263,3 +263,22 @@ func TestPerExchangePaseProviderTakesNothingOnceClosed(t *testing.T) {
 		t.Errorf("after Close: handler %v, %d adapters, %d made; want none, 0, 1", h, p.Active(), made)
 	}
 }
+
+// TestPerExchangePaseProviderNamesItsWindow: a host reads off the provider
+// which window its sessions came from ([PaseSessionCloser]).
+func TestPerExchangePaseProviderNamesItsWindow(t *testing.T) {
+	t.Parallel()
+	w := NewDisarmedWindowForTest()
+	for range 2 {
+		p := NewPerExchangePaseProvider(nil)
+		if p.Window() != 0 {
+			t.Errorf("window %d before the open, want 0", p.Window())
+		}
+		if err := w.OpenOwnWindowWith(t.Context(), 0, p); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := p.Window(), w.Snapshot().Generation; got != want {
+			t.Errorf("window %d, want %d", got, want)
+		}
+	}
+}

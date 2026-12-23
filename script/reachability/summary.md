@@ -1,16 +1,16 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 12732 across 338 test packages, and 426 package initializers.
+Entry points: 12733 across 338 test packages, and 426 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 29931 |
-| Reached by a test | 22833 |
-| Whitelisted | 7080 |
-| **Unreached** | **18** |
+| Total exported | 29932 |
+| Reached by a test | 22834 |
+| Whitelisted | 7081 |
+| **Unreached** | **17** |
 
 ## Top-20 packages by unreached exported identifiers
 
@@ -20,7 +20,7 @@ Entry points: 12732 across 338 test packages, and 426 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| bridge | 2 | 0 | 0 |
+| bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
 | controller/client | 1 | 0 | 0 |
@@ -34,7 +34,6 @@ Entry points: 12732 across 338 test packages, and 426 package initializers.
 | bdx | ServerSession.InitType | bdx/responder.go | 654 |
 | bdx | ServerSession.Scope | bdx/responder.go | 648 |
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 1298 |
-| bridge | PerExchangePaseProvider.Window | bridge/pase_provider.go | 142 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 319 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 739 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 615 |
@@ -58,7 +57,7 @@ Entry points: 12732 across 338 test packages, and 426 package initializers.
 | icd | 3 | 0 | 0 |
 | node | 3 | 0 | 0 |
 | bdx | 2 | 0 | 0 |
-| bridge | 2 | 0 | 0 |
+| bridge | 1 | 0 | 0 |
 | client/exchange | 1 | 0 | 0 |
 | cluster/core | 1 | 0 | 0 |
 | controller/client | 1 | 0 | 0 |

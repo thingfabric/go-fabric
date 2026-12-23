@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12732,
+  "entry_points": 12733,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,10 +343,10 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29931,
-    "reachable": 22833,
-    "whitelisted": 7080,
-    "unreachable": 18
+    "total_exported": 29932,
+    "reachable": 22834,
+    "whitelisted": 7081,
+    "unreachable": 17
   },
   "by_package": [
     {
@@ -375,7 +375,7 @@
     },
     {
       "package": "bridge",
-      "unreachable_funcs": 2,
+      "unreachable_funcs": 1,
       "unreachable_types": 0,
       "unreachable_other": 0
     },
@@ -430,13 +430,6 @@
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
       "line": 1298,
-      "kind": "method"
-    },
-    {
-      "package": "bridge",
-      "identifier": "PerExchangePaseProvider.Window",
-      "file": "bridge/pase_provider.go",
-      "line": 142,
       "kind": "method"
     },
     {
@@ -7076,6 +7069,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_provider_test.go",
       "line": 143
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestPerExchangePaseProviderNamesItsWindow",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/pase_provider_test.go",
+      "line": 269
     },
     {
       "package": "bridge",
