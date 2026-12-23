@@ -181,9 +181,9 @@ func (s *Store) hasFabric(fabricIndex datatype.FabricIndex) bool {
 
 // AddFabric implements [store.Fabrics]. A record without an index takes
 // the next free index from the counter, which then moves past it, wrapping
-// after 254 and skipping occupied indexes (store/fabric.go AddFabric,
+// after 254 and skipping occupied and held indexes (store/fabric.go AddFabric,
 // matter.js FabricManager.ts:203-214 at effbe2151).
-func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.FabricIndex, error) {
+func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	switch rec.Pending {
 	case store.FabricCommitted, store.FabricPendingAdd:
 	default:
@@ -194,10 +194,9 @@ func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord) (datatype.F
 	idx := rec.FabricIndex
 	auto := idx == 0
 	if auto {
-		if len(s.fabrics) >= 254 {
+		if idx = s.nextFreeFrom(s.counter(), held); idx == 0 {
 			return 0, store.ErrFabricExhausted
 		}
-		idx = s.nextFreeFrom(s.counter())
 	}
 	if idx < 1 || idx > 254 {
 		return 0, fmt.Errorf("memstore: add fabric: index %d is outside [1, 254]", idx)
@@ -227,16 +226,16 @@ func (s *Store) counter() datatype.FabricIndex {
 	return datatype.FabricIndex(v)
 }
 
-// nextFreeFrom walks forward from candidate to the first free index,
-// wrapping 254 → 1; the caller checked that one is free.
-func (s *Store) nextFreeFrom(candidate datatype.FabricIndex) datatype.FabricIndex {
+// nextFreeFrom walks forward from candidate to the first index neither taken
+// nor held, wrapping 254 → 1; 0 when there is none.
+func (s *Store) nextFreeFrom(candidate datatype.FabricIndex, held []datatype.FabricIndex) datatype.FabricIndex {
 	for range 254 {
-		if !s.hasFabric(candidate) {
+		if !s.hasFabric(candidate) && !slices.Contains(held, candidate) {
 			return candidate
 		}
 		candidate = nextIndex(candidate)
 	}
-	return candidate
+	return 0
 }
 
 // bumpCounter advances the counter past its value to the next free index,

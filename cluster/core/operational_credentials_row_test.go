@@ -143,11 +143,11 @@ func (s *rowStore) SetSettings(ctx context.Context, values map[mstore.SettingKey
 	return s.rowBacking.SetSettings(ctx, values)
 }
 
-func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (s *rowStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := s.check("AddFabric", true); err != nil {
 		return 0, err
 	}
-	return s.rowBacking.AddFabric(ctx, rec)
+	return s.rowBacking.AddFabric(ctx, rec, held...)
 }
 
 func (s *rowStore) UpsertIdentity(ctx context.Context, rec mstore.IdentityRecord) error {
@@ -257,12 +257,18 @@ func newRowRig(t *testing.T, st *rowStore, tc *core.TermsAndConditionsConfig) *r
 	return r
 }
 
-// commission arms over PASE, adds a fabric and commits it.
-func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey) {
+// arm arms the fail-safe over PASE.
+func (r *rowRig) arm(ctx context.Context, t *testing.T) {
 	t.Helper()
 	if resp, err := r.gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil || resp.(gencommdef.ArmFailSafeResponse).ErrorCode != gencommdef.CommissioningErrorOk {
 		t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 	}
+}
+
+// commission arms over PASE, adds a fabric and commits it.
+func (r *rowRig) commission(ctx context.Context, t *testing.T) (idx datatype.FabricIndex, rootPriv *ecdsa.PrivateKey) {
+	t.Helper()
+	r.arm(ctx, t)
 	_, rootPriv, idx = commissionTestFabric(ctx, t, r.oc)
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
