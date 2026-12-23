@@ -6,7 +6,6 @@ package im
 import (
 	"context"
 	"math"
-	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -119,7 +118,7 @@ func wildcardFilterOf(ctx context.Context, d Dispatcher, subject contract.Subjec
 }
 
 // configurationVersion is the root endpoint's BasicInformation
-// ConfigurationVersion as subject reads it, 0 when it does not.
+// ConfigurationVersion, a uint32, as subject reads it, 0 when it does not.
 func configurationVersion(ctx context.Context, d Dispatcher, subject contract.Subject) uint32 {
 	results := d.Read(ctx, subject, ConcreteAttributePath{
 		Cluster: basicInformationCluster, Attribute: basicInfoConfigurationVersionAttr,
@@ -128,18 +127,8 @@ func configurationVersion(ctx context.Context, d Dispatcher, subject contract.Su
 	if len(results) == 0 || results[0].Status != contract.StatusSuccess {
 		return 0
 	}
-	version := reflect.ValueOf(results[0].Value.Value)
-	var v uint64
-	switch {
-	case version.CanUint():
-		v = version.Uint()
-	case version.CanInt() && version.Int() > 0:
-		v = uint64(version.Int()) //nolint:gosec // positive
-	}
-	if v > math.MaxUint32 {
-		return 0
-	}
-	return uint32(v)
+	version, _ := results[0].Value.Value.(uint32)
+	return version
 }
 
 // skips reports whether the filter leaves the concrete path p out.
