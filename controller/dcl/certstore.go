@@ -1132,11 +1132,7 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 	if u.gitHubLimited {
 		return nil
 	}
-	dir, err := u.s.github.repo().cd(ctx, d.path)
-	var files []string
-	if err == nil {
-		files, err = dir.ls(ctx)
-	}
+	files, err := u.s.github.list(ctx, d.path)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -1144,11 +1140,11 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 		u.gitHubFailed(ctx, d, err)
 		return nil
 	}
-	for _, name := range u.s.capGitHubFiles(files, d) {
+	for _, file := range u.s.capGitHubFiles(files, d) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		u.s.fetchGitHubCertificate(ctx, dir, name, d.kind, u.scope)
+		u.s.fetchGitHubCertificate(ctx, file, d.kind, u.scope)
 	}
 	return ctx.Err()
 }
@@ -1156,18 +1152,18 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 // capGitHubFiles is files' .der entries that d accepts, up
 // to maxGitHubFilesPerUpdate — the cap counts only files that would be
 // fetched; the rest is logged once and dropped.
-func (s *CertificateStore) capGitHubFiles(files []string, d certificateDir) []string {
-	der := make([]string, 0, min(len(files), maxGitHubFilesPerUpdate))
+func (s *CertificateStore) capGitHubFiles(files []githubEntry, d certificateDir) []githubEntry {
+	der := make([]githubEntry, 0, min(len(files), maxGitHubFilesPerUpdate))
 	skipped := 0
-	for _, name := range files {
-		if !strings.HasSuffix(name, ".der") || (d.accepts != nil && !d.accepts(name)) {
+	for _, file := range files {
+		if !strings.HasSuffix(file.Path, ".der") || (d.accepts != nil && !d.accepts(file.Path)) {
 			continue
 		}
 		if len(der) == maxGitHubFilesPerUpdate {
 			skipped++
 			continue
 		}
-		der = append(der, name)
+		der = append(der, file)
 	}
 	if skipped > 0 {
 		s.log.Warn("dcl.certificates.too_many_github_files", slog.String("path", d.path), slog.Int("count", len(der)+skipped), slog.Int("max", maxGitHubFilesPerUpdate))
@@ -1178,14 +1174,14 @@ func (s *CertificateStore) capGitHubFiles(files []string, d certificateDir) []st
 // fetchGitHubCertificate is #fetchGitHubCertificate and
 // #fetchGitHubCdSignerCertificate (DclCertificateService.ts:1352-1437): stored
 // as a test certificate under its own key identifier, named by its file.
-func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *githubDir, name string, kind Kind, scope fetchScope) {
-	der, err := dir.getBinary(ctx, name)
+func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, file githubEntry, kind Kind, scope fetchScope) {
+	der, err := s.github.read(ctx, file)
 	var c *trustCert
 	if err == nil {
 		c, err = parseTrustStoreCertificate(der, kind)
 	}
 	if err != nil {
-		s.log.InfoContext(ctx, "dcl.certificates.github_certificate_failed", slog.String("file", name), slog.Any("err", err))
+		s.log.InfoContext(ctx, "dcl.certificates.github_certificate_failed", slog.String("file", file.Path), slog.Any("err", err))
 		return
 	}
 	id := hexUpper(c.X509.SubjectKeyId)
@@ -1193,6 +1189,6 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *gith
 		return
 	}
 	m := metadataOf(c, kind, false)
-	m.Subject = strings.Replace(name, ".der", "", 1)
+	m.Subject = strings.Replace(file.Path, ".der", "", 1)
 	s.storeCertificate(id, der, m, false)
 }

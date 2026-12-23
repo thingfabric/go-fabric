@@ -399,20 +399,25 @@ func TestGitHubNamedURLsConnectToPublicDestinationsOnly(t *testing.T) {
 			return ap.Port() == first.Port() && ap.Addr().Unmap() == first.Addr().Unmap()
 		},
 	})
-	repo := newGitHubClient(GitHubConfig{APIURL: self}, c).repo()
-	if b, err := repo.getBinary(ctx, "public"); err != nil || string(b) != "der" {
-		t.Fatalf("a named URL the guard admits: %q, err %v; want the file", b, err)
-	}
-	for _, name := range []string{"loopback", "literal"} {
-		if _, err := repo.getBinary(ctx, name); !errors.Is(err, dclguard.ErrDestinationRefused) {
-			t.Fatalf("the named URL of %s: err %v; want the destination refused", name, err)
-		}
-	}
-	dir, err := repo.cd(ctx, "named")
+	g := newGitHubClient(GitHubConfig{APIURL: self}, c)
+	entries, err := g.tree(ctx, self+"/repos/project-chip/connectedhomeip/git/trees/master", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dir.ls(ctx); !errors.Is(err, dclguard.ErrDestinationRefused) {
+	for _, e := range entries {
+		b, err := g.read(ctx, e)
+		switch e.Path {
+		case "public":
+			if err != nil || string(b) != "der" {
+				t.Fatalf("a named URL the guard admits: %q, err %v; want the file", b, err)
+			}
+		case "loopback", "literal":
+			if !errors.Is(err, dclguard.ErrDestinationRefused) {
+				t.Fatalf("the named URL of %s: err %v; want the destination refused", e.Path, err)
+			}
+		}
+	}
+	if _, err := g.list(ctx, "named"); !errors.Is(err, dclguard.ErrDestinationRefused) {
 		t.Fatalf("a named subtree resolving to a private address: err %v; want the destination refused", err)
 	}
 	if n := otherHits.Load(); n != 0 {
