@@ -74,24 +74,20 @@ func TestCaseProviderEndsAnAdapterOnce(t *testing.T) {
 	}
 }
 
-// reapEvery runs p's reaper over an hour of clk.
+// reapEvery runs p's reaper until it let an adapter go, 40 minutes of clk
+// past the start: the last tick finds every adapter past its time to live.
 func reapEvery(t *testing.T, p *PerExchangeCaseProvider, clk *clocktest.Fake) {
 	t.Helper()
-	gone := make(chan struct{}, 1)
-	stop := p.OnEvict(func(HandshakeKey) { gone <- struct{}{} })
+	gone := make(chan struct{})
+	stop := p.OnEvict(func(HandshakeKey) { close(gone) })
 	defer stop()
 	p.StartReaper(t.Context(), time.Minute, 30*time.Minute)
 	defer p.StopReaper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		clk.Advance(time.Minute)
-		select {
-		case <-gone:
-			return
-		case <-time.After(time.Millisecond):
-		}
+	for clk.Pending() == 0 { // the reaper's ticker
+		clk.Yield()
 	}
-	t.Error("the reaper let nothing go")
+	clk.Advance(40 * time.Minute)
+	<-gone
 }
 
 // TestCaseProviderBoundSparesTheNewestAndTheUnbegun: the handshake that just

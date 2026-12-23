@@ -8,16 +8,27 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"runtime"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/controller/ca"
 )
 
+// othersRun hands the processor over often enough that every goroutine that
+// can go on has gone on: a caller that waits for a lock is waiting then.
+func othersRun(until func() bool) {
+	for range 200 {
+		if until() {
+			return
+		}
+		runtime.Gosched()
+	}
+}
+
 // meetingFabricStore holds every load back until another one has read the
-// store too, or for 50 ms: two callers that load without excluding each
-// other both see what was stored before either saved.
+// store too, or until nothing else moves: two callers that load without
+// excluding each other both see what was stored before either saved.
 type meetingFabricStore struct {
 	ca.MemoryStore
 	mu   sync.Mutex
@@ -36,15 +47,19 @@ func (s *meetingFabricStore) LoadFabric(ctx context.Context) (ca.FabricRecord, b
 	met := make(chan struct{})
 	s.next = met
 	s.mu.Unlock()
-	select {
-	case <-met:
-	case <-time.After(50 * time.Millisecond):
-		s.mu.Lock()
-		if s.next == met {
-			s.next = nil
+	othersRun(func() bool {
+		select {
+		case <-met:
+			return true
+		default:
+			return false
 		}
-		s.mu.Unlock()
+	})
+	s.mu.Lock()
+	if s.next == met {
+		s.next = nil
 	}
+	s.mu.Unlock()
 	return rec, ok, err
 }
 
@@ -175,7 +190,7 @@ func TestSetLabelKeepsTheRotatedKey(t *testing.T) {
 		wg.Go(func() { rotated, rotateErr = a.DefaultFabric(context.Background(), cfg, true) })
 		<-entered
 		wg.Go(func() { labelErr = old.SetLabel(context.Background(), "after") })
-		time.Sleep(20 * time.Millisecond) // SetLabel is under way
+		othersRun(func() bool { return false }) // SetLabel is under way
 		close(release)
 		wg.Wait()
 		if rotateErr != nil || labelErr != nil {

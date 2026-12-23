@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -82,29 +83,36 @@ func TestAcceptEndIsReportedOnceWithItsReason(t *testing.T) {
 // handshake response still waits for its confirmation is not refused, but
 // reaches the receiver once open returned it.
 func TestAcceptWriteWaitsForTheSession(t *testing.T) {
-	f, o := acceptFake(t, newFakeClock())
-	hold := make(chan struct{})
-	f.mu.Lock()
-	f.hold = hold
-	f.mu.Unlock()
-	f.write(handshakeRequest(100))
-	subscribed, written := make(chan struct{}), make(chan struct{})
-	go func() { defer close(subscribed); f.subscribe(100) }()
-	waitFor(t, func() bool { return len(f.indicated()) == 1 })
-	go func() { defer close(written); f.write(message(t, 1, 2)) }()
-	select {
-	case <-written:
-		t.Fatal("the write returned before there was a session for it")
-	case <-time.After(20 * time.Millisecond):
-	}
-	close(hold)
-	<-subscribed
-	<-written
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if len(o.msgs) != 1 || !slices.Equal(o.msgs[0], []byte{1, 2}) {
-		t.Fatalf("messages %x, want the one written while the session began", o.msgs)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		f, o := acceptFake(t, newFakeClock())
+		defer f.unsubscribe() // ends the connection's goroutine
+		hold := make(chan struct{})
+		f.mu.Lock()
+		f.hold = hold
+		f.mu.Unlock()
+		f.write(handshakeRequest(100))
+		subscribed, written := make(chan struct{}), make(chan struct{})
+		go func() { defer close(subscribed); f.subscribe(100) }()
+		synctest.Wait()
+		if got := len(f.indicated()); got != 1 {
+			t.Fatalf("%d indications, want the handshake response", got)
+		}
+		go func() { defer close(written); f.write(message(t, 1, 2)) }()
+		synctest.Wait()
+		select {
+		case <-written:
+			t.Fatal("the write returned before there was a session for it")
+		default:
+		}
+		close(hold)
+		<-subscribed
+		<-written
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		if len(o.msgs) != 1 || !slices.Equal(o.msgs[0], []byte{1, 2}) {
+			t.Fatalf("messages %x, want the one written while the session began", o.msgs)
+		}
+	})
 }
 
 // TestAcceptWriteBesideTheSubscription: a message written while the
@@ -114,33 +122,35 @@ func TestAcceptWriteWaitsForTheSession(t *testing.T) {
 // write is held up wherever it lets go of it.
 func TestAcceptWriteBesideTheSubscription(t *testing.T) {
 	t.Parallel()
-	for round := range 400 {
-		var refused atomic.Int32
-		log := slog.New(countRefusals{&refused})
-		f, delivered := newFakeGATT(), make(chan struct{}, 1)
-		err := Accept(f, func(*Conn) func([]byte) {
-			time.Sleep(200 * time.Microsecond) // the receiver is late
-			return func([]byte) { delivered <- struct{}{} }
-		}, Options{TimeSource: newFakeClock(), Logger: log})
-		if err != nil {
-			t.Fatal(err)
+	synctest.Test(t, func(t *testing.T) {
+		for round := range 400 {
+			var refused atomic.Int32
+			log := slog.New(countRefusals{&refused})
+			f, delivered := newFakeGATT(), make(chan struct{}, 1)
+			err := Accept(f, func(*Conn) func([]byte) {
+				time.Sleep(time.Microsecond) // the receiver is late: every write is done, or waits
+				return func([]byte) { delivered <- struct{}{} }
+			}, Options{TimeSource: newFakeClock(), Logger: log})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.write(handshakeRequest(100))
+			msg := message(t, 1)
+			var wg sync.WaitGroup
+			start := make(chan struct{})
+			for range 32 {
+				wg.Go(func() { <-start; f.write(handshakeRequest(100)) })
+			}
+			wg.Go(func() { <-start; f.write(msg) })
+			wg.Go(func() { <-start; f.subscribe(100) })
+			close(start)
+			wg.Wait()
+			if got := int(refused.Load()) + len(delivered); got != 1 {
+				t.Fatalf("round %d: the message was refused %d times and delivered %d times, want one of them once", round, refused.Load(), len(delivered))
+			}
+			f.unsubscribe()
 		}
-		f.write(handshakeRequest(100))
-		msg := message(t, 1)
-		var wg sync.WaitGroup
-		start := make(chan struct{})
-		for range 32 {
-			wg.Go(func() { <-start; f.write(handshakeRequest(100)) })
-		}
-		wg.Go(func() { <-start; f.write(msg) })
-		wg.Go(func() { <-start; f.subscribe(100) })
-		close(start)
-		wg.Wait()
-		if got := int(refused.Load()) + len(delivered); got != 1 {
-			t.Fatalf("round %d: the message was refused %d times and delivered %d times, want one of them once", round, refused.Load(), len(delivered))
-		}
-		f.unsubscribe()
-	}
+	})
 }
 
 // countRefusals counts the C1 writes a server refused.
