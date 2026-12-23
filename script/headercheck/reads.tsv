@@ -1551,6 +1551,8 @@ examples/reference-bridge/control_actions.go	d071e6f7385e	mirrors behaviour	conn
 examples/reference-bridge/control_energy_market.go	540a9b63952f	own	-	-	whole	-
 examples/reference-bridge/dcl.go	3e8541fbefbf	own	-	-	whole	-
 examples/reference-bridge/dcl_test.go	2bb4f9741779	own	-	-	whole	-
+examples/reference-bridge/fabric_sync.go	4e571bc428e1	own	-	-	whole	-
+examples/reference-bridge/fabric_sync_test.go	0b14fd23a420	own	-	-	whole	-
 examples/reference-bridge/fifo_other.go	2f2aa2b961d6	own	-	-	whole	-
 examples/reference-bridge/fifo_unix.go	c77734f82757	own	-	-	whole	-
 examples/reference-bridge/fifo_unix_test.go	36bbdc8e56cf	own	-	-	whole	-
@@ -1795,6 +1797,7 @@ internal/chipdm/source.go	18520f9981a1	own	-	-	whole	-
 internal/chiptool/accessory_test.go	6b8e3c6e5c93	mirrors behaviour	matter.js	packages/testing/src/chip/accessory-server.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 internal/chiptool/container/run.sh	2eb540aada00	own	-	-	whole	-
 internal/chiptool/doc.go	4537a3cb71f2	own	-	-	whole	-
+internal/chiptool/fabricsync_test.go	39e2ee0cd124	mirrors behaviour	connectedhomeip	src/python_testing/TC_ECOINFO_2_1.py	passages	a passage only, TC_ECOINFO_2_1.py:122-141; the rest of the file is own
 internal/chiptool/fixture_test.go	d9866c8d1219	own	-	-	whole	-
 internal/chiptool/gocert_app_test.go	973bf812fc26	ported test	matter.js	packages/testing/src/device/test.ts	whole	-
 internal/chiptool/gocert_appliance_test.go	66071351158f	ported test	matter.js	packages/testing/src/device/test.ts	whole	-

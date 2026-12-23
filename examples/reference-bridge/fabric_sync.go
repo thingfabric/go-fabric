@@ -66,13 +66,23 @@ const (
 	fabricSyncRequest = 5 * time.Second
 	// fabricSyncWindow is the window opened through another administrator.
 	fabricSyncWindow = 180
+	// fabricSyncRelease bounds giving back a node whose bridging failed, which
+	// runs even where the command's own time is over.
+	fabricSyncRelease = 10 * time.Second
 )
 
 // fabricSyncDB is the controller's store in memory, as [surfaceDB] is the
 // node's.
 const fabricSyncDB = "file:reference-bridge-fabric-sync?mode=memory&cache=shared&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 
-// demoFabricSync is the simulated administrator.
+// bridgedEndpoints is what the simulation needs of the node's Aggregator.
+type bridgedEndpoints interface {
+	Add(ctx context.Context, ep node.Endpoint) error
+	Remove(ctx context.Context, key device.SourceKey) error
+}
+
+// demoFabricSync is the simulated administrator. Its commands come one after
+// the other, as the app pipe reads them (readPipe).
 type demoFabricSync struct {
 	logger  *slog.Logger
 	options func(key, name string) device.Options
@@ -81,13 +91,14 @@ type demoFabricSync struct {
 
 	mu   sync.Mutex
 	ctrl *controller.Controller
-	agg  *node.Aggregator
+	agg  bridgedEndpoints
 	// fabrics lists the node's fabrics, whose ecosystem the bridged nodes
 	// belong to.
 	fabrics func(context.Context) []datatype.FabricIndex
 	// remote is the Aggregator of another administrator, nil without one.
 	remote *client.Node
-	// synced are the bridged nodes, oldest first.
+	// synced are the nodes on the simulation's fabric that are bridged, or
+	// that a removal has not taken off it yet; oldest first.
 	synced []*syncedNode
 }
 
@@ -253,11 +264,10 @@ func (s *demoFabricSync) CommissionNode(ctx context.Context, rc mattercore.Rever
 
 // pairDevice commissions the device a setup code names and bridges it.
 func (s *demoFabricSync) pairDevice(ctx context.Context, code string) error {
-	n, err := s.pair(ctx, code)
-	if err != nil {
+	if err := s.pairAndBridge(ctx, code, ""); err != nil {
 		return fmt.Errorf("FabricSyncPairDevice: %w", err)
 	}
-	return s.bridge(ctx, n, "")
+	return nil
 }
 
 // addBridge commissions another administrator's Aggregator.
@@ -298,35 +308,75 @@ func (s *demoFabricSync) syncFrom(ctx context.Context, ep datatype.EndpointNumbe
 		return fmt.Errorf("FabricSyncSyncFrom: %w", err)
 	}
 	theirs, _ := bdbidef.StateFrom(r.Values(ep, bdbidef.ClusterID))
-	n, err := s.pair(ctx, code)
-	if err != nil {
+	if err := s.pairAndBridge(ctx, code, theirs.UniqueId); err != nil {
 		return fmt.Errorf("FabricSyncSyncFrom: %w", err)
 	}
-	return s.bridge(ctx, n, theirs.UniqueId)
+	return nil
+}
+
+// pairAndBridge commissions a node and adds its endpoint. A node that cannot
+// be bridged leaves the fabric again: no command would name it.
+func (s *demoFabricSync) pairAndBridge(ctx context.Context, code, uniqueID string) error {
+	n, err := s.pair(ctx, code)
+	if err != nil {
+		return err
+	}
+	sn := &syncedNode{node: n}
+	s.mu.Lock()
+	s.synced = append(s.synced, sn)
+	s.mu.Unlock()
+	if err := s.bridge(ctx, sn, uniqueID); err != nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fabricSyncRelease)
+		defer cancel()
+		return errors.Join(err, s.release(ctx, sn))
+	}
+	return nil
 }
 
 // removeDevice ends the synchronisation of a bridged node: the endpoint goes,
-// and the node leaves the simulation's fabric. 0 is the newest one.
+// and the node leaves the simulation's fabric. 0 is the newest one. A removal
+// that failed can be repeated, by the endpoint it had, and goes on where it
+// stopped.
 func (s *demoFabricSync) removeDevice(ctx context.Context, ep datatype.EndpointNumber) error {
 	s.mu.Lock()
 	at := len(s.synced) - 1
 	if ep != 0 {
 		at = slices.IndexFunc(s.synced, func(n *syncedNode) bool {
-			no, ok := n.dev.EndpointNumber()
-			return ok && no == ep
+			return n.endpoint == ep
 		})
 	}
 	if at < 0 {
 		s.mu.Unlock()
 		return fmt.Errorf("FabricSyncRemoveDevice: no synchronized node at endpoint %d", ep)
 	}
-	gone, agg, ctrl := s.synced[at], s.agg, s.ctrl
-	s.synced = slices.Delete(s.synced, at, at+1)
+	sn := s.synced[at]
 	s.mu.Unlock()
+	if err := s.release(ctx, sn); err != nil {
+		return fmt.Errorf("FabricSyncRemoveDevice: %w", err)
+	}
+	return nil
+}
 
-	gone.stop()
-	err := agg.Remove(ctx, gone.dev.Spec().StableKey)
-	return errors.Join(err, ctrl.Registry().Decommission(ctx, gone.node))
+// release takes a node off the bridge and off the simulation's fabric. The
+// node is forgotten once both are done.
+func (s *demoFabricSync) release(ctx context.Context, sn *syncedNode) error {
+	s.mu.Lock()
+	agg, ctrl := s.agg, s.ctrl
+	s.mu.Unlock()
+	if sn.bridged {
+		if err := agg.Remove(ctx, sn.dev.Spec().StableKey); err != nil {
+			return fmt.Errorf("the endpoint of the node stays: %w", err)
+		}
+		sn.bridged = false
+		sn.unfollow()
+	}
+	if err := ctrl.Registry().Decommission(ctx, sn.node); err != nil {
+		return fmt.Errorf("the node stays on the fabric: %w", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.synced = slices.DeleteFunc(s.synced, func(n *syncedNode) bool { return n == sn })
+	return nil
 }
 
 // fabricSyncAttestation takes a device whose attestation has no finding of
@@ -385,20 +435,27 @@ func newWindow() (code string, req admindef.OpenCommissioningWindowRequest, err 
 // syncedNode is a node on the simulation's fabric and the endpoint it is
 // bridged as.
 type syncedNode struct {
-	node    *client.Node
-	dev     *device.BridgedNode
-	fabrics func(context.Context) []datatype.FabricIndex
-	name    string
+	node *client.Node
+	dev  *device.BridgedNode
+	// bridged is set while the Aggregator has dev; endpoint is the number dev
+	// has or had there, 0 for a node that never was bridged.
+	bridged  bool
+	endpoint datatype.EndpointNumber
+	fabrics  func(context.Context) []datatype.FabricIndex
+	name     string
 	// original is the endpoint of the node whose device types types are.
 	original datatype.EndpointNumber
 	types    []ecodef.DeviceTypeStruct
 	synced   uint64
 	stops    []func()
+	// window serialises follow: two reports at once must not leave the older.
+	window sync.Mutex
 }
 
 // bridge adds the endpoint of a node; uniqueID is another administrator's name
 // for it, used where the node has none.
-func (s *demoFabricSync) bridge(ctx context.Context, n *client.Node, uniqueID string) error {
+func (s *demoFabricSync) bridge(ctx context.Context, sn *syncedNode, uniqueID string) error {
+	n := sn.node
 	r, err := n.Read(ctx, client.ReadRequest{
 		Attributes: []client.AttributePath{
 			client.ClusterAt(0, binfodef.ClusterID), client.ClusterAt(0, admindef.ClusterID), client.ClusterAt(0, descriptordef.ClusterID),
@@ -421,7 +478,7 @@ func (s *demoFabricSync) bridge(ctx context.Context, n *client.Node, uniqueID st
 	s.mu.Lock()
 	agg, fabrics := s.agg, s.fabrics
 	s.mu.Unlock()
-	sn := &syncedNode{node: n, fabrics: fabrics, name: info.NodeLabel, original: original, types: types, synced: matterMicros(time.Now())}
+	sn.fabrics, sn.name, sn.original, sn.types, sn.synced = fabrics, info.NodeLabel, original, types, matterMicros(time.Now())
 	if sn.name == "" {
 		sn.name = info.ProductName
 	}
@@ -452,31 +509,41 @@ func (s *demoFabricSync) bridge(ctx context.Context, n *client.Node, uniqueID st
 	if err != nil {
 		return fmt.Errorf("the endpoint of node 0x%016X: %w", uint64(addr.NodeID), err)
 	}
-	// The endpoint follows the node: its window as the subscription reports
-	// it, and whether it can be reached.
-	sn.stops = append(sn.stops,
-		n.OnChanged(func(ctx context.Context) { sn.follow(ctx, s.logger) }),
-		n.OnConnectionStateChanged(func(ctx context.Context, state client.ConnectionState) {
-			if err := sn.dev.SetReachable(ctx, state == client.Connected); err != nil {
-				s.logger.Warn("fabricsync.reachable", slog.Any("err", err))
-			}
-		}))
+	sn.follow(ctx, s.logger)
 	if err := agg.Add(ctx, sn.dev); err != nil {
-		sn.stop()
+		sn.unfollow()
 		return err
 	}
-	s.mu.Lock()
-	s.synced = append(s.synced, sn)
-	s.mu.Unlock()
 	ep, _ := sn.dev.EndpointNumber()
+	s.mu.Lock()
+	sn.bridged, sn.endpoint = true, ep
+	s.mu.Unlock()
 	s.logger.Info("fabricsync.bridged", slog.Uint64("node_id", uint64(addr.NodeID)), slog.Uint64("endpoint", uint64(ep)))
 	return nil
 }
 
-func (sn *syncedNode) stop() {
+// follow has the endpoint follow the node, whose window and connection the
+// subscription reports. What the node reported before the observers were there
+// is taken over at once.
+func (sn *syncedNode) follow(ctx context.Context, logger *slog.Logger) {
+	reach := func(ctx context.Context, state client.ConnectionState) {
+		if err := sn.dev.SetReachable(ctx, state == client.Connected); err != nil {
+			logger.Warn("fabricsync.reachable", slog.Any("err", err))
+		}
+	}
+	sn.stops = append(sn.stops,
+		sn.node.OnChanged(func(ctx context.Context) { sn.takeWindow(ctx, logger) }),
+		sn.node.OnConnectionStateChanged(reach))
+	sn.takeWindow(ctx, logger)
+	reach(ctx, sn.node.ConnectionState())
+}
+
+// unfollow ends follow.
+func (sn *syncedNode) unfollow() {
 	for _, stop := range sn.stops {
 		stop()
 	}
+	sn.stops = nil
 }
 
 // pass sends an administrator's command to the node and answers with the
@@ -496,8 +563,10 @@ func (sn *syncedNode) pass(ctx context.Context, req spec.RequestPayload) error {
 	return nil
 }
 
-// follow sets the endpoint's window to the node's.
-func (sn *syncedNode) follow(ctx context.Context, logger *slog.Logger) {
+// takeWindow sets the endpoint's window to the node's.
+func (sn *syncedNode) takeWindow(ctx context.Context, logger *slog.Logger) {
+	sn.window.Lock()
+	defer sn.window.Unlock()
 	cl := sn.node.Endpoint(0)
 	if cl == nil || cl.Cluster(admindef.ClusterID) == nil {
 		return
@@ -522,9 +591,10 @@ func windowPatch(w admindef.State) admindef.Patch {
 	return p
 }
 
-// deviceTypesOf is a node's first application endpoint and its device types,
-// or of its root where it has no other; root is a report of the root's
-// Descriptor.
+// deviceTypesOf is the endpoint the root's PartsList names first, with its
+// device types, or the root where it names none; root is a report of the root's
+// Descriptor. For a plain device that is its application endpoint, for a
+// bridge its Aggregator.
 func deviceTypesOf(ctx context.Context, n *client.Node, root *client.Report) (ep datatype.EndpointNumber, types []ecodef.DeviceTypeStruct, err error) {
 	desc, _ := descriptordef.StateFrom(root.Values(0, descriptordef.ClusterID))
 	if len(desc.PartsList) > 0 {

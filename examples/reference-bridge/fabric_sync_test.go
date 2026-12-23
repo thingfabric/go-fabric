@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -351,6 +352,119 @@ func TestFabricSyncTakesOverFromAnotherAdministrator(t *testing.T) {
 	from, _ := bdbidef.StateFrom(s.read(theirs, ep, bdbidef.ClusterID))
 	if mine.UniqueId == "" || mine.UniqueId != from.UniqueId {
 		t.Errorf("UniqueID %q, the other administrator's is %q", mine.UniqueId, from.UniqueId)
+	}
+}
+
+// TestFabricSyncFollowTakesWhatWasReportedBefore: a window the node reported
+// while nothing watched it is on the endpoint once the endpoint follows.
+func TestFabricSyncFollowTakesWhatWasReportedBefore(t *testing.T) {
+	t.Parallel()
+	s := newSyncSite(t)
+	_, sim := s.syncDaemon(0x55, 3840)
+	lamp := s.lamp(1111, "")
+	s.pipe(sim, pipeCommand{Name: "FabricSyncPairDevice", SetupCode: codeOf(t, lamp)})
+	sn := sim.synced[0]
+	sn.unfollow()
+	_, req, err := newWindow()
+	s.must("window", err)
+	s.run("open the lamp's window", func(ctx context.Context) error { return sn.pass(ctx, req) })
+	const open = admindef.CommissioningWindowStatusEnhancedWindowOpen
+	s.must("the report", s.Eventually(s.ctx, "the window in the node's image", func() bool {
+		w, _ := admindef.StateFrom(sn.node.Endpoint(0).Cluster(admindef.ClusterID))
+		return w.WindowStatus == open
+	}))
+	shown := func() admindef.CommissioningWindowStatusEnum {
+		return sn.dev.AdministratorCommissioning().Get(s.ctx).WindowStatus
+	}
+	if got := shown(); got == open {
+		t.Fatal("the endpoint shows the window though it does not follow")
+	}
+	sn.follow(s.ctx, slog.New(slog.DiscardHandler))
+	if got := shown(); got != open {
+		t.Errorf("the endpoint shows %v once it follows, want the open window", got)
+	}
+}
+
+// onFabrics is the number of fabrics a device is on.
+func (s *syncSite) onFabrics(d *fabrictest.Device) int {
+	s.t.Helper()
+	recs, err := d.Node().Store().ListFabrics(s.ctx)
+	s.must("the device's fabrics", err)
+	return len(recs)
+}
+
+// TestFabricSyncGivesBackANodeItCannotBridge: a node whose endpoint is refused
+// leaves the simulation's fabric.
+func TestFabricSyncGivesBackANodeItCannotBridge(t *testing.T) {
+	t.Parallel()
+	s := newSyncSite(t)
+	daemon, sim := s.syncDaemon(0x56, 3840)
+	first, second := s.lamp(1111, "the-same"), s.lamp(1222, "the-same")
+	s.pipe(sim, pipeCommand{Name: "FabricSyncPairDevice", SetupCode: codeOf(t, first)})
+	before := len(daemon.Node().Endpoints())
+	code := codeOf(t, second)
+	err := s.Run(s.ctx, func(ctx context.Context) error {
+		return sim.pipe(ctx, pipeCommand{Name: "FabricSyncPairDevice", SetupCode: code})
+	})
+	if !errors.Is(err, endpoint.ErrUniqueIDShared) {
+		t.Fatalf("the second lamp: %v, want its UniqueID refused", err)
+	}
+	s.must("the second lamp", s.Eventually(s.ctx, "the lamp off the fabric", func() bool { return s.onFabrics(second) == 0 }))
+	if n := s.onFabrics(first); n != 1 || len(sim.synced) != 1 || len(daemon.Node().Endpoints()) != before {
+		t.Errorf("the first lamp is on %d fabrics, %d nodes are held, %d endpoints served (%d before)", n, len(sim.synced), len(daemon.Node().Endpoints()), before)
+	}
+}
+
+// refusingOnce is an Aggregator whose first Remove fails.
+type refusingOnce struct {
+	bridgedEndpoints
+	err error
+}
+
+func (r *refusingOnce) Remove(ctx context.Context, key device.SourceKey) error {
+	if err := r.err; err != nil {
+		r.err = nil
+		return err
+	}
+	return r.bridgedEndpoints.Remove(ctx, key)
+}
+
+// TestFabricSyncRemovalCanBeRepeated: a removal that fails at the Aggregator
+// leaves the node bridged, one that fails at the node leaves it on the fabric,
+// and the next command ends what is left.
+func TestFabricSyncRemovalCanBeRepeated(t *testing.T) {
+	t.Parallel()
+	s := newSyncSite(t)
+	daemon, sim := s.syncDaemon(0x57, 3840)
+	lamp := s.lamp(1111, "")
+	before := len(daemon.Node().Endpoints())
+	s.pipe(sim, pipeCommand{Name: "FabricSyncPairDevice", SetupCode: codeOf(t, lamp)})
+	remove := pipeCommand{Name: "FabricSyncRemoveDevice", EndpointID: sim.synced[0].endpoint}
+	served := func() int { return len(daemon.Node().Endpoints()) }
+
+	refused := errors.New("refused")
+	sim.agg = &refusingOnce{sim.agg, refused}
+	if err := s.Run(s.ctx, func(ctx context.Context) error { return sim.pipe(ctx, remove) }); !errors.Is(err, refused) {
+		t.Fatalf("the removal: %v, want the Aggregator's refusal", err)
+	}
+	if served() != before+1 || s.onFabrics(lamp) != 1 || len(sim.synced[0].stops) == 0 {
+		t.Fatalf("after the refusal %d endpoints are served, the lamp is on %d fabrics", served(), s.onFabrics(lamp))
+	}
+
+	s.must("stop the lamp", lamp.Stop(s.ctx))
+	short, cancel := context.WithTimeout(s.ctx, 2*time.Second)
+	defer cancel()
+	if err := s.Run(short, func(ctx context.Context) error { return sim.pipe(ctx, remove) }); err == nil {
+		t.Fatal("a lamp that does not answer left the fabric")
+	}
+	if served() != before || len(sim.synced) != 1 {
+		t.Fatalf("%d endpoints are served (%d before the pairing), %d nodes held", served(), before, len(sim.synced))
+	}
+	s.must("start the lamp", lamp.Start(s.ctx))
+	s.pipe(sim, remove)
+	s.must("the lamp", s.Eventually(s.ctx, "the lamp off the fabric", func() bool { return s.onFabrics(lamp) == 0 }))
+	if len(sim.synced) != 0 {
+		t.Errorf("%d nodes are still held", len(sim.synced))
 	}
 }
 
