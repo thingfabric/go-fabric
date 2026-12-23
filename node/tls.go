@@ -22,7 +22,7 @@ import (
 // TLSConfig mounts TlsCertificateManagement and TlsClientManagement on
 // endpoint 0 (brief 26-A3, owner decision 2026-10-28): connectedhomeip
 // serves both on the root endpoint only (its example delegates refuse any
-// other, tls-certificate-management-instance.cpp:261 of the
+// other than kRootEndpointId, tls-certificate-management-instance.cpp:261 of the
 // all-clusters-app at 043d5633), and RootNode
 // lists them as optional. The node hands their lookups to every
 // PushAvStreamTransport server of its topology whose declaration names

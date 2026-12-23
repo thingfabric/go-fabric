@@ -76,7 +76,7 @@ func TestMalformedHostElementCostsItsPathOnReadP10(t *testing.T) {
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
 					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
 				}}
-				if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
+				if err := b.dispatchReadRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, b.Dispatcher(), req); err != nil {
 					t.Fatalf("dispatchReadRequest: %v", err)
 				}
 				rd := nextSentW625(t, sent, im.OpcodeReportData).report

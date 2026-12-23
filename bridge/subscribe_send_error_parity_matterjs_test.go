@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -171,15 +170,14 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: &atomic.Int32{}}
-	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { r.graceful.Add(1) })
+	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: dev.farewells}
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {
 		if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(datatype.SessionID(sid), peerAddr)
+		dev.br.routes.storePeer(datatype.SessionID(sid), routeOf(peerAddr))
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
@@ -191,7 +189,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.plantTarget(r.sub.ID, subTarget{
-		src:       peerAddr,
+		src:       routeOf(peerAddr),
 		sessionID: r.reportSID,
 		subject:   contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)},
 	})
@@ -250,7 +248,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status contract.Status) {
 		key, found = r.dev.br.routing.reportWait(r.reportSID)
 		return found
 	})
-	if !r.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, status) {
+	if !r.dev.br.signalStatusResponseRX(mrp.ExchangeKey{SessionID: key.SessionID, ExchangeID: key.ExchangeID, Initiator: true}, status) {
 		t.Fatal("the StatusResponse found no waiting report")
 	}
 }
@@ -283,9 +281,9 @@ func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	settle(t, "a report tracked for retransmission", func() bool {
 		r.outbound.mu.Lock()
 		defer r.outbound.mu.Unlock()
-		for key := range r.outbound.pending {
-			if key.sessionID == r.reportSID {
-				counter = key.counter
+		for _, e := range r.outbound.entriesLocked() {
+			if e.exchange.SessionID == r.reportSID {
+				counter = e.counter
 				return true
 			}
 		}
@@ -407,8 +405,8 @@ func (r *undeliveredReportRig) inFlight() int {
 	r.outbound.mu.Lock()
 	defer r.outbound.mu.Unlock()
 	n := 0
-	for key := range r.outbound.pending {
-		if key.sessionID == r.reportSID {
+	for _, e := range r.outbound.entriesLocked() {
+		if e.exchange.SessionID == r.reportSID {
 			n++
 		}
 	}

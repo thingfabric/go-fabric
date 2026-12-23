@@ -73,7 +73,7 @@ func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageC
 		SessionType: message.SessionGroup, Privacy: privacy,
 	}
 	ph := message.ProtocolHeader{Initiator: true, Opcode: 0x05, ExchangeID: 0x1234, ProtocolID: 0x0001}
-	raw, ct, err := channel.EncryptGroup(s.key, datatype.NodeID(source), hdr, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
+	raw, ct, err := channel.EncryptGroup(s.key[:], datatype.NodeID(source), hdr, append(headerBytes(ph), 0x00, 0x11, 0x22, 0x33))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestSecureSessionGroupPrivacy(t *testing.T) {
 			SessionID: s.sessionID, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 7,
 			DestSize: message.DestGroup, DestGroupID: 2, SessionType: message.SessionGroup,
 		}
-		if _, _, err := channel.EncryptGroup(s.key, 1, hdr, []byte{0}); !errors.Is(err, channel.ErrSourceNodeMismatch) {
+		if _, _, err := channel.EncryptGroup(s.key[:], 1, hdr, []byte{0}); !errors.Is(err, channel.ErrSourceNodeMismatch) {
 			t.Fatalf("EncryptGroup with sender 1 and header source 7: %v, want ErrSourceNodeMismatch", err)
 		}
 	})
@@ -234,9 +234,9 @@ func TestSecureSessionGroupPrivacy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		k := senderKey{fabricIndex: 1, groupID: 2, sessionID: s.sessionID, key: hex.EncodeToString(s.key)}
+		k := senderKey{fabricIndex: 1, groupID: 2, sessionID: s.sessionID, key: s.key}
 		otherKey, otherFabric, otherID := k, k, k
-		otherKey.key = hex.EncodeToString(bytes.Repeat([]byte{0xff}, 16))
+		otherKey.key = opKey(bytes.Repeat([]byte{0xff}, keySize))
 		otherFabric.fabricIndex = 99
 		otherID.sessionID ^= 0x1
 		m.senderMu.Lock()

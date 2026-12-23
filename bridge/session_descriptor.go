@@ -4,15 +4,13 @@
 package bridge
 
 import (
-	"net"
-
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 )
 
 // SessionDescriptor is what a secure session says about the peer on its
 // other end, taken from the session in one read
-// ([SessionDescriptorResolver]): how the peer authenticated, the session's
+// ([SessionLookup].DescriptorFor): how the peer authenticated, the session's
 // fabric, the peer's node id and CATs, and this node's own node id on that
 // fabric. The bridge builds the subject of a request from it
 // ([contract.Subject]).
@@ -54,58 +52,14 @@ type SessionDescriptor struct {
 	LocalNodeID datatype.NodeID
 }
 
-// SessionDescriptorResolver is a capability the [SessionLookup] must have
-// ([ErrSessionDescriptorResolverMissing]): it answers a session's whole
-// [SessionDescriptor] from one read of the session, so the subject of a
-// request ([contract.Subject]) — and with it the ACL access check, the
-// fail-safe's owner, the fabric-scoped reads and Subscribe's per-fabric
-// quotas — reflects one state the session actually had. A session closed
-// or adopted onto a fabric by AddNOC between two separate reads could
-// otherwise yield a subject that no single state of it ever had.
-//
-// Returning (_, false) says "session not known": a request on it has no
-// subject and is refused, never treated as a session without a fabric.
-// An [OperationalSessionLookup] has it from its constructor
-// ([NewOperationalSessionLookup]).
-type SessionDescriptorResolver interface {
-	DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool)
-}
-
-// DescriptorFor implements [SessionDescriptorResolver]. Returns
-// (SessionDescriptor{}, false) for an unknown session and for an adapter
-// not built by [NewOperationalSessionLookup].
-func (l *OperationalSessionLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
-	if l == nil || l.descriptorFor == nil {
-		return SessionDescriptor{}, false
-	}
-	return l.descriptorFor(sessionID)
-}
-
-// descriptorResolutionWired reports whether sessions resolves a session's
-// descriptor: it implements [SessionDescriptorResolver]. An
-// [OperationalSessionLookup] has the resolver from its constructor; one
-// not built by it (a zero value) has none and is refused as well.
-func descriptorResolutionWired(sessions SessionLookup) bool {
-	if l, ok := sessions.(*OperationalSessionLookup); ok {
-		return l != nil && l.descriptorFor != nil
-	}
-	_, ok := sessions.(SessionDescriptorResolver)
-	return ok
-}
-
-// describeSessionWith is one [SessionDescriptorResolver.DescriptorFor]
-// call on sessions: (_, false) for sessionID 0 (the unsecured channel), a
-// lookup without a wired resolver and a session the resolver does not
-// know.
+// describeSessionWith is one [SessionLookup].DescriptorFor
+// call on sessions: (_, false) for sessionID 0 (the unsecured channel) and a
+// session it does not know.
 func describeSessionWith(sessions SessionLookup, sessionID datatype.SessionID) (SessionDescriptor, bool) {
-	if sessionID == 0 {
+	if sessionID == 0 || sessions == nil {
 		return SessionDescriptor{}, false
 	}
-	resolver, ok := sessions.(SessionDescriptorResolver)
-	if !ok || !descriptorResolutionWired(sessions) {
-		return SessionDescriptor{}, false
-	}
-	return resolver.DescriptorFor(sessionID)
+	return sessions.DescriptorFor(sessionID)
 }
 
 // describeSession is one read of sessionID's descriptor: from the attached
@@ -133,9 +87,9 @@ func (b *Bridge) describeSession(sessionID datatype.SessionID) (SessionDescripto
 // route names, as long as the bridge still knows it: one that ended while
 // its request was under way has no descriptor, and a later session under its
 // id is never taken for it.
-func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route net.Addr) (SessionDescriptor, bool) {
-	r, foreign := route.(*foreignRoute)
-	if !foreign {
+func (b *Bridge) describeRequestSession(sessionID datatype.SessionID, route peerRoute) (SessionDescriptor, bool) {
+	r := foreignOf(route)
+	if r == nil {
 		return b.describeSession(sessionID)
 	}
 	b.mu.RLock()
@@ -200,7 +154,7 @@ func (d SessionDescriptor) localNodeID() datatype.NodeID {
 // [endpointpkg.FabricIndexUnresolvable] and no peer or local node, and for
 // sessionID 0 the zero descriptor, as [Bridge.resolveSessionFabric]
 // answers.
-func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID, route net.Addr) SessionDescriptor {
+func (b *Bridge) sessionDescriptorOrUnresolvable(sessionID datatype.SessionID, route peerRoute) SessionDescriptor {
 	if sessionID == 0 {
 		return SessionDescriptor{}
 	}

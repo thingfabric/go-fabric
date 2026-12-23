@@ -16,9 +16,9 @@ package groups
 // entry. matter.js has no test of either to port.
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"testing"
@@ -32,7 +32,11 @@ import (
 func receptionEntries(m *Manager, key []byte) int {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()
-	return len(m.reception[hex.EncodeToString(key)])
+	r, ok := m.reception[opKey(key)]
+	if !ok {
+		return 0
+	}
+	return len(r.windows)
 }
 
 // TestRecordedGroupMessageStaysADuplicate is the scenario of R2-P0-rv-B01:
@@ -119,7 +123,7 @@ func TestReceptionStateOfOneKeyIsNotAnothers(t *testing.T) {
 	ctx := context.Background()
 	op, sid := opKeyOf(t, 0xA1)
 	m, _ := newTestManager(t)
-	other := []byte{9, 9, 9}
+	other := bytes.Repeat([]byte{9}, keySize)
 	if !window(m, other, 1).Accept(1000) {
 		t.Fatal("precondition: the first counter under the other key was refused")
 	}
@@ -151,7 +155,7 @@ func TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState(t *testing.T) {
 		defer m.receptionMu.Unlock()
 		n := 0
 		for _, perKey := range m.reception {
-			n += len(perKey)
+			n += len(perKey.windows)
 		}
 		return n
 	}

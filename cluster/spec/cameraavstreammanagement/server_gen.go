@@ -641,15 +641,11 @@ func (s *Server) HandleCaptureSnapshot(fn func(ctx context.Context, req CaptureS
 // events see the entered context; it is not abortable. An accessor, a
 // configuration setter and Close take none.
 type Host interface {
-	// UpdateVideoStreamRefCount counts the video stream's use by a
-	// transport up or down; a stream in use is not deallocated.
-	UpdateVideoStreamRefCount(ctx context.Context, videoStreamID uint16, increment bool) error
-	// UpdateAudioStreamRefCount counts the audio stream's use up or
-	// down.
-	UpdateAudioStreamRefCount(ctx context.Context, audioStreamID uint16, increment bool) error
-	// UpdateSnapshotStreamRefCount counts the snapshot stream's use up
-	// or down.
-	UpdateSnapshotStreamRefCount(ctx context.Context, snapshotStreamID uint16, increment bool) error
+	// AcquireStream counts one more user of an allocated stream, such
+	// as a transport; a stream in use is not deallocated.
+	AcquireStream(ctx context.Context, kind StreamKind, id uint16) error
+	// ReleaseStream counts one less.
+	ReleaseStream(ctx context.Context, kind StreamKind, id uint16) error
 	// ReusableVideoStreamID is an allocated video stream a request
 	// can reuse (chip's GetReusableVideoStreamId).
 	ReusableVideoStreamID(req VideoStreamStruct) (uint16, bool)
@@ -689,6 +685,17 @@ const (
 	StreamModification
 	// StreamReuse is a reused stream left as it was: nothing to do.
 	StreamReuse
+)
+
+// StreamKind says which of the three lists of allocated streams an id
+// is of. The zero value is none.
+type StreamKind uint8
+
+// The kinds of a stream.
+const (
+	StreamKindVideo StreamKind = iota + 1
+	StreamKindAudio
+	StreamKindSnapshot
 )
 
 // VideoStreamPort is the camera's video encoder (VDO): the kit's

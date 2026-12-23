@@ -36,10 +36,6 @@ func (h *handshakeCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error)
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, errors.New("not a resume")
-}
-
 func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -183,7 +179,7 @@ func TestHandshakeHoldLifecycle(t *testing.T) {
 		// The peer's failure StatusReport on the handshake's exchange.
 		b.holdHandshake(route, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 4}, true)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, 4, false, 0), failure); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, 4, false, 0)}, failure); err != nil {
 			t.Fatal(err)
 		}
 		if n := held(); n != 0 {
@@ -275,7 +271,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 		b.holdHandshake(route, key, false)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		success := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
-		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0)}, success); err != nil {
 			t.Fatal(err)
 		}
 		if n := held(); n != 1 {

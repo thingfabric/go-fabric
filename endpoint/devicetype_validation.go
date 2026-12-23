@@ -315,7 +315,7 @@ func assembledNodeConditions(overBLE bool) func(datatype.EndpointNumber) []strin
 	if overBLE {
 		return func(datatype.EndpointNumber) []string { return nil }
 	}
-	return func(datatype.EndpointNumber) []string { return []string{condCustomNetworkConfig} }
+	return func(datatype.EndpointNumber) []string { return []string{string(schema.ConditionCustomNetworkConfig)} }
 }
 
 // DeviceTypeValidationMode selects what [DeviceTypeValidator] does with a

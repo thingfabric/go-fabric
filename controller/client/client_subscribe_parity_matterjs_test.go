@@ -397,9 +397,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 			r.NoFabricFilter = false
 			return r
 		}}
-		interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))(sustain, interactionseam.SustainNode{ //nolint:forcetypeassert // the seam names the type
-			BootstrapRead: func(context.Context) error { return nil },
-		})
+		node := interactionseam.SustainNode{BootstrapRead: func(context.Context) error { return nil }}
 		req := interaction.SubscribeRequest{
 			Attributes:     []im.ConcreteAttributePath{clusterPath(cp.lightEP, onoffdef.ClusterID)},
 			NoFabricFilter: true,
@@ -416,7 +414,7 @@ func TestClientSubscribeCacheFabricFilterParity(t *testing.T) {
 		var s *interaction.Subscription
 		cp.run(t, func(ctx context.Context) error {
 			var err error
-			s, err = cp.node.Subscribe(ctx, req)
+			s, err = cp.node.Subscribe(interactionseam.WithNode(ctx, node), req)
 			return err
 		})
 		defer s.Close()

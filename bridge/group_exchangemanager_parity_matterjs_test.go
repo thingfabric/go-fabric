@@ -96,7 +96,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 			gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 			lamps := gh.lampIDs()
 			key := bytes.Repeat([]byte{0x5A}, 16)
-			if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+			if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 				t.Fatalf("JoinGroup: %v", st)
 			}
 			if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {
@@ -114,8 +114,8 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				t.Fatalf("GroupcastTesting events = %+v, want two", evs)
 			}
 			for i, ev := range evs {
-				if ev.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || !slices.Equal(ev.SourceIPAddress, ips[i].To16()) {
-					t.Errorf("event %d: result %d from %x, want Success from %s", i, ev.GroupcastTestResult, ev.SourceIPAddress, ips[i])
+				if ev.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || ev.SourceIpAddress == nil || !slices.Equal(*ev.SourceIpAddress, ips[i].To16()) {
+					t.Errorf("event %d: result %d from %x, want Success from %s", i, ev.GroupcastTestResult, ev.SourceIpAddress, ips[i])
 				}
 			}
 		})
@@ -138,7 +138,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 				lamps := gh.lampIDs()
 				key := bytes.Repeat([]byte{0x5B}, 16)
-				if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+				if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, lamps, 0x0042, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 					t.Fatalf("JoinGroup: %v", st)
 				}
 				if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {
@@ -147,11 +147,11 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				mark := gh.lastEventNumber()
 				sender := newGroupSender(t, key)
 				toggle := groupInvoke(t, 0x0006, 0x02, nil)
-				src := &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}
+				src := udpRoute{&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}}
 				proto := message.ProtocolHeader{Initiator: true, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x4100, ProtocolID: im.InteractionModelProtocolID}
 				flagged := proto
 				tc.set(&flagged)
-				gh.bridge.handleDatagram(sender.sealProto(0x0101, flagged, toggle), src)
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, flagged, toggle), src.UDPAddr)
 				if got := gh.counts(); got[uint16(lamps[0])] != 0 {
 					t.Fatalf("the %s-flagged Toggle ran: %v", tc.flag, got)
 				}
@@ -159,7 +159,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 					t.Fatalf("GroupcastTesting events %+v, want none for the dropped message", evs)
 				}
 				sender.counter-- // the clean message reuses the counter
-				gh.bridge.handleDatagram(sender.sealProto(0x0101, proto, toggle), src)
+				gh.bridge.handleDatagram(sender.sealProto(0x0101, proto, toggle), src.UDPAddr)
 				if got := gh.counts(); got[uint16(lamps[0])] != 1 {
 					t.Fatalf("lamp counts %v, want the clean Toggle run once", got)
 				}
@@ -185,7 +185,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 			sender := newGroupSender(t, key)
 			for _, initiator := range []bool{false, true} {
 				datagram := sender.sealProto(0x0101, message.ProtocolHeader{Initiator: initiator, Opcode: 0x01, ExchangeID: 0x4100, ProtocolID: 0x7777}, nil)
-				if err := b.dispatchGroupMessage(context.Background(), datagram, &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540}); err != nil {
+				if err := b.dispatchGroupMessage(context.Background(), datagram, routeOf(&net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540})); err != nil {
 					t.Fatalf("initiator %v: %v", initiator, err)
 				}
 			}

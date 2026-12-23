@@ -160,7 +160,6 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 81
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		// The wildcard read must be authorized to fill more than one chunk:
 		// without a fabric the session has to be PASE (the IM ACL gate fails
@@ -181,7 +180,7 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 		if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, time.Second); got {
 			t.Errorf("a further datagram (opcode %#x) followed an unanswered chunk; the read must be aborted", extra.Opcode)
 		}
-		if err, _ := recvWithin(t, done, 2*time.Second, "read dispatch still running after the first chunk went unanswered"); err == nil {
+		if err, _ := recvWithin(t, done, b.chunkStatusResponseTimeout(peerAddr, sessionID), "read dispatch still running after the first chunk went unanswered"); err == nil {
 			t.Error("dispatch returned nil for a read the peer never acknowledged; want the abort surfaced")
 		}
 	})

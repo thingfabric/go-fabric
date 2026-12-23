@@ -111,7 +111,7 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 		req := im.SubscribeRequest{AttributeRequests: surfacePaths(), MaxIntervalCeiling: 60}
 		pass("the Subscribe request and its priming report", func() {
-			if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+			if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 				t.Fatalf("handleSubscribeRequest: %v", err)
 			}
 		})

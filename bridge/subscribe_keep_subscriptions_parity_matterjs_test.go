@@ -47,7 +47,7 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				b.teardownForSubscribe(loopbackSrc(), &message.Header{SessionID: datatype.SessionID(sess)}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
+				b.teardownForSubscribe(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: datatype.SessionID(sess)}}, im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}})
 
 				_, getErr := mgr.Get(earlier.ID)
 				if gone := getErr != nil; gone != tc.tornDown {

@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"maps"
-	"net"
 	"sync"
 	"time"
 
@@ -66,12 +65,12 @@ type sessionRoutes struct {
 // nil when that was unknown: a reused id is told apart from the session that
 // still holds it ([sessionRoutes.bind]).
 type boundRoute struct {
-	addr  net.Addr
+	addr  peerRoute
 	owner *channel.Session
 }
 
 // peerAddr returns the route bound to secure session sid.
-func (s *sessionRoutes) peerAddr(sid datatype.SessionID) (net.Addr, bool) {
+func (s *sessionRoutes) peerAddr(sid datatype.SessionID) (peerRoute, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, ok := s.bound[sid]
@@ -113,7 +112,7 @@ func (s *sessionRoutes) removeForeign(sid datatype.SessionID, r *foreignRoute) b
 
 // rangePeers calls f, without the lock, for every session bound at the call and
 // its route, until f returns false.
-func (s *sessionRoutes) rangePeers(f func(sid datatype.SessionID, addr net.Addr) bool) {
+func (s *sessionRoutes) rangePeers(f func(sid datatype.SessionID, addr peerRoute) bool) {
 	s.mu.Lock()
 	bound := maps.Clone(s.bound)
 	s.mu.Unlock()
@@ -133,17 +132,17 @@ func (s *sessionRoutes) forget(sid datatype.SessionID) {
 }
 
 // routeFor returns the reply route for a message that arrived on c:
-// the peer's address for the UDP adapter, the connection's one
+// the peer's [udpRoute] for the UDP adapter, the connection's one
 // *connRoute otherwise. A nil connection or UDP peer address yields nil.
-func (s *sessionRoutes) routeFor(c transport.Conn) net.Addr {
+func (s *sessionRoutes) routeFor(c transport.Conn) peerRoute {
 	if c == nil {
 		return nil
 	}
 	if u, ok := c.(*udp.Conn); ok {
-		if u == nil || u.Addr() == nil {
+		if u == nil {
 			return nil
 		}
-		return u.Addr()
+		return routeOf(u.Addr())
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -179,11 +178,11 @@ func (s *sessionRoutes) routeFor(c transport.Conn) net.Addr {
 // sess is the session object sid names now (nil: unknown), now the
 // current time; the returned route, when not nil, is a connection whose
 // last session went, for the caller to close outside the lock.
-func (s *sessionRoutes) bind(sid datatype.SessionID, dst net.Addr, sess *channel.Session, now time.Time) (closeConn *connRoute) {
+func (s *sessionRoutes) bind(sid datatype.SessionID, dst peerRoute, sess *channel.Session, now time.Time) (closeConn *connRoute) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prev, loaded := s.bound[sid]
-	moves := isConnRoute(prev.addr) || isConnRoute(dst)
+	moves := connectionOf(prev.addr) != nil || connectionOf(dst) != nil
 	if loaded && moves && prev.addr != dst && sess != nil && prev.owner == sess {
 		return nil
 	}
@@ -199,13 +198,13 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst net.Addr, sess *channel
 	if loaded && prev.addr == dst {
 		return nil
 	}
-	if r, ok := dst.(*connRoute); ok && r != nil {
+	if r := connectionOf(dst); r != nil {
 		r.sessions++
 	}
 	// The entry overwritten here was left behind by a teardown that
 	// never reached unbindSessionRoute: its session is gone, so it
 	// leaves the count of its connection.
-	if r, ok := prev.addr.(*connRoute); ok && r != nil {
+	if r := connectionOf(prev.addr); r != nil {
 		return s.releaseLocked(r, now)
 	}
 	return nil
@@ -229,7 +228,7 @@ func (s *sessionRoutes) unbind(sid datatype.SessionID, now time.Time) (closeConn
 	defer s.mu.Unlock()
 	was := s.bound[sid]
 	delete(s.bound, sid)
-	if r, ok := was.addr.(*connRoute); ok && r != nil {
+	if r := connectionOf(was.addr); r != nil {
 		return s.releaseLocked(r, now)
 	}
 	return nil
@@ -268,9 +267,9 @@ func (s *sessionRoutes) releaseLocked(r *connRoute, now time.Time) *connRoute {
 
 // hold records a PASE (pase) or CASE handshake key starting over
 // src. Only a connection is held; over UDP there is nothing to keep open.
-func (s *sessionRoutes) hold(src net.Addr, key HandshakeKey, pase bool, now time.Time) {
-	r, ok := src.(*connRoute)
-	if !ok || r == nil || r.conn == nil {
+func (s *sessionRoutes) hold(src peerRoute, key HandshakeKey, pase bool, now time.Time) {
+	r := connectionOf(src)
+	if r == nil {
 		return
 	}
 	s.mu.Lock()
@@ -289,9 +288,9 @@ func (s *sessionRoutes) hold(src net.Addr, key HandshakeKey, pase bool, now time
 // another source node id ends no handshake's hold (review II,
 // R2-P6-sec-0304, N3-fixrrdev-2). It never closes the connection — see
 // [sessionRoutes.releaseLocked].
-func (s *sessionRoutes) release(src net.Addr, key HandshakeKey) {
-	r, ok := src.(*connRoute)
-	if !ok || r == nil {
+func (s *sessionRoutes) release(src peerRoute, key HandshakeKey) {
+	r := connectionOf(src)
+	if r == nil {
 		return
 	}
 	s.mu.Lock()
@@ -315,19 +314,26 @@ func (s *sessionRoutes) releaseCASEEverywhere(key HandshakeKey) {
 	}
 }
 
+// evictedSession is a session whose connection dropped, with the route it was
+// bound to.
+type evictedSession struct {
+	id    datatype.SessionID
+	route *connRoute
+}
+
 // evict forgets the route of connection c and returns the sessions bound
-// to it with their routes ([Bridge.evictConn]).
-func (s *sessionRoutes) evict(c transport.Conn) (sids []datatype.SessionID, routes []*connRoute) {
+// to it ([Bridge.evictConn]).
+func (s *sessionRoutes) evict(c transport.Conn) []evictedSession {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.conns, c)
+	var out []evictedSession
 	for sid, bound := range s.bound {
-		if r, ok := bound.addr.(*connRoute); ok && r != nil && r.conn == c {
-			sids = append(sids, sid)
-			routes = append(routes, r)
+		if r := connectionOf(bound.addr); r != nil && r.conn == c {
+			out = append(out, evictedSession{id: sid, route: r})
 		}
 	}
-	return sids, routes
+	return out
 }
 
 // connRouteOf returns the route of connection c, nil when it has none.

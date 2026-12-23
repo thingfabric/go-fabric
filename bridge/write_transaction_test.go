@@ -25,11 +25,11 @@ func TestWriteTransactionSpansTheChunksOfOneWrite(t *testing.T) {
 	a := mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}
 	b := mrp.ExchangeKey{SessionID: 1, ExchangeID: 8}
 
-	first := r.writeTransaction(a, true, monoOf(now))
-	if r.writeTransaction(a, true, monoOf(now)) != first {
+	first := r.chunk(a, monoOf(now))
+	if r.chunk(a, monoOf(now)) != first {
 		t.Fatal("a second chunk got a different transaction")
 	}
-	if r.writeTransaction(b, true, monoOf(now)) == first {
+	if r.chunk(b, monoOf(now)) == first {
 		t.Fatal("another exchange shares the transaction")
 	}
 	if r.writeTransaction(a, false, monoOf(now)) != first {
@@ -41,7 +41,7 @@ func TestWriteTransactionSpansTheChunksOfOneWrite(t *testing.T) {
 	if r.writeTransaction(a, false, monoOf(now)) == first {
 		t.Fatal("a new single-message write reused a finished transaction")
 	}
-	r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 1}, true, monoOf(now.Add(2*writeTxTTL)))
+	r.chunk(mrp.ExchangeKey{SessionID: 2, ExchangeID: 1}, monoOf(now.Add(2*writeTxTTL)))
 	if _, ok := r.writeTxs.Load(b); ok {
 		t.Fatal("an abandoned chunked write was not pruned")
 	}
@@ -56,12 +56,12 @@ func TestWriteTransactionTTLIsIdleTime(t *testing.T) {
 	now := time.Unix(1000, 0)
 	a := mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}
 	sweep := mrp.ExchangeKey{SessionID: 2, ExchangeID: 1}
-	first := r.writeTransaction(a, true, monoOf(now))
+	first := r.chunk(a, monoOf(now))
 	step := writeTxTTL * 3 / 4
 	for i := 1; i <= 3; i++ { // 2.25 TTLs in all, each gap within one
 		at := now.Add(time.Duration(i) * step)
-		r.writeTransaction(sweep, true, monoOf(at))
-		if got := r.writeTransaction(a, true, monoOf(at)); got != first {
+		r.chunk(sweep, monoOf(at))
+		if got := r.chunk(a, monoOf(at)); got != first {
 			t.Fatalf("chunk %d after %v got a fresh transaction", i+1, time.Duration(i)*step)
 		}
 	}
@@ -75,14 +75,14 @@ func TestChunkedWriteCapIsPerSession(t *testing.T) {
 	var r exchangeRouting
 	now := time.Unix(1000, 0)
 	for i := range uint16(maxChunkedWritesPerSession) {
-		if r.writeTransaction(mrp.ExchangeKey{SessionID: 1, ExchangeID: datatype.ExchangeID(10 + i)}, true, monoOf(now)) == nil {
+		if r.chunk(mrp.ExchangeKey{SessionID: 1, ExchangeID: datatype.ExchangeID(10 + i)}, monoOf(now)) == nil {
 			t.Fatalf("chunked write %d of session 1 refused", i)
 		}
 	}
-	if r.writeTransaction(mrp.ExchangeKey{SessionID: 1, ExchangeID: 99}, true, monoOf(now)) != nil {
+	if r.chunk(mrp.ExchangeKey{SessionID: 1, ExchangeID: 99}, monoOf(now)) != nil {
 		t.Fatal("session 1 opened one more than its bound")
 	}
-	if r.writeTransaction(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, true, monoOf(now)) == nil {
+	if r.chunk(mrp.ExchangeKey{SessionID: 2, ExchangeID: 10}, monoOf(now)) == nil {
 		t.Fatal("session 2's first chunked write refused while session 1 is at its bound")
 	}
 }
@@ -98,7 +98,7 @@ func TestSessionCloseEndsOnlyItsChunkedWrites(t *testing.T) {
 	b := []mrp.ExchangeKey{{SessionID: 2, ExchangeID: 10}, {SessionID: 2, ExchangeID: 11}}
 	held := map[mrp.ExchangeKey]*im.WriteTransaction{}
 	for _, k := range append(append([]mrp.ExchangeKey(nil), a...), b...) {
-		tx := r.writeTransaction(k, true, monoOf(now))
+		tx := r.chunk(k, monoOf(now))
 		if tx == nil {
 			t.Fatalf("%+v refused", k)
 		}
@@ -111,7 +111,7 @@ func TestSessionCloseEndsOnlyItsChunkedWrites(t *testing.T) {
 		}
 	}
 	for _, k := range b {
-		if r.writeTransaction(k, true, monoOf(now)) != held[k] {
+		if r.chunk(k, monoOf(now)) != held[k] {
 			t.Errorf("%+v lost its transaction to another session's close", k)
 		}
 	}
@@ -126,12 +126,12 @@ func TestWriteTransactionKeptAtExactlyItsTTL(t *testing.T) {
 	now := time.Unix(1000, 0)
 	a := mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}
 	sweep := mrp.ExchangeKey{SessionID: 2, ExchangeID: 1}
-	r.writeTransaction(a, true, monoOf(now))
-	r.writeTransaction(sweep, true, monoOf(now.Add(writeTxTTL)))
+	r.chunk(a, monoOf(now))
+	r.chunk(sweep, monoOf(now.Add(writeTxTTL)))
 	if _, ok := r.writeTxs.Load(a); !ok {
 		t.Fatal("a chunked write idle for exactly writeTxTTL was pruned")
 	}
-	r.writeTransaction(sweep, true, monoOf(now.Add(writeTxTTL+time.Nanosecond)))
+	r.chunk(sweep, monoOf(now.Add(writeTxTTL+time.Nanosecond)))
 	if _, ok := r.writeTxs.Load(a); ok {
 		t.Fatal("a chunked write idle past writeTxTTL was kept")
 	}
@@ -143,10 +143,6 @@ func TestWriteTransactionKeptAtExactlyItsTTL(t *testing.T) {
 func TestAChunkedWriteOutlivesASweepAtItsOpening(t *testing.T) {
 	t.Parallel()
 	const at = 1000 * writeTxTTL
-	var holds im.WriteHolds
-	if idle := newWriteTx(&holds, at).idle(at); idle != 0 {
-		t.Errorf("a new transaction is idle for %v", idle)
-	}
 	var r exchangeRouting
 	var done atomic.Bool
 	var sweeps sync.WaitGroup
@@ -169,4 +165,36 @@ func TestAChunkedWriteOutlivesASweepAtItsOpening(t *testing.T) {
 	}
 	done.Store(true)
 	sweeps.Wait()
+}
+
+// TestAServedChunkKeepsItsTransaction: a write whose chunk is still being
+// applied is not idle, however long that takes and whatever other exchanges
+// write meanwhile, and it is idle from the chunk's end on.
+func TestAServedChunkKeepsItsTransaction(t *testing.T) {
+	t.Parallel()
+	var r exchangeRouting
+	now := time.Unix(1000, 0)
+	key, other := mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}, mrp.ExchangeKey{SessionID: 2, ExchangeID: 1}
+	tx := r.writeTransaction(key, true, monoOf(now))
+	r.writeTransaction(other, false, monoOf(now.Add(3*writeTxTTL)))
+	if w, ok := r.writeTxs.Load(key); !ok || w.tx != tx {
+		t.Fatal("another exchange's write took the transaction of a chunk being applied")
+	}
+	done := now.Add(4 * writeTxTTL)
+	r.endWriteChunk(key, tx, true, monoOf(done))
+	if w, _ := r.writeTxs.Load(key); !r.writeOpen(key, monoOf(done.Add(writeTxTTL))) || w.lastChunk != monoOf(done) {
+		t.Fatal("asking whether the write is open is not its next chunk")
+	}
+	if !r.writeContinues(key, monoOf(done.Add(writeTxTTL))) {
+		t.Fatal("the write lapsed within its time of the chunk's end")
+	}
+	if r.writeOpen(key, monoOf(done.Add(3*writeTxTTL))) {
+		t.Fatal("a lapsed write is open")
+	}
+	// The chunk that continues it has arrived: nothing ends the write now.
+	late := monoOf(done.Add(writeTxTTL + time.Second))
+	r.writeTransaction(other, false, late)
+	if r.writeTransaction(key, true, late) != tx {
+		t.Fatal("a chunk judged a continuation lost the transaction before it took it")
+	}
 }

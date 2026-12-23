@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -104,6 +105,13 @@ func newOTAFixture(t *testing.T, mutate func(*OTAProviderConfig)) *otaFixture {
 	f.p = p
 	return f
 }
+
+// holdTransfers gives the transfers that start from here a clock of their own,
+// which stands still. A test that lets an offer go stale while its transfer
+// runs needs it: on the provider's clock the transfer's idle timeout
+// (otaBdxMessageTimeout) passes before the offer is stale, so the transfer
+// would be ending beside the query.
+func (f *otaFixture) holdTransfers() { f.bdx.SetClock(clocktest.New(f.clock.Now())) }
 
 // attempts is the number of update attempts the fixture's default manager
 // runs.
@@ -290,6 +298,7 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	t.Parallel()
 	f := newOTAFixture(t, nil)
 	r := f.query(t, 7, bdxQuery())
+	f.holdTransfers()
 	_, done := f.startDownload(t, 7, *r.ImageUri)
 	busy := f.query(t, 7, bdxQuery())
 	if busy.Status != provdef.StatusBusy || busy.DelayedActionTime == nil || *busy.DelayedActionTime != 120 || busy.ImageUri != nil {
@@ -304,8 +313,47 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	if r := f.query(t, 7, bdxQuery()); r.Status != provdef.StatusUpdateAvailable {
 		t.Fatalf("after 16 minutes: %+v", r)
 	}
-	_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, "ota", true)
-	<-done
+	<-done // the query cancelled the transfer it found without an offer
+}
+
+// TestOTAProvider_QueryAsTheTransferEnds: a transfer that times out blocks the
+// requestor's next query until it is closed. While its end is being told the
+// update is Cancelled and the transfer still open, and a query is Busy, as in
+// matter.js, which reports the cancel, awaits sendError to the peer and only
+// then closes the session
+// (packages/protocol/src/bdx/BdxSession.ts:187-206 at effbe2151); once it is
+// closed the query is answered afresh.
+func TestOTAProvider_QueryAsTheTransferEnds(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		f := newOTAFixture(t, nil)
+		r := f.query(t, 7, bdxQuery())
+		var (
+			ending    any
+			endingErr error
+		)
+		off := f.bdx.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) {
+			// After the provider's observer, on the session's goroutine: the
+			// session does not close before this returns.
+			s.OnCancelled(func(context.Context) {
+				ending, endingErr = f.p.MatterInvoke(otaCtx(7), provdef.CmdQueryImage, bdxQuery())
+			})
+		})
+		defer off()
+		_, done := f.startDownload(t, 7, *r.ImageUri)
+		synctest.Wait() // the transfer waits for its next message, its timeout armed
+		f.clock.Advance(otaBdxMessageTimeout)
+		<-done
+		if busy, ok := ending.(provdef.QueryImageResponse); !ok || endingErr != nil || busy.Status != provdef.StatusBusy || busy.DelayedActionTime == nil || *busy.DelayedActionTime != 120 {
+			t.Errorf("a query while the transfer ends: %+v, %v; want Busy 120", ending, endingErr)
+		}
+		if want := []OTAUpdateStatus{OTAUpdateQuerying, OTAUpdateDownloading, OTAUpdateCancelled}; !statusesEqual(f.status.states(), want) {
+			t.Errorf("states %v, want %v", f.status.states(), want)
+		}
+		if again := f.query(t, 7, bdxQuery()); again.Status != provdef.StatusUpdateAvailable {
+			t.Errorf("a query once the transfer is closed: %+v, want UpdateAvailable", again)
+		}
+	})
 }
 
 // TestOTAProvider_RebootDetected: a query on another session than the

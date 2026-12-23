@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -95,17 +96,20 @@ type fabricScopedReader interface {
 }
 
 // read reads one attribute of a fabric-scoped reader.
-func read[T any](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
+func read[T spec.Encodable](ctx context.Context, t *testing.T, r fabricScopedReader, attr datatype.AttributeID) []T {
 	t.Helper()
 	v, ok := r.MatterRead(ctx, attr)
 	if !ok {
 		t.Fatalf("attribute 0x%04X unreadable", attr)
 	}
-	list, ok := v.([]T)
-	if !ok {
-		t.Fatalf("attribute 0x%04X is %T", attr, v)
+	switch list := v.(type) {
+	case []T:
+		return list
+	case spec.List[T]:
+		return list
 	}
-	return list
+	t.Fatalf("attribute 0x%04X is %T", attr, v)
+	return nil
 }
 
 func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
@@ -121,7 +125,7 @@ func TestFabricFilteredReadOnFabriclessSessionIsEmpty(t *testing.T) {
 		"OperationalCredentials.Fabrics": len(read[opcredsdef.FabricDescriptorStruct](ctx, t, f.oc, 0x0001)),
 		"GroupKeyManagement.GroupKeyMap": len(read[gkmdef.GroupKeyMapStruct](ctx, t, f.gkm, 0x0000)),
 		"GroupKeyManagement.GroupTable":  len(read[gkmdef.GroupInfoMapStruct](ctx, t, f.gkm, 0x0001)),
-		"Groupcast.Membership":           len(read[core.GroupcastMembershipStruct](ctx, t, f.gc, 0x0000)),
+		"Groupcast.Membership":           len(read[groupcastdef.MembershipStruct](ctx, t, f.gc, 0x0000)),
 	}
 	for name, n := range cases {
 		if n != 0 {

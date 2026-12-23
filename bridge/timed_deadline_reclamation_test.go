@@ -55,7 +55,7 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 		b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
 			encodeReliabilityTestTimedRequest(t, 5000),
@@ -115,7 +115,7 @@ func TestInboundCloseSessionStatusReport_DropsTimedDeadlines(t *testing.T) {
 
 		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 

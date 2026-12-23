@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
@@ -31,6 +32,10 @@ const timedSweepInterval = time.Minute
 // Each table is safe by itself; what has to be one step over a table is a lock
 // beside it.
 type exchangeRouting struct {
+	// sessionTurns counts the handler turns running per secure session
+	// ([Bridge.enterSessionTurn]), the entry dropped when the session closes
+	// ([Bridge.SessionClosed]).
+	sessionTurns table[datatype.SessionID, *atomic.Int32]
 	// exchangeSrcs is where an acknowledgement owed on an exchange goes: the
 	// route its message came by and the peer's identity. The ack pump uses
 	// this to route synthesised StandaloneAck datagrams back to the
@@ -52,9 +57,12 @@ type exchangeRouting struct {
 	// MoreChunkedMessages, dropped by the final chunk; an abandoned one
 	// is dropped after [writeTxTTL] by [exchangeRouting.writeTransaction].
 	writeTxs table[mrp.ExchangeKey, *writeTx]
-	// writeTxOpen makes counting a session's open chunked writes and
-	// storing a new one a single step ([maxChunkedWritesPerSession]).
-	writeTxOpen sync.Mutex
+	// writeTxMu is held where one is taken for a chunk, opened, given back
+	// or swept, and guards what they say of their chunks: a sweep never sees a
+	// transaction between a chunk's look and its claim, and counting a session's
+	// open writes and storing a new one is a single step
+	// ([maxChunkedWritesPerSession]).
+	writeTxMu sync.Mutex
 
 	// writeHolds are the attributes chunked writes hold: another
 	// exchange's concrete write of one is answered BUSY, a wildcard or
@@ -241,27 +249,45 @@ const maxChunkedWritesPerSession = 4
 
 type writeTx struct {
 	tx *im.WriteTransaction
-	// lastChunk is when the interaction's last chunk arrived, the clock's
-	// monotonic reading ([clock.MonotonicOf]) in nanoseconds, so a
-	// wall-clock step between two chunks neither ends the write nor keeps
-	// an abandoned one (review II, R2-C2-fsm-0350); the sweep of another
-	// exchange reads it concurrently.
-	lastChunk atomic.Int64
+	// lastChunk is when the interaction's last chunk arrived, or was done with,
+	// the clock's monotonic reading ([clock.MonotonicOf]), so a wall-clock step
+	// between two chunks neither ends the write nor keeps an abandoned one
+	// (review II, R2-C2-fsm-0350). serving counts its chunks being applied: the
+	// write is not idle meanwhile, however long a host takes over one. Both are
+	// guarded by exchangeRouting.writeTxMu.
+	lastChunk time.Duration
+	serving   int
 }
 
-// newWriteTx is a transaction whose first chunk arrived at at. It is stamped
-// before anybody sees it: another exchange's sweep ends one that looks idle, and
-// an unstamped one looks idle since the clock's start.
-func newWriteTx(holds *im.WriteHolds, at time.Duration) *writeTx {
-	w := &writeTx{tx: im.NewWriteTransaction(holds)}
-	w.lastChunk.Store(int64(at))
-	return w
+// lapsed reports whether the interaction was abandoned at the monotonic reading
+// at: no chunk is being applied and the last is longer ago than [writeTxTTL].
+func (w *writeTx) lapsed(at time.Duration) bool {
+	return w.serving == 0 && at-w.lastChunk > writeTxTTL
 }
 
-// idle is how long before the monotonic reading at the interaction's last
-// chunk arrived.
-func (w *writeTx) idle(at time.Duration) time.Duration {
-	return at - time.Duration(w.lastChunk.Load())
+// writeContinues reports whether key's exchange has a chunked write in
+// progress at at — a previous chunk announced more and the interaction has not
+// lapsed — so the chunk that arrives on it continues that write. It counts as
+// that chunk's arrival: no sweep ends the write between this answer and
+// [exchangeRouting.writeTransaction].
+func (r *exchangeRouting) writeContinues(key mrp.ExchangeKey, at time.Duration) bool {
+	r.writeTxMu.Lock()
+	defer r.writeTxMu.Unlock()
+	w, ok := r.writeTxs.Load(key)
+	if !ok || w.lapsed(at) {
+		return false
+	}
+	w.lastChunk = at
+	return true
+}
+
+// writeOpen reports what [exchangeRouting.writeContinues] does and changes
+// nothing: for a question that no chunk stands behind.
+func (r *exchangeRouting) writeOpen(key mrp.ExchangeKey, at time.Duration) bool {
+	r.writeTxMu.Lock()
+	defer r.writeTxMu.Unlock()
+	w, ok := r.writeTxs.Load(key)
+	return ok && !w.lapsed(at)
 }
 
 // writeTransaction returns the write transaction of the exchange key
@@ -271,32 +297,35 @@ func (w *writeTx) idle(at time.Duration) time.Duration {
 // chunk would open a chunked write and key's session already has
 // [maxChunkedWritesPerSession] open. at is the clock's monotonic reading
 // ([clock.MonotonicOf]).
+//
+// The transaction is the chunk's until [exchangeRouting.endWriteChunk]: no other
+// exchange's write ends it meanwhile.
 func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at time.Duration) *im.WriteTransaction {
+	r.writeTxMu.Lock()
+	defer r.writeTxMu.Unlock()
 	for held, w := range r.writeTxs.All() {
-		if w.idle(at) > writeTxTTL {
+		if w.lapsed(at) {
 			r.writeTxs.Delete(held)
 			w.tx.Release()
 		}
 	}
-	if !more {
-		if w, ok := r.writeTxs.LoadAndDelete(key); ok {
+	w, open := r.writeTxs.Load(key)
+	switch {
+	case !more:
+		r.writeTxs.Delete(key)
+		if open {
 			return w.tx
 		}
 		return im.NewWriteTransaction(&r.writeHolds)
+	case !open:
+		if r.openWriteTxs(key.SessionID) >= maxChunkedWritesPerSession {
+			return nil
+		}
+		w = &writeTx{tx: im.NewWriteTransaction(&r.writeHolds)}
+		r.writeTxs.Store(key, w)
 	}
-	if w, ok := r.writeTxs.Load(key); ok {
-		w.lastChunk.Store(int64(at))
-		return w.tx
-	}
-	// Opening one: the count and the store are one step, so two chunks
-	// of the session cannot both take the last place.
-	r.writeTxOpen.Lock()
-	defer r.writeTxOpen.Unlock()
-	if r.openWriteTxs(key.SessionID) >= maxChunkedWritesPerSession {
-		return nil
-	}
-	w, _ := r.writeTxs.LoadOrStore(key, newWriteTx(&r.writeHolds, at))
-	w.lastChunk.Store(int64(at))
+	w.lastChunk = at
+	w.serving++
 	return w.tx
 }
 
@@ -337,16 +366,82 @@ func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	}
 }
 
-// endWriteChunk follows a chunk's handling: a chunk with more to come
-// whose transaction is no longer in the table — its session closed while
+// endWriteChunk ends the hold a chunk has on its transaction, at at: the write is
+// idle from here on. One no longer in the table — its session closed while
 // the chunk ran ([exchangeRouting.dropSessionWriteTxs]) — gives back what
 // it took, which no later chunk or sweep would.
-func (r *exchangeRouting) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, more bool) {
+func (r *exchangeRouting) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, more bool, at time.Duration) {
 	if !more {
 		return
 	}
+	r.writeTxMu.Lock()
+	defer r.writeTxMu.Unlock()
 	if w, ok := r.writeTxs.Load(key); ok && w.tx == tx {
+		w.serving--
+		w.lastChunk = at
 		return
 	}
 	tx.Release()
+}
+
+// turnCounter returns sessionID's turn counter, made on first use
+// ([Bridge.enterSessionTurn]).
+func (r *exchangeRouting) turnCounter(sessionID datatype.SessionID) *atomic.Int32 {
+	turn, ok := r.sessionTurns.Load(sessionID)
+	if !ok {
+		turn, _ = r.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
+	}
+	return turn
+}
+
+// turnsOf is the number of handler turns running on sessionID.
+func (r *exchangeRouting) turnsOf(sessionID datatype.SessionID) int32 {
+	if turn, ok := r.sessionTurns.Load(sessionID); ok {
+		return turn.Load()
+	}
+	return 0
+}
+
+// forgetTurns drops sessionID's turn counter.
+func (r *exchangeRouting) forgetTurns(sessionID datatype.SessionID) {
+	r.sessionTurns.Delete(sessionID)
+}
+
+// writeContinues is [exchangeRouting.writeContinues] at the bridge clock's
+// monotonic reading.
+func (b *Bridge) writeContinues(key mrp.ExchangeKey) bool {
+	return b.routing.writeContinues(key, clock.MonotonicOf(b.clk()))
+}
+
+// chunkWriteTransaction is [exchangeRouting.writeTransaction] at the
+// bridge clock's monotonic reading.
+func (b *Bridge) chunkWriteTransaction(key mrp.ExchangeKey, more bool) *im.WriteTransaction {
+	return b.routing.writeTransaction(key, more, clock.MonotonicOf(b.clk()))
+}
+
+// endWriteInteraction ends the Write interaction of key: its transaction
+// leaves the exchange's table and gives back every hold, as matter.js's
+// handleWriteRequest releases its held paths whichever way it leaves
+// (packages/node/src/node/server/InteractionServer.ts:465-474 at effbe2151,
+// the disposal of `_held`). A transaction no longer in the table is a
+// fresh one, whose release is a no-op.
+func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {
+	b.chunkWriteTransaction(key, false).Release()
+}
+
+// endWriteChunk is [exchangeRouting.endWriteChunk] for a chunk of the
+// session key names, then ends the session's chunked writes when the
+// session is gone: a chunk that announces more and stored its transaction
+// after the session's close dropped the table's entries
+// ([exchangeRouting.dropSessionWriteTxs]) would otherwise keep its hold
+// until a later write's sweep (N-req3-1). Without a session registry
+// nothing is known to be gone.
+func (b *Bridge) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransaction, more bool) {
+	b.routing.endWriteChunk(key, tx, more, clock.MonotonicOf(b.clk()))
+	if !more {
+		return
+	}
+	if !b.sessionLive(key.SessionID) {
+		b.routing.dropSessionWriteTxs(key.SessionID)
+	}
 }

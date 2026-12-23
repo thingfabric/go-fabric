@@ -50,7 +50,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 		defer flag.Store(false)
 		b.SessionSuperseded(datatype.SessionID(former), datatype.SessionID(newer))
 	}
-	peerAddr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+	peerAddr := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 
 	// setup attaches a manager to a started bridge with one subscription
 	// on former, routed there. The lookup knows every session, but each one
@@ -225,6 +225,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 
 // describedLookup is a session lookup whose every session has descriptor d.
 type describedLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	lookup sessionLookupFunc
 	d      SessionDescriptor
 }

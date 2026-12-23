@@ -68,14 +68,12 @@
 //     from; a deployment that means to run unguarded passes
 //     [endpoint.UnenforcedACL] — the explicit spelling of no enforcement.
 //   - AttachSessionLookup — required ([ErrSessionLookupMissing]). It turns
-//     a datagram's session id into its keys. It must describe a session as
-//     well ([SessionDescriptorResolver];
-//     [ErrSessionDescriptorResolverMissing]): its auth mode, fabric, peer
+//     a datagram's session id into its keys and describes the session: its
+//     auth mode, fabric, peer
 //     node and CATs and this node's id on the fabric, from one read of the
-//     session ([SessionDescriptor]). Without it no session has a subject,
-//     and every request is refused. [NewOperationalSessionLookup] takes
-//     that resolver as a required argument and the optional capabilities
-//     as [SessionResolvers].
+//     session ([SessionDescriptor]). A session it does not describe has no
+//     subject, and every request on it is refused. [NewOperationalSessionLookup] is the
+//     lookup over the module's session table.
 //   - AttachCaseHandlerProvider — required
 //     ([ErrCaseHandlerProviderMissing]). The provider gives each exchange
 //     its own CaseAdapter, so the parallel CASE sessions Apple Home opens
@@ -100,11 +98,10 @@
 //     The attach registers [Bridge.SessionClosed] as an observer of every
 //     session close ([SessionCloseObservable]) — in the registry's
 //     registration order, so a host registers the subscription manager's
-//     CloseSession before the attach — and self-wires the optional reverse
-//     hooks a registry has: the graceful-close notifier, the mDNS
-//     reannounce trigger, the PASE close hook and the idle reaper's
-//     exemption ([GracefulCloseNotifierSetter], [ReannounceTriggerSetter],
-//     [PASECloseNotifierSetter], [ReapExemptionSetter]). Commissioning
+//     CloseSession before the attach — and makes the bridge the registry's
+//     owner ([SessionRegistry].Own), which sends the farewells, announces
+//     the node again and keeps the idle sessions that carry a
+//     subscription. Commissioning
 //     needs three of its methods: AttestationChallengeFor (without a
 //     challenge AttestationRequest, CSRRequest and
 //     SignVIDVerificationRequest answer FAILURE), AdoptFabricIndex (moves
@@ -339,13 +336,6 @@ var (
 	// ErrSessionLookupMissing: no [Bridge.AttachSessionLookup]. Without it
 	// every encrypted datagram is dropped.
 	ErrSessionLookupMissing = fmt.Errorf("%w: AttachSessionLookup", ErrPortMissing)
-	// ErrSessionDescriptorResolverMissing: the attached session lookup does
-	// not describe a session ([SessionDescriptorResolver]; an
-	// [OperationalSessionLookup] not built by
-	// [NewOperationalSessionLookup]). Without it no
-	// session has a subject — no commissioning session and no CASE session —
-	// and every request is refused.
-	ErrSessionDescriptorResolverMissing = fmt.Errorf("%w: AttachSessionLookup with a SessionDescriptorResolver", ErrPortMissing)
 	// ErrSessionRegistryMissing: no [Bridge.AttachSessionRegistry].
 	// Without it no session closes on CloseSession, the bridge learns of no
 	// close, and commissioning stops at the attestation step.
@@ -597,7 +587,7 @@ type Bridge struct {
 	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
 	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
 	// CASE provider's eviction observers; caseProviderGen counts the
-	// attaches (see registryCloseStop). Both guarded by mu.
+	// attaches (see registryClose). Both guarded by mu.
 	caseEvictStop   func()
 	caseProviderGen uint64
 	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
@@ -812,13 +802,9 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
-	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
-	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
-	// nil when none is registered. registryGen counts the attaches, so an
-	// attach that lost a race to a later one removes its own observer
-	// instead of storing it. Both guarded by mu.
-	registryCloseStop func()
-	registryGen       uint64
+	// registryClose is the bridge's observation ([Bridge.SessionClosed]) and
+	// ownership of the attached registry ([SessionRegistry]). Guarded by mu.
+	registryClose registryObserver
 
 	// routes is the session route table ([sessionRoutes]): the reply
 	// route of every secure session and of every connection, a state
@@ -839,6 +825,10 @@ type Bridge struct {
 	// of former subscriptions after a restart (docs/adr/0008). See
 	// subscription_persistence.go and subscription_reestablish.go.
 	resumption resumptionState
+
+	// initiations holds what this node opens CASE sessions with, and the ones
+	// under way (case_initiator.go).
+	initiations caseInitiations
 
 	// bdx routes the BDX exchanges peers open to the attached responder
 	// (bdx_responder.go).
@@ -1092,17 +1082,16 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // session of fabricIndex the bridge has a route for, except
 // exceptSessionID, while its keys are still live. A session the bridge
 // never routed a message of has no address to tell; it closes silently.
-// The fabric of a session is read from the [SessionLookup]'s
-// [SessionDescriptorResolver]; without one nothing is sent.
+// The fabric of a session is the one its descriptor names.
 func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
-	if !descriptorResolutionWired(lookup) || fabricIndex == 0 {
+	if fabricIndex == 0 {
 		return
 	}
 	var sids []datatype.SessionID
-	b.routes.rangePeers(func(sid datatype.SessionID, _ net.Addr) bool {
+	b.routes.rangePeers(func(sid datatype.SessionID, _ peerRoute) bool {
 		if sid != datatype.UnsecuredSessionID && sid != exceptSessionID {
 			sids = append(sids, sid)
 		}

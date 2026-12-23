@@ -36,6 +36,8 @@ import (
 
 // wbFakeSessionLookup implements SessionLookup for tests.
 type wbFakeSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	session *channel.Session
 	found   bool
 }
@@ -152,8 +154,8 @@ func buildDatagram(hdr, protoHdr, payload []byte) []byte {
 // that exercise the reply-send path. Loopback IPv4 + an arbitrary port;
 // the listener Send call goes to the OS but the test does not assert
 // receipt — only that the reply path constructs without error.
-func loopbackSrc() *net.UDPAddr {
-	return &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 65000}
+func loopbackSrc() udpRoute {
+	return udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 65000}}
 }
 
 // paseTestSessionID is the secure session the IM routing tests seal their
@@ -163,10 +165,12 @@ func loopbackSrc() *net.UDPAddr {
 // reach the handlers as the former session-0 datagrams did.
 const paseTestSessionID datatype.SessionID = 0x0F0F
 
-// paseTestLookup is a [SessionLookup] and [SessionDescriptorResolver]
+// paseTestLookup is a [SessionLookup]
 // holding one PASE session before AddNOC; peer is the peer's side of it, which seals the
 // test's requests and opens the bridge's replies.
 type paseTestLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id   uint16
 	sess *channel.Session
 	peer *channel.Session
@@ -457,7 +461,7 @@ func TestDispatch_IMReadRoutes(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
 		payload := buildIMReadRequestPayload(t)
 
@@ -544,7 +548,7 @@ func TestDispatch_IMSubscribeReplies(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeSubscribeRequest)
 		payload := buildIMSubscribeRequestPayload(t)
@@ -742,13 +746,13 @@ func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 // routing field its reports need.
 func TestSubscribeTarget(t *testing.T) {
 	t.Parallel()
-	src := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 5), Port: 5540}
+	src := udpRoute{&net.UDPAddr{IP: net.IPv4(192, 168, 1, 5), Port: 5540}}
 	hdr := &message.Header{
 		SessionID:       7,
 		HasSourceNodeID: true,
 		SourceNodeID:    0xDEADBEEFCAFEBABE,
 	}
-	target := subscribeTarget(src, hdr, contract.Subject{LargeMessage: true})
+	target := subscribeTarget(inbound{src: src, hdr: hdr}, contract.Subject{LargeMessage: true})
 	if target.subject.LargeMessage {
 		t.Error("the request's transport is taken for the reports'")
 	}

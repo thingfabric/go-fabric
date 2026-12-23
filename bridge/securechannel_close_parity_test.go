@@ -62,13 +62,13 @@ func (registryDefaults) AdoptFabricIndex(datatype.SessionID, datatype.FabricInde
 
 func (registryDefaults) Sessions() []operational.SessionInfo { return nil }
 
-// fakeSessionRegistry implements SessionRegistry plus both optional
-// self-wiring capabilities.
+func (registryDefaults) Own(operational.Owner) (release func(), err error) { return func() {}, nil }
+
+// fakeSessionRegistry implements SessionRegistry and keeps its owner.
 type fakeSessionRegistry struct {
 	mu           sync.Mutex
 	closed       []datatype.SessionID
-	notifier     func(sessionID datatype.SessionID, sess *channel.Session)
-	reannounce   func(fabricIndex datatype.FabricIndex)
+	owner        operational.Owner
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
 	// closeObservers counts the OnSessionClose registrations.
@@ -131,16 +131,15 @@ func (f *fakeSessionRegistry) AdoptFabricIndex(datatype.SessionID, datatype.Fabr
 // Sessions lists none.
 func (f *fakeSessionRegistry) Sessions() []operational.SessionInfo { return nil }
 
-func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
+func (f *fakeSessionRegistry) Own(o operational.Owner) (release func(), err error) {
 	f.mu.Lock()
-	f.notifier = fn
-	f.mu.Unlock()
-}
-
-func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)) {
-	f.mu.Lock()
-	f.reannounce = fn
-	f.mu.Unlock()
+	defer f.mu.Unlock()
+	f.owner = o
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.owner = operational.Owner{}
+	}, nil
 }
 
 func (f *fakeSessionRegistry) closedSessions() []datatype.SessionID {
@@ -156,11 +155,11 @@ func closeSessionStatusReportBody() []byte {
 	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 }
 
-// TestAttachSessionRegistry_SelfWiresManagerHooks verifies the attach
-// call installs both reverse hooks on a registry that supports them —
+// TestAttachSessionRegistry_OwnsTheRegistry: the attach gives the registry
+// everything the bridge does for its sessions, a detach takes it back. It
 // mirrors matter.js ExchangeManager.ts:767 at effbe2151 observing
 // session.gracefulClose at session-add time.
-func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
+func TestAttachSessionRegistry_OwnsTheRegistry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
@@ -168,11 +167,8 @@ func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 		b.AttachSessionRegistry(reg)
 		reg.mu.Lock()
 		defer reg.mu.Unlock()
-		if reg.notifier == nil {
-			t.Error("graceful-close notifier not wired by AttachSessionRegistry")
-		}
-		if reg.reannounce == nil {
-			t.Error("reannounce trigger not wired by AttachSessionRegistry")
+		if o := reg.owner; o.SendCloseSession == nil || o.PASEClosed == nil || o.Reannounce == nil || o.KeepsIdle == nil {
+			t.Errorf("owner = %+v, want every function", o)
 		}
 	})
 }
@@ -193,7 +189,7 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
 		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
 
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 		if got := reg.closedSessions(); len(got) != 1 || got[0] != 9 {
@@ -202,16 +198,16 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 
 		// A failure StatusReport must NOT close anything.
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 2}, proto: proto}, failure); err != nil {
 			t.Fatalf("dispatchSecureChannel(failure report): %v", err)
 		}
 		// A CloseSession on the unsecured session 0 is meaningless and
 		// must be ignored.
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, closeSessionStatusReportBody()); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: proto}, closeSessionStatusReportBody()); err != nil {
 			t.Fatalf("dispatchSecureChannel(session 0): %v", err)
 		}
 		// A truncated report must not panic nor close.
-		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 3}, proto, []byte{0x00, 0x00}); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: &message.Header{SessionID: 9, MessageCounter: 3}, proto: proto}, []byte{0x00, 0x00}); err != nil {
 			t.Fatalf("dispatchSecureChannel(truncated): %v", err)
 		}
 		if got := reg.closedSessions(); len(got) != 1 {
@@ -262,7 +258,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 		// Teach the bridge the peer's address the same way production
 		// does: an authenticated Secure-Channel datagram on the session.
 		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: localSessionID, MessageCounter: 1}, ackProto, nil); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: peerAddr, hdr: &message.Header{SessionID: localSessionID, MessageCounter: 1}, proto: ackProto}, nil); err != nil {
 			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
 		}
 
@@ -408,7 +404,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 
 		// Teach the bridge the peer's address via the SC receive path.
 		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID(), MessageCounter: 1}, ackProto, nil); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: peerAddr, hdr: &message.Header{SessionID: entry.SessionID(), MessageCounter: 1}, proto: ackProto}, nil); err != nil {
 			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
 		}
 
@@ -564,7 +560,7 @@ func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 		closeBody := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 		hdr := scHdr()
 		hdr.SessionID = 42
-		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {
+		if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, 3, false, 0)}, closeBody); err != nil {
 			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
 
@@ -688,7 +684,7 @@ func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 
-		outbound := newOutboundReliableTracker(nil, nil)
+		outbound := newTestTracker(nil, nil)
 		now := time.Now()
 		for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
 			outbound.Track(datatype.MessageCounter(100+i), datatype.SessionID(sid), datatype.ExchangeID(i+1), []byte{0x00}, peerAddr, now)

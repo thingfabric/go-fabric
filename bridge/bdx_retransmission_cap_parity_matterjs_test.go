@@ -17,9 +17,9 @@ import (
 // counted over window in 500 ms ticks of the schedule's clock.
 func retransmissionsWithin(t *testing.T, bdxExchange bool, base, margin, window time.Duration) int {
 	t.Helper()
-	tr := newOutboundReliableTracker(func(datatype.SessionID, time.Time) time.Duration { return base }, nil)
+	tr := newTestTracker(func(datatype.SessionID) time.Duration { return base }, nil)
 	start := time.UnixMilli(1_700_000_000_000)
-	dest := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}}
 	kick := &exchangeKick{bdx: bdxExchange, ended: func() bool { return false }}
 	if err := tr.trackKickable(1, 0x0E40, 0x0201, true, []byte{1}, dest, start, margin, kick); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func retransmissionsWithin(t *testing.T, bdxExchange bool, base, margin, window 
 	tr.markSent(0x0E40, 1, start)
 	sends := 0
 	for elapsed := 500 * time.Millisecond; elapsed <= window; elapsed += 500 * time.Millisecond {
-		tr.Tick(start.Add(elapsed), func(net.Addr, []byte) error { sends++; return nil })
+		tr.Tick(start.Add(elapsed), func(peerRoute, []byte) error { sends++; return nil })
 	}
 	return sends
 }

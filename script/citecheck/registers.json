@@ -73,7 +73,7 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3110,
+    "line": 3109,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },

@@ -4,11 +4,9 @@
 package bridge
 
 import (
-	"net"
-
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/aclsubject"
+	"thingfabric.dev/go-fabric/internal/aclrule"
 )
 
 // sessionSubject is the subject a request on sessionID acts for
@@ -23,7 +21,7 @@ import (
 // PASE and names no fabric in 1..254 or no peer node, has no subject: the
 // zero value, which every gate refuses.
 //
-// Every part comes from one [SessionDescriptorResolver.DescriptorFor]
+// Every part comes from one [SessionLookup].DescriptorFor
 // call, so the subject is one state the session had — not a fabric read
 // before AddNOC adopted the session and a mode read after, nor a peer
 // read after it closed. connectedhomeip returns the whole descriptor from
@@ -44,16 +42,16 @@ func (b *Bridge) sessionSubject(sessionID datatype.SessionID, fabricFiltered boo
 
 // sessionSubjectOn is [Bridge.sessionSubject] for a request that came on
 // route: LargeMessage states whether the route carries Large Messages
-// ([routeCarriesLargeMessages]) — the fact a server whose read answer
+// ([carriesLargeMessages]) — the fact a server whose read answer
 // depends on the transport reads (TlsCertificateManagement's certificate
 // fields, Core §14.4.5.2). A nil route states false. A request on a session
 // another stack keeps is that session's, not whichever has its id by now
 // ([Bridge.describeRequestSession]).
-func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered bool, route net.Addr) contract.Subject {
+func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered bool, route peerRoute) contract.Subject {
 	d, ok := b.describeRequestSession(sessionID, route)
 	if !ok {
 		// Session 0, a lookup without a wired resolver ([Bridge.Start]
-		// refuses one, [ErrSessionDescriptorResolverMissing]) or a session
+		// refuses a bridge without one, [ErrSessionLookupMissing]) or a session
 		// the resolver does not know: what is known is "not resolvable",
 		// not "before AddNOC" — a PASE subject with fabric 0 would claim
 		// the latter.
@@ -61,9 +59,9 @@ func (b *Bridge) sessionSubjectOn(sessionID datatype.SessionID, fabricFiltered b
 	}
 	// A lookup that names the sentinel [endpoint.FabricIndexUnresolvable]
 	// says no fabric's index, and so describes no subject.
-	subject := aclsubject.OfSession(aclsubject.Session{
+	subject := aclrule.SubjectOfSession(aclrule.Session{
 		AuthMode: d.AuthMode, Fabric: d.Fabric, Peer: d.PeerNodeID, CATs: d.PeerCATs, Local: d.LocalNodeID,
-		LargeMessage: routeCarriesLargeMessages(route),
+		LargeMessage: carriesLargeMessages(route),
 	})
 	if subject.IsPeer() {
 		subject.FabricFiltered = fabricFiltered

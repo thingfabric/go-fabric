@@ -19,6 +19,8 @@ import (
 
 // identityTestLookup resolves CASE sessions with a fabric and a subject.
 type identityTestLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sess    map[datatype.SessionID]*channel.Session
 	fabric  map[datatype.SessionID]uint8
 	subject map[datatype.SessionID]uint64
@@ -69,7 +71,6 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			sessA, sessB             uint16 = 10, 11
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-		b.reports.setChunkTimeoutOverride(time.Minute)
 		bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
 		bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
 		b.AttachSessionLookup(identityTestLookup{

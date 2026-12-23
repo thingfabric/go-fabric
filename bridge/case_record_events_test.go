@@ -152,7 +152,7 @@ func (c *caseOverConn) send(t *testing.T, opcode mrp.SCOpcode, payload []byte) {
 	c.counter++
 	hdr := &message.Header{MessageCounter: c.counter, HasSourceNodeID: true, SourceNodeID: completedCaseInitiator}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(opcode), ExchangeID: datatype.ExchangeID(completedCaseExchange), ProtocolID: mrp.SecureChannelProtocolID}
-	if err := c.r.b.dispatchSecureChannel(c.route, hdr, proto, payload); err != nil {
+	if err := c.r.b.dispatchSecureChannel(inbound{src: routeOf(c.route), hdr: hdr, proto: proto}, payload); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -376,8 +376,8 @@ func unsecuredEntryInterval(b *Bridge, key HandshakeKey) (time.Duration, bool) {
 	tr := b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for k, e := range tr.pending {
-		if k.sessionID == 0 && e.exchangeID == key.ExchangeID && e.initiator == key.InitiatorNodeID {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == key.ExchangeID && e.initiator == key.InitiatorNodeID {
 			return e.interval, true
 		}
 	}
@@ -768,7 +768,7 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 		if err := c.controller.send(mrp.StandaloneAckOpcode, datatype.ExchangeID(completedCaseExchange), nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		shared.bindProvider(nil, nil)
+		shared.place = nil
 		stepTo(clk, clk.Now().Add(c.r.b.caseSigma3Wait(false)))
 		if c.recordHeld() {
 			t.Fatal("the key's record outlived its Sigma3 wait")
@@ -971,7 +971,7 @@ func TestCASERecordEndRaces(t *testing.T) {
 			cfg.SessionID = 0
 			cfg.RenewSessionID = func(datatype.SessionID) (datatype.SessionID, bool) {
 				a.mu.Lock()
-				a.stage, a.releasedStaked = caseEnded, true
+				a.stage, a.staked = caseEnded, 0
 				a.mu.Unlock()
 				return renewed, true
 			}

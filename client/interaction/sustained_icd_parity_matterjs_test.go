@@ -133,9 +133,8 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 
 func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.NodeID)) func()) *Subscription {
 	r.t.Helper()
-	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
+	sub, err := r.c.Subscribe(interactionseam.WithNode(context.Background(), interactionseam.SustainNode{Wakefulness: w, PeerFed: fed}), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: &SustainOptions{
-			node: interactionseam.SustainNode{Wakefulness: w, PeerFed: fed},
 			ActiveChanged: func(_ context.Context, v bool) {
 				r.mu.Lock()
 				r.emissions = append(r.emissions, v)

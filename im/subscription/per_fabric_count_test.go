@@ -5,7 +5,6 @@ package subscription
 
 import (
 	"maps"
-	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -13,8 +12,8 @@ import (
 )
 
 // TestPerFabricCountsTheTable: whichever way subscriptions leave the manager,
-// the count of each fabric is the number of its entries, and a fabric without
-// one has no count. A close by peer leaves the one still priming.
+// each fabric has what it is counted for against its quota, and a fabric without
+// one is not listed. A close by peer leaves the one still priming.
 func TestPerFabricCountsTheTable(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -58,12 +57,15 @@ func TestPerFabricCountsTheTable(t *testing.T) {
 		add(1, 0xB2, 0x11, false)
 		add(2, 0xA1, 0x20, false)
 		tc.leave(t, m, first)
-		counted := map[datatype.FabricIndex]int{}
-		for _, sub := range m.byID {
-			counted[sub.FabricIndex]++
+		if got := m.CountByFabric(); !maps.Equal(got, tc.want) {
+			t.Errorf("%s: %v subscriptions, want %v", name, got, tc.want)
 		}
-		if !maps.Equal(m.perFabric, tc.want) || !maps.Equal(counted, tc.want) {
-			t.Errorf("%s: counts %v, entries %v; want %v (fabrics %v)", name, m.perFabric, counted, tc.want, slices.Sorted(maps.Keys(counted)))
+		m.mu.RLock()
+		for fabric := range datatype.FabricIndex(3) {
+			if got := m.countLocked(fabric); got != tc.want[fabric] {
+				t.Errorf("%s: fabric %d holds %d against its quota, want %d", name, fabric, got, tc.want[fabric])
+			}
 		}
+		m.mu.RUnlock()
 	}
 }

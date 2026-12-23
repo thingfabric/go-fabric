@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math"
 	"net"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -97,23 +98,71 @@ type OperationalResolver interface {
 	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (OperationalInstance, error)
 }
 
+// caseInitiations is the CASE initiator's side of the bridge: what it is given to
+// open a session with a peer, and the initiations under way. Whoever needs a
+// session to a peer uses it — the re-establishment of former subscriptions, an
+// OTA provider's query, an ICD's Check-In.
+type caseInitiations struct {
+	// handshakes routes the Secure Channel replies on the exchanges this node
+	// opened as CASE initiator, by its ephemeral node id and the exchange id.
+	handshakes table[HandshakeKey, *initiatedExchange]
+
+	// mu guards the fields below. It is a leaf.
+	mu       sync.Mutex
+	provider CaseInitiatorProvider
+	resolver OperationalResolver
+	// running are the initiations of [Bridge.connectPeer] that are not done, each
+	// with its fabric, so a fabric update aborts the ones on its fabric
+	// ([Bridge.abortFabricInitiations]).
+	running map[*caseInitiating]struct{}
+}
+
+// caseInitiating is one CASE initiation of [Bridge.connectPeer]: its fabric
+// and the cancel of its context.
+type caseInitiating struct {
+	fabricIndex datatype.FabricIndex
+	cancel      context.CancelCauseFunc
+}
+
+// ports are the attached provider and resolver.
+func (c *caseInitiations) ports() (CaseInitiatorProvider, OperationalResolver) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.provider, c.resolver
+}
+
+// begin records in as running, and done ends that.
+func (c *caseInitiations) begin(in *caseInitiating) (done func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.running == nil {
+		c.running = make(map[*caseInitiating]struct{})
+	}
+	c.running[in] = struct{}{}
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		delete(c.running, in)
+	}
+}
+
 // AttachCaseInitiatorProvider wires the CASE initiator the re-establishment
 // of former subscriptions uses. Unattached (the default), every former
 // subscription is dropped at [Bridge.ReestablishFormerSubscriptions] —
 // silently: each controller recovers through its own liveness timeout.
 func (b *Bridge) AttachCaseInitiatorProvider(p CaseInitiatorProvider) {
-	b.resumption.mu.Lock()
-	b.resumption.caseInitiator = p
-	b.resumption.mu.Unlock()
+	b.initiations.mu.Lock()
+	b.initiations.provider = p
+	b.initiations.mu.Unlock()
 }
 
 // AttachOperationalResolver wires the operational address resolution the
 // re-establishment of former subscriptions uses. Unattached (the
 // default), every former subscription is dropped, as with no initiator.
 func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
-	b.resumption.mu.Lock()
-	b.resumption.resolver = r
-	b.resumption.mu.Unlock()
+	b.initiations.mu.Lock()
+	b.initiations.resolver = r
+	b.initiations.mu.Unlock()
 }
 
 // OperationalResolverAttached reports whether an operational resolver is
@@ -121,9 +170,8 @@ func (b *Bridge) AttachOperationalResolver(r OperationalResolver) {
 // own resolver at Start only when none is reads it first, so a resolver
 // attached earlier stays.
 func (b *Bridge) OperationalResolverAttached() bool {
-	b.resumption.mu.Lock()
-	defer b.resumption.mu.Unlock()
-	return b.resumption.resolver != nil
+	_, resolver := b.initiations.ports()
+	return resolver != nil
 }
 
 // peerLink is a secure session to a peer, ready to carry reports.
@@ -131,7 +179,7 @@ type peerLink struct {
 	sessionID datatype.SessionID
 	// addr is the session's route: the peer's UDP address, or the
 	// *connRoute of the TCP connection the session is bound to.
-	addr net.Addr
+	addr peerRoute
 }
 
 // PeerSessionLister is the optional [SessionRegistry] capability that
@@ -148,10 +196,7 @@ func (b *Bridge) connectPeer(ctx context.Context, fabricIndex datatype.FabricInd
 	if link, ok := b.existingPeerSession(fabricIndex, peerNodeID); ok {
 		return link, nil
 	}
-	b.resumption.mu.Lock()
-	provider := b.resumption.caseInitiator
-	resolver := b.resumption.resolver
-	b.resumption.mu.Unlock()
+	provider, resolver := b.initiations.ports()
 	if provider == nil {
 		return peerLink{}, ErrCaseInitiatorMissing
 	}
@@ -207,7 +252,7 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 		}
 		sessionID, err := b.runCASEInitiator(ctx, addr, init, inst.Intervals)
 		if err == nil {
-			return peerLink{sessionID: sessionID, addr: addr}, nil
+			return peerLink{sessionID: sessionID, addr: routeOf(addr)}, nil
 		}
 		abandon(init)
 		lastErr = err
@@ -230,17 +275,9 @@ var errFabricUpdated = errors.New("bridge: the fabric of the CASE initiation was
 // initiation is done; done deregisters it.
 func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.FabricIndex) (initCtx context.Context, done func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
-	in := &caseInitiating{fabricIndex: fabricIndex, cancel: cancel}
-	b.resumption.mu.Lock()
-	if b.resumption.initiating == nil {
-		b.resumption.initiating = make(map[*caseInitiating]struct{})
-	}
-	b.resumption.initiating[in] = struct{}{}
-	b.resumption.mu.Unlock()
+	ended := b.initiations.begin(&caseInitiating{fabricIndex: fabricIndex, cancel: cancel})
 	return ctx, func() {
-		b.resumption.mu.Lock()
-		delete(b.resumption.initiating, in)
-		b.resumption.mu.Unlock()
+		ended()
 		cancel(nil)
 	}
 }
@@ -259,10 +296,10 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.Fabri
 // that completes before its abort is seen. Returns how many it ended.
 // Review II, R2-P6-sec-2412, owner decision 233.
 func (b *Bridge) abortFabricInitiations(fabricIndex datatype.FabricIndex) int {
-	b.resumption.mu.Lock()
-	defer b.resumption.mu.Unlock()
+	b.initiations.mu.Lock()
+	defer b.initiations.mu.Unlock()
 	ended := 0
-	for in := range b.resumption.initiating {
+	for in := range b.initiations.running {
 		if in.fabricIndex == fabricIndex {
 			in.cancel(errFabricUpdated)
 			ended++
@@ -315,14 +352,14 @@ func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datat
 			return false
 		}
 		addr, known := b.routes.peerAddr(id)
-		if !known || isNilRoute(addr) {
+		if !known || addr == nil {
 			return false
 		}
 		// A Large Message request needs a session that carries it: one
 		// bound to a TCP connection (connectedhomeip attaches only to a
 		// session with the wanted payload capability,
 		// src/app/OperationalSessionSetup.cpp:75-94 at 043d5633).
-		if req.LargeMessage && !routeCarriesLargeMessages(addr) {
+		if req.LargeMessage && !carriesLargeMessages(addr) {
 			return false
 		}
 		link = peerLink{sessionID: id, addr: addr}
@@ -376,7 +413,7 @@ func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto messag
 	if proto.Initiator || hdr.SessionID != 0 || op == mrp.StandaloneAckOpcode {
 		return false
 	}
-	ex, ok := b.resumption.handshakes.Load(handshakeKeyOf(hdr, proto.ExchangeID))
+	ex, ok := b.initiations.handshakes.Load(handshakeKeyOf(hdr, proto.ExchangeID))
 	if !ok {
 		return false
 	}
@@ -416,8 +453,8 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	}
 	key := HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}
 	ex := &initiatedExchange{ch: make(chan initiatedMessage, 4)}
-	b.resumption.handshakes.Store(key, ex)
-	defer b.resumption.handshakes.Delete(key)
+	b.initiations.handshakes.Store(key, ex)
+	defer b.initiations.handshakes.Delete(key)
 	// A handshake that completes takes what it sent and the peer has not
 	// acknowledged with it, before its own last message goes out. One that
 	// fails drops nothing: a Sigma1 or Sigma3 still unacknowledged goes on
@@ -506,7 +543,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	sessionID := init.Initiator.SessionID()
 	// Bound as every session is bound, its owner recorded, so it never
 	// moves between transports (review II, R2-P6-conc-0314).
-	b.bindSessionRoute(sessionID, addr)
+	b.bindSessionRoute(sessionID, routeOf(addr))
 	b.recordSessionsOpen(ctx)
 	b.logger.InfoContext(ctx, "matter.case.initiator.established",
 		slog.String("peer", addr.String()),
@@ -702,7 +739,8 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID datatype.E
 	// Tracked before it is sent, so an ack handled before Send returns is
 	// not lost (bridge/reply.go sendReplyReliable).
 	if tracker != nil {
-		tracker.trackUnsecured(hdr.MessageCounter, HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, datagram, addr, b.clk().Now(), peer)
+		// Never refused on the unsecured session.
+		_ = tracker.track(handshakeMessage(HandshakeKey{InitiatorNodeID: ephemeral, ExchangeID: exchangeID}, hdr.MessageCounter, datagram, routeOf(addr), peer), b.clk().Now())
 	}
 	if err := listener.Send(addr, datagram); err != nil {
 		if tracker != nil {

@@ -41,7 +41,7 @@ func TestTakeDirtyOrderFollowsThePrimingReport(t *testing.T) {
 	}
 	for round := range 20 {
 		for i := len(want) - 1; i >= 0; i-- {
-			sub.markDirty(want[(i+round)%len(want)])
+			sub.markDirty([]im.ConcreteAttributePath{want[(i+round)%len(want)]})
 		}
 		sub.mu.Lock()
 		got := sub.takeDirtyLocked()
@@ -65,7 +65,7 @@ func BenchmarkTakeDirtyOfALargeSubscription(b *testing.B) {
 	sub := &Subscription{AttributePaths: paths}
 	for b.Loop() {
 		for i := range 200 {
-			sub.markDirty(paths[len(paths)-1-i*7])
+			sub.markDirty([]im.ConcreteAttributePath{paths[len(paths)-1-i*7]})
 		}
 		sub.mu.Lock()
 		_ = sub.takeDirtyLocked()

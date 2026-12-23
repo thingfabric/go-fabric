@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-package aclsubject
+package aclrule
 
 import (
 	"thingfabric.dev/go-fabric/contract"
@@ -28,7 +28,7 @@ type Session struct {
 	MaxPayload   int
 }
 
-// OfSession is the subject a request on s acts for. It is the zero subject,
+// SubjectOfSession is the subject a request on s acts for. It is the zero subject,
 // which every gate refuses, for a session that names nobody the gates know how
 // to judge: established neither over PASE nor over CASE; with a fabric index
 // that is no fabric's; and, unless it is a commissioning session, without a
@@ -41,7 +41,7 @@ type Session struct {
 // matter.js's PASE branch (FabricAccessControl.ts:320-327), which the session's
 // auth mode answers here; refusing it on a session that is not PASE is this
 // module's rule, stricter than matter.js.
-func OfSession(s Session) contract.Subject {
+func SubjectOfSession(s Session) contract.Subject {
 	pase := s.AuthMode == datatype.AuthModePASE
 	switch {
 	case !pase && s.AuthMode != datatype.AuthModeCASE,

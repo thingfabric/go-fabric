@@ -309,7 +309,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{}, // full wildcard
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if len(got) != 3 {
 			t.Fatalf("wildcard: got %d EventReports, want 3", len(got))
 		}
@@ -322,7 +322,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{Cluster: 0x0028, HasCluster: true},
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if len(got) != 1 {
 			t.Fatalf("concrete cluster: got %d EventReports, want 1", len(got))
 		}
@@ -334,7 +334,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 	t.Run("nil_log_returns_nil", func(t *testing.T) {
 		t.Parallel()
 		req := ReadRequest{EventRequests: []ConcreteEventPath{{}}}
-		got := buildEventReports(req.EventRequests, nil, req.EventFilters)
+		got := buildEventReports(req.EventRequests, nil, eventFloor(req.EventFilters, 0))
 		if got != nil {
 			t.Errorf("nil log: expected nil, got %v", got)
 		}
@@ -343,7 +343,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 	t.Run("no_event_requests_returns_nil", func(t *testing.T) {
 		t.Parallel()
 		req := ReadRequest{}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		if got != nil {
 			t.Errorf("no event requests: expected nil, got %v", got)
 		}
@@ -358,7 +358,7 @@ func TestBuildEventReports_RequestPaths(t *testing.T) {
 				{Cluster: 0x0028, HasCluster: true, Event: 0x00, HasEvent: true}, // exact match for record 1
 			},
 		}
-		got := buildEventReports(req.EventRequests, log, req.EventFilters)
+		got := buildEventReports(req.EventRequests, log, eventFloor(req.EventFilters, 0))
 		// Should be 3, not 4 (no duplicate for record 1).
 		if len(got) != 3 {
 			t.Fatalf("overlapping: got %d EventReports, want 3 (no dups)", len(got))

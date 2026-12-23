@@ -192,14 +192,14 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 		wantCode(t, "Internal audio", st, contract.StatusDynamicConstraintError)
 		_, st = invokeStream(a, csdef.CmdVideoStreamModify, csdef.VideoStreamModifyRequest{VideoStreamId: 8, WatermarkEnabled: bptr(true)})
 		wantCode(t, "Internal video", st, contract.StatusDynamicConstraintError)
-		if err := a.UpdateVideoStreamRefCount(context.Background(), 8, true); err != nil {
+		if err := a.AcquireStream(context.Background(), csdef.StreamKindVideo, 8); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdVideoStreamDeallocate, csdef.VideoStreamDeallocateRequest{VideoStreamId: 8})
 		wantCode(t, "video in use", st, contract.StatusInvalidInState)
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamAllocate, snapshotAllocate())
 		wantCode(t, "snapshot", st, contract.StatusSuccess)
-		if err := a.UpdateSnapshotStreamRefCount(context.Background(), 1, true); err != nil {
+		if err := a.AcquireStream(context.Background(), csdef.StreamKindSnapshot, 1); err != nil {
 			t.Fatal(err)
 		}
 		_, st = invokeStream(a, csdef.CmdSnapshotStreamDeallocate, csdef.SnapshotStreamDeallocateRequest{SnapshotStreamId: 1})
@@ -274,7 +274,7 @@ func TestAvStreamHostRules(t *testing.T) {
 	if a.ResourceAvailable(248832001, false) {
 		t.Fatal("beyond MaxEncodedPixelRate")
 	}
-	if err := a.UpdateAudioStreamRefCount(context.Background(), 1, true); !errors.Is(err, camera.ErrStreamNotFound) {
+	if err := a.AcquireStream(context.Background(), csdef.StreamKindAudio, 1); !errors.Is(err, camera.ErrStreamNotFound) {
 		t.Fatalf("no audio stream: %v", err)
 	}
 }

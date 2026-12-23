@@ -94,7 +94,7 @@ func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) {
 	case len(r.Events) > 0 && events != nil:
 		events(ctx, sub, r.Events)
 		for _, p := range r.Paths {
-			sub.markDirty(p)
+			sub.markDirty([]im.ConcreteAttributePath{p})
 		}
 		return
 	case attrs == nil || (len(r.Paths) == 0 && !r.KeepAlive):
@@ -108,6 +108,6 @@ func (h *ReportHooks) send(ctx context.Context, sub *Subscription, r Report) {
 // of their own.
 func OweAgain(sub *Subscription, paths []im.ConcreteAttributePath) {
 	for _, p := range paths {
-		sub.markDirty(p)
+		sub.markDirty([]im.ConcreteAttributePath{p})
 	}
 }

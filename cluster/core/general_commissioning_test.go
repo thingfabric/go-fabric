@@ -152,7 +152,7 @@ func TestGencomm_ReadAllInitial(t *testing.T) {
 	if !ok {
 		t.Fatal("BasicCommissioningInfo: ok=false")
 	}
-	_ = v.(core.BasicCommissioningInfoStruct)
+	_ = v.(gencommdef.BasicCommissioningInfo)
 
 	// RegulatoryConfig == LocationCapability initially.
 	v, ok = gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)

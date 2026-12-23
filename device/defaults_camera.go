@@ -39,18 +39,15 @@ import (
 // certificate server on its CertificatePort, the client server over the
 // device's certificate server.
 
-func init() {
-	for id, f := range map[datatype.ClusterID]serverFactory{
-		wrdef.ClusterID:    newRequestorServer,
-		chimedef.ClusterID: newChimeServer,
-		avdef.ClusterID:    newAvSettingsServer,
-		csdef.ClusterID:    newAvStreamServer,
-		zmdef.ClusterID:    newZonesServer,
-		wpdef.ClusterID:    newProviderServer,
-		padef.ClusterID:    newPushTransportServer,
-	} {
-		selfHeldDefaults[id] = f
-	}
+// cameraDefaults are the camera servers ([selfHeldDefaults]).
+var cameraDefaults = map[datatype.ClusterID]serverFactory{
+	wrdef.ClusterID:    newRequestorServer,
+	chimedef.ClusterID: newChimeServer,
+	avdef.ClusterID:    newAvSettingsServer,
+	csdef.ClusterID:    newAvStreamServer,
+	zmdef.ClusterID:    newZonesServer,
+	wpdef.ClusterID:    newProviderServer,
+	padef.ClusterID:    newPushTransportServer,
 }
 
 // newRequestorServer is the module's WebRtcTransportRequestor server

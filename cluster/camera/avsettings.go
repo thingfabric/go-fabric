@@ -113,25 +113,14 @@ type AvSettings struct {
 
 	// op serialises the commands from their checks through the port to
 	// their commit ([serial]); pub serialises each change of the state
-	// with its publication ([AvSettings.change]); mu guards the state
-	// below.
+	// with its publication ([AvSettings.change]); mu guards the
+	// state below.
 	// Nothing is told under op or pub (reentry): each change is told
 	// after both are released ([begin], [holdOp]).
-	op                     sync.Mutex
-	pub                    sync.Mutex
-	mu                     sync.Mutex
-	maxPresets             uint8
-	panMin, panMax         int16
-	tiltMin, tiltMax       int16
-	zoomMax                uint8
-	position               avdef.MPTZStruct
-	movement               avdef.PhysicalMovementEnum
-	targetPan, targetTilt  *int16
-	targetZoom             *uint8
-	mptzPresets            []avdef.MPTZPresetStruct
-	dptzStreams            []avdef.DPTZStruct
-	currentPresetID        uint8
-	mechanical, hasPresets bool
+	op  sync.Mutex
+	pub sync.Mutex
+	mu  sync.Mutex
+	avSettingsState
 }
 
 // Compile-time assertions.
@@ -155,18 +144,17 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	}
 	a := &AvSettings{
 		mech: cfg.Mechanical, digital: cfg.Digital,
-		maxPresets: cfg.MaxPresets,
-		panMin:     PanMinMinValue, panMax: PanMaxMaxValue,
-		tiltMin: TiltMinMinValue, tiltMax: TiltMaxMaxValue,
-		zoomMax:         ZoomMaxMaxValue,
-		currentPresetID: 1,
-		mechanical:      cfg.Features&mechanicalFeatures != 0,
-		hasPresets:      cfg.Features&avdef.FeatureMechanicalPresets != 0,
+		avSettingsState: avSettingsState{
+			features: cfg.Features, maxPresets: cfg.MaxPresets,
+			panMin: PanMinMinValue, panMax: PanMaxMaxValue,
+			tiltMin: TiltMinMinValue, tiltMax: TiltMaxMaxValue,
+			zoomMax: ZoomMaxMaxValue, currentPresetID: 1,
+		},
 	}
-	if a.mechanical && a.mech == nil {
+	if cfg.Features&mechanicalFeatures != 0 && a.mech == nil {
 		return nil, ErrNoMechanicalPTZ
 	}
-	if a.hasPresets {
+	if cfg.Features&avdef.FeatureMechanicalPresets != 0 {
 		p, ok := a.mech.(avdef.MechanicalPresets)
 		if !ok {
 			return nil, ErrNoMechanicalPTZ
@@ -219,7 +207,7 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	a.skipTakenPresetID()
 	a.movement = avdef.PhysicalMovementIdle
 	// no request: the constructor's initial store, before any observer.
-	if err := srv.SetAttributes(context.Background(), specbase.Values(a.served(a.snapshot()))); err != nil {
+	if err := srv.SetAttributes(context.Background(), specbase.Values(published(a.Elements, a.attributes(), srv.MatterDescribe().Attributes))); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvSettingsConfig, err)
 	}
 	return a, nil
@@ -233,8 +221,34 @@ func setIf[T any](dst, v *T) {
 
 func ptr[T any](v T) *T { return &v }
 
-// snapshot is every attribute's value; the caller holds a.mu or owns a.
-func (a *AvSettings) snapshot() map[datatype.AttributeID]any {
+// avSettingsState is what a change edits, and the feature selection and
+// MaxPresets its rules read.
+type avSettingsState struct {
+	features              avdef.Feature
+	maxPresets            uint8
+	panMin, panMax        int16
+	tiltMin, tiltMax      int16
+	zoomMax               uint8
+	position              avdef.MPTZStruct
+	movement              avdef.PhysicalMovementEnum
+	targetPan, targetTilt *int16
+	targetZoom            *uint8
+	mptzPresets           []avdef.MPTZPresetStruct
+	dptzStreams           []avdef.DPTZStruct
+	currentPresetID       uint8
+}
+
+// clone is a copy an edit may write to. The targets are replaced, never
+// written through.
+func (a avSettingsState) clone() avSettingsState {
+	a.position = a.position.Clone()
+	a.mptzPresets = deepcopy.Each(a.mptzPresets)
+	a.dptzStreams = slices.Clone(a.dptzStreams)
+	return a
+}
+
+// attributes is every attribute's value.
+func (a *avSettingsState) attributes() map[datatype.AttributeID]any {
 	return map[datatype.AttributeID]any{
 		avdef.AttrMptzPosition:  a.position,
 		avdef.AttrMaxPresets:    a.maxPresets,
@@ -256,86 +270,23 @@ func nonNil[T any](s []T) []T {
 	return slices.Clone(s)
 }
 
-// served keeps the values of the attributes the instance serves.
-func (a *AvSettings) served(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
-	out := make(map[datatype.AttributeID]any, len(values))
-	for id, v := range values {
-		if a.Serves(id) {
-			out[id] = v
-		}
-	}
-	return out
-}
-
-// avSettingsState is the state a change edits, as [AvSettings.change]
-// keeps a copy of it.
-type avSettingsState struct {
-	panMin, panMax, tiltMin, tiltMax int16
-	zoomMax                          uint8
-	position                         avdef.MPTZStruct
-	movement                         avdef.PhysicalMovementEnum
-	targetPan, targetTilt            *int16
-	targetZoom                       *uint8
-	mptzPresets                      []avdef.MPTZPresetStruct
-	dptzStreams                      []avdef.DPTZStruct
-	currentPresetID                  uint8
-}
-
-// saveLocked is a deep copy of the state; the caller holds a.mu.
-func (a *AvSettings) saveLocked() avSettingsState {
-	return avSettingsState{
-		panMin: a.panMin, panMax: a.panMax, tiltMin: a.tiltMin, tiltMax: a.tiltMax, zoomMax: a.zoomMax,
-		position: a.position.Clone(), movement: a.movement,
-		targetPan: a.targetPan, targetTilt: a.targetTilt, targetZoom: a.targetZoom, // replaced, never written through
-		mptzPresets: deepcopy.Each(a.mptzPresets), dptzStreams: slices.Clone(a.dptzStreams), currentPresetID: a.currentPresetID,
-	}
-}
-
-// restoreLocked sets the state to st; the caller holds a.mu.
-func (a *AvSettings) restoreLocked(st avSettingsState) {
-	a.panMin, a.panMax, a.tiltMin, a.tiltMax, a.zoomMax = st.panMin, st.panMax, st.tiltMin, st.tiltMax, st.zoomMax
-	a.position, a.movement = st.position, st.movement
-	a.targetPan, a.targetTilt, a.targetZoom = st.targetPan, st.targetTilt, st.targetZoom
-	a.mptzPresets, a.dptzStreams, a.currentPresetID = st.mptzPresets, st.dptzStreams, st.currentPresetID
-}
-
-// change runs edit on the state under a.mu; edit returns the attributes it
-// changed. Their served values are published under ctx and the edited state kept —
-// both under pub, so changes land in order — and a value the store
-// refuses is neither: the state stays as it was and the error is
-// returned, so the server never holds what its attributes do not (review
-// II, R2-P6-err-1611, R2-P6-store-1608).
-func (a *AvSettings) change(ctx context.Context, origin contract.Origin, edit func() []datatype.AttributeID) error {
-	tx, tell := begin(ctx, a.srv)
-	defer tell() // after pub's release, or op's: see begin
-	a.pub.Lock()
-	defer a.pub.Unlock()
-	a.mu.Lock()
-	before := a.saveLocked()
-	ids := edit()
-	if len(ids) == 0 {
-		a.mu.Unlock()
-		return nil
-	}
-	after, all := a.saveLocked(), a.snapshot()
-	a.restoreLocked(before)
-	a.mu.Unlock()
-	values := make(map[datatype.AttributeID]any, len(ids))
-	for _, id := range ids {
-		values[id] = all[id]
-	}
-	if err := tx.SetAttributes(origin, specbase.Values(a.served(values))); err != nil {
+// change runs edit on a copy of the state ([kept.change]); edit returns the
+// attributes it changed.
+func (a *AvSettings) change(ctx context.Context, origin contract.Origin, edit func(next *avSettingsState) []datatype.AttributeID) error {
+	state := kept[avSettingsState]{pub: &a.pub, mu: &a.mu, state: &a.avSettingsState, clone: avSettingsState.clone}
+	if err := state.change(ctx, a.srv, origin, func(next *avSettingsState) map[datatype.AttributeID]any {
+		ids := edit(next)
+		value := next.clone() // the store's own
+		return published(a.Elements, value.attributes(), ids)
+	}); err != nil {
 		return fmt.Errorf("camera: CameraAvSettingsUserLevelManagement: %w", err)
 	}
-	a.mu.Lock()
-	a.restoreLocked(after)
-	a.mu.Unlock()
 	return nil
 }
 
 // commandChange is [AvSettings.change] for a command: a refused value
 // answers FAILURE.
-func (a *AvSettings) commandChange(ctx context.Context, edit func() []datatype.AttributeID) error {
+func (a *AvSettings) commandChange(ctx context.Context, edit func(next *avSettingsState) []datatype.AttributeID) error {
 	if err := a.change(ctx, contract.OriginCommand, edit); err != nil {
 		return commitError(err)
 	}
@@ -345,15 +296,15 @@ func (a *AvSettings) commandChange(ctx context.Context, edit func() []datatype.A
 // setPosition sets the pan, tilt and zoom each value and its feature
 // carry; nil leaves one as it is. Mirrors chip SetPan, SetTilt, SetZoom
 // (CameraAvSettingsUserLevelManagementLogic.cpp:415-460).
-func (a *AvSettings) setPosition(pan, tilt *int16, zoom *uint8) bool {
+func (a *avSettingsState) setPosition(pan, tilt *int16, zoom *uint8) bool {
 	changed := false
-	if pan != nil && a.HasFeature(avdef.FeatureMechanicalPan) {
+	if pan != nil && a.features&avdef.FeatureMechanicalPan != 0 {
 		a.position.Pan, changed = ptr(*pan), true
 	}
-	if tilt != nil && a.HasFeature(avdef.FeatureMechanicalTilt) {
+	if tilt != nil && a.features&avdef.FeatureMechanicalTilt != 0 {
 		a.position.Tilt, changed = ptr(*tilt), true
 	}
-	if zoom != nil && a.HasFeature(avdef.FeatureMechanicalZoom) {
+	if zoom != nil && a.features&avdef.FeatureMechanicalZoom != 0 {
 		a.position.Zoom, changed = ptr(*zoom), true
 	}
 	return changed
@@ -377,8 +328,8 @@ func (a *AvSettings) SetPosition(ctx context.Context, pan, tilt *int16, zoom *ui
 			return fmt.Errorf("%w: camera: a position without %s", specserver.ErrNotServed, v.name)
 		}
 	}
-	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
-		if a.setPosition(pan, tilt, zoom) {
+	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
+		if next.setPosition(pan, tilt, zoom) {
 			return []datatype.AttributeID{avdef.AttrMptzPosition}
 		}
 		return nil
@@ -431,8 +382,8 @@ func (a *AvSettings) NextPresetID() uint8 {
 // entered as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) AddMoveCapableVideoStream(ctx context.Context, videoStreamID uint16, viewport avdef.ViewportStruct) error {
 	ctx = hostcall.Enter(ctx)
-	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
-		a.dptzStreams = append(a.dptzStreams, avdef.DPTZStruct{VideoStreamId: videoStreamID, Viewport: viewport})
+	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
+		next.dptzStreams = append(next.dptzStreams, avdef.DPTZStruct{VideoStreamId: videoStreamID, Viewport: viewport})
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
@@ -462,13 +413,13 @@ func (a *AvSettings) updateStream(ctx context.Context, origin contract.Origin, v
 // edit, so a concurrent removal cannot slip between the look and the set.
 func (a *AvSettings) updateStreamFound(ctx context.Context, origin contract.Origin, videoStreamID uint16, viewport avdef.ViewportStruct) (bool, error) {
 	found := false
-	err := a.change(ctx, origin, func() []datatype.AttributeID {
-		i := slices.IndexFunc(a.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
+	err := a.change(ctx, origin, func(next *avSettingsState) []datatype.AttributeID {
+		i := slices.IndexFunc(next.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
 		if i < 0 {
 			return nil
 		}
 		found = true
-		a.dptzStreams[i].Viewport = viewport
+		next.dptzStreams[i].Viewport = viewport
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 	return found, err
@@ -481,12 +432,12 @@ func (a *AvSettings) updateStreamFound(ctx context.Context, origin contract.Orig
 // as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) UpdateMoveCapableVideoStreams(ctx context.Context, viewport avdef.ViewportStruct) error {
 	ctx = hostcall.Enter(ctx)
-	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
-		if len(a.dptzStreams) == 0 {
+	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
+		if len(next.dptzStreams) == 0 {
 			return nil
 		}
-		for i := range a.dptzStreams {
-			a.dptzStreams[i].Viewport = viewport
+		for i := range next.dptzStreams {
+			next.dptzStreams[i].Viewport = viewport
 		}
 		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
@@ -499,10 +450,10 @@ func (a *AvSettings) UpdateMoveCapableVideoStreams(ctx context.Context, viewport
 func (a *AvSettings) RemoveMoveCapableVideoStream(ctx context.Context, videoStreamID uint16) error {
 	ctx = hostcall.Enter(ctx)
 	found := true
-	err := a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
-		n := len(a.dptzStreams)
-		a.dptzStreams = slices.DeleteFunc(a.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
-		if len(a.dptzStreams) == n {
+	err := a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
+		n := len(next.dptzStreams)
+		next.dptzStreams = slices.DeleteFunc(next.dptzStreams, func(s avdef.DPTZStruct) bool { return s.VideoStreamId == videoStreamID })
+		if len(next.dptzStreams) == n {
 			found = false
 			return nil
 		}
@@ -524,9 +475,9 @@ func (a *AvSettings) knownVideoStreamID(id uint16) bool {
 
 // updatePresetID moves the id an MPTZSavePreset without one uses to the
 // next free one after it, wrapping to 1; with every slot taken it stays.
-// The caller holds a.mu or owns a. Mirrors chip UpdatePresetID
+// Mirrors chip UpdatePresetID
 // (CameraAvSettingsUserLevelManagementLogic.cpp:599-635).
-func (a *AvSettings) updatePresetID() {
+func (a *avSettingsState) updatePresetID() {
 	next := a.currentPresetID
 	for {
 		next = uint8(int(next)%int(a.maxPresets) + 1) //nolint:gosec // at most maxPresets, a uint8
@@ -545,9 +496,8 @@ func (a *AvSettings) updatePresetID() {
 // (CameraAvSettingsUserLevelManagementLogic.h, `mCurrentPresetID = 1`), so an
 // MPTZSavePreset without an id after a restart with preset 1 stored appends a
 // second preset 1 (CameraAvSettingsUserLevelManagementLogic.cpp:1072,
-// :1115-1120); here it takes the next free id. The caller holds a.mu or owns
-// a.
-func (a *AvSettings) skipTakenPresetID() {
+// :1115-1120); here it takes the next free id.
+func (a *avSettingsState) skipTakenPresetID() {
 	if slices.ContainsFunc(a.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == a.currentPresetID }) {
 		a.updatePresetID()
 	}
@@ -565,12 +515,12 @@ func (a *AvSettings) skipTakenPresetID() {
 // ctx is the host's, entered as [AvSettings.SetPosition] enters it.
 func (a *AvSettings) PhysicalMovementComplete(ctx context.Context, err error) error {
 	ctx = hostcall.Enter(ctx)
-	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
+	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
 		ids := []datatype.AttributeID{avdef.AttrMovementState}
-		if err == nil && a.setPosition(a.targetPan, a.targetTilt, a.targetZoom) {
+		if err == nil && next.setPosition(next.targetPan, next.targetTilt, next.targetZoom) {
 			ids = append(ids, avdef.AttrMptzPosition)
 		}
-		a.movement = avdef.PhysicalMovementIdle
+		next.movement = avdef.PhysicalMovementIdle
 		return ids
 	})
 }
@@ -580,9 +530,9 @@ func (a *AvSettings) PhysicalMovementComplete(ctx context.Context, err error) er
 // (HandleMPTZSetPosition,
 // CameraAvSettingsUserLevelManagementLogic.cpp:810-817).
 func (a *AvSettings) startMovement(ctx context.Context, pan, tilt *int16, zoom *uint8) error {
-	return a.commandChange(ctx, func() []datatype.AttributeID {
-		a.targetPan, a.targetTilt, a.targetZoom = pan, tilt, zoom
-		a.movement = avdef.PhysicalMovementMoving
+	return a.commandChange(ctx, func(next *avSettingsState) []datatype.AttributeID {
+		next.targetPan, next.targetTilt, next.targetZoom = pan, tilt, zoom
+		next.movement = avdef.PhysicalMovementMoving
 		return []datatype.AttributeID{avdef.AttrMovementState}
 	})
 }
@@ -782,15 +732,15 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 	if err := a.presets.MptzSavePreset(ctx, id); err != nil {
 		return nil, portError("MPTZSavePreset", err)
 	}
-	return nil, a.commandChange(ctx, func() []datatype.AttributeID {
-		preset := avdef.MPTZPresetStruct{PresetId: id, Name: req.Name, Settings: a.position.Clone()}
-		if j := slices.IndexFunc(a.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == id }); updating && j >= 0 {
-			a.mptzPresets[j] = preset
+	return nil, a.commandChange(ctx, func(next *avSettingsState) []datatype.AttributeID {
+		preset := avdef.MPTZPresetStruct{PresetId: id, Name: req.Name, Settings: next.position.Clone()}
+		if j := slices.IndexFunc(next.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == id }); updating && j >= 0 {
+			next.mptzPresets[j] = preset
 		} else {
-			a.mptzPresets = append(a.mptzPresets, preset)
+			next.mptzPresets = append(next.mptzPresets, preset)
 		}
-		if id == a.currentPresetID {
-			a.updatePresetID()
+		if id == next.currentPresetID {
+			next.updatePresetID()
 		}
 		return []datatype.AttributeID{avdef.AttrMptzPresets}
 	})
@@ -818,8 +768,8 @@ func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, err
 	if err := a.presets.MptzRemovePreset(ctx, req.PresetId); err != nil {
 		return nil, portError("MPTZRemovePreset", err)
 	}
-	return nil, a.commandChange(ctx, func() []datatype.AttributeID {
-		a.mptzPresets = slices.DeleteFunc(a.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == req.PresetId })
+	return nil, a.commandChange(ctx, func(next *avSettingsState) []datatype.AttributeID {
+		next.mptzPresets = slices.DeleteFunc(next.mptzPresets, func(p avdef.MPTZPresetStruct) bool { return p.PresetId == req.PresetId })
 		return []datatype.AttributeID{avdef.AttrMptzPresets}
 	})
 }
@@ -903,14 +853,14 @@ func (a *AvSettings) SetAttributes(ctx context.Context, patch specserver.Patch) 
 		}
 		checked[id] = v
 	}
-	return a.change(ctx, contract.OriginHostSet, func() []datatype.AttributeID {
-		a.setAttributesLocked(checked)
+	return a.change(ctx, contract.OriginHostSet, func(next *avSettingsState) []datatype.AttributeID {
+		next.setAttributes(checked)
 		return ids
 	})
 }
 
-// setAttributesLocked applies checked values; the caller holds a.mu.
-func (a *AvSettings) setAttributesLocked(checked map[datatype.AttributeID]any) {
+// setAttributes applies checked values.
+func (a *avSettingsState) setAttributes(checked map[datatype.AttributeID]any) {
 	for id, v := range checked {
 		switch id {
 		case avdef.AttrPanMin:

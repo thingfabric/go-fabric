@@ -42,11 +42,13 @@ func (l *teardownLog) note(what string) {
 }
 
 func (l *teardownLog) hook(m *Manager) {
-	m.SetGracefulCloseNotifier(func(id datatype.SessionID, _ *channel.Session) { l.add(id, "notice") })
+	own(m, Owner{
+		SendCloseSession: func(id datatype.SessionID, _ *channel.Session) { l.add(id, "notice") },
+		PASEClosed:       func(id datatype.SessionID) { l.add(id, "pase-closed") },
+		Reannounce:       func(f datatype.FabricIndex) { l.note(fmt.Sprintf("reannounce:%d", f)) },
+	})
 	m.OnSessionEvicted(func(id datatype.SessionID, c EvictionCause) { l.add(id, "evicted:"+c.String()) })
 	m.OnSessionClose(func(id datatype.SessionID) { l.add(id, "closed") })
-	m.SetOnPaseSessionClose(func(id datatype.SessionID) { l.add(id, "pase-closed") })
-	m.SetReannounceTrigger(func(f datatype.FabricIndex) { l.note(fmt.Sprintf("reannounce:%d", f)) })
 	m.OnPeerGone(func(_ datatype.FabricIndex, _ datatype.NodeID, c PeerGoneCause) { l.note("gone:" + c.String()) })
 }
 

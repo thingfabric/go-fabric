@@ -117,34 +117,34 @@ flowchart TD
   L8 -->|10| L5
   L8 -->|10| L4
   L8 -->|183| L3
-  L8 -->|14| L2
+  L8 -->|13| L2
   L8 -->|17| L1
   L8 -->|38| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
-  L7 -->|58| L3
-  L7 -->|14| L2
+  L7 -->|59| L3
+  L7 -->|13| L2
   L7 -->|6| L1
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|267| L3
+  L6 -->|271| L3
   L6 -->|40| L2
-  L6 -->|20| L1
-  L6 -->|78| L0
+  L6 -->|22| L1
+  L6 -->|83| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
   L4 -->|289| L3
   L4 -->|14| L2
-  L4 -->|126| L0
-  L3 -->|23| L2
+  L4 -->|128| L0
+  L3 -->|24| L2
   L3 -->|13| L1
-  L3 -->|474| L0
-  L2 -->|7| L1
-  L2 -->|41| L0
+  L3 -->|478| L0
+  L2 -->|5| L1
+  L2 -->|37| L0
   L1 -->|13| L0
 ```
 
@@ -315,7 +315,7 @@ flowchart TD
 | `cluster/tls` | Package tls holds the kit's servers of the two TLS clusters a camera's push transport depends on: TlsCertificateManagement (\[CertificateManagement\]) keeps the root certificates and the client certificates of every fabric, TlsClientManagement (\[ClientManagement\]) the TLS endpoints they provision. |
 | `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts at effbe2151): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
-| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements — and a hook on an ICDManagement server's RegisterClient and UnregisterClient commands, which counts or refuses them as matter.js's CountingIcdServer and RefusingIcdServer do (IcdClientTest.ts:265-274, :298-312 at effbe2151). |
+| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 
 ### model-and-protocol
@@ -482,7 +482,7 @@ flowchart TD
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
-| `internal/interactionseam` | Package interactionseam carries the one-way seam through which the tests of the controller look into the subscription registry of client/interaction, which shows a host only what a host needs. |
+| `internal/interactionseam` | Package interactionseam carries the one-way seams into client/interaction that are not public API, which client/interaction installs from its init. |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys, concept v17): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
 | `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share (review II, decision 44: "generated chunk by chunk, as matter.js"; R2-P5-write-08). |

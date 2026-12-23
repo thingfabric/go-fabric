@@ -6,7 +6,6 @@ package groups
 import (
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -274,7 +273,7 @@ func (m *Manager) mappingAllows(c candidate, groupID datatype.GroupID) bool {
 	if !ok {
 		return false
 	}
-	return slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return slices.Equal(e.key, c.epoch.key) })
+	return slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return e.key == c.epoch.key })
 }
 
 // candidates collects the epoch keys with sessionID of the key sets that
@@ -378,13 +377,13 @@ func (m *Manager) completeMessage(msg *Message, c candidate) error {
 	if e, ok := c.fabric.table[msg.GroupID]; ok {
 		msg.Endpoints = slices.Clone(e.Endpoints)
 	}
-	w, ok := m.receptionWindow(c.epoch.key, uint64(msg.SourceNodeID))
-	if ok {
+	w, first := m.receptionWindow(c.epoch.key, uint64(msg.SourceNodeID))
+	if w != nil {
 		msg.Duplicate = !w.Accept(msg.Header.MessageCounter)
 	}
 	m.mu.RUnlock()
-	if !ok {
-		if m.firstRefusal(c.epoch.key) {
+	if w == nil {
+		if first {
 			m.logger.Warn("groups.reception.full",
 				slog.Int("fabric_index", int(msg.FabricIndex)),
 				slog.Int("group_id", int(msg.GroupID)),
@@ -428,23 +427,11 @@ const maxGroupSendersPerKey = 256
 // state does not hold, at [maxGroupSendersPerKey].
 var errReceptionFull = errors.New("groups: the operational key's reception state holds its bound of senders")
 
-// firstRefusal reports whether key has refused no sender at its bound
-// before, and marks it: the refusal is logged once per key, until the
-// key's reception state is dropped (forgetUnreferenced).
-func (m *Manager) firstRefusal(key []byte) bool {
-	k := hex.EncodeToString(key)
-	m.receptionMu.Lock()
-	defer m.receptionMu.Unlock()
-	if m.receptionFull[k] {
-		return false
-	}
-	m.receptionFull[k] = true
-	return true
-}
-
 // receptionWindow returns the reception state for (key, source node),
-// creating it on first use; ok is false when the key holds no window for
-// source and already holds [maxGroupSendersPerKey].
+// creating it on first use; nil when the key holds no window for source and
+// already holds [maxGroupSendersPerKey], and firstRefusal is true for the
+// first sender it refuses so, until the key's state is dropped
+// (forgetUnreferenced).
 //
 // matter.js keeps one reception state per operational key and source node
 // without a bound (packages/protocol/src/groups/MessagingState.ts:19,
@@ -480,22 +467,22 @@ func (m *Manager) firstRefusal(key []byte) bool {
 // packages/protocol/src/groups/FabricGroups.ts:207-225
 // (#forgetUnreferencedReceptionState). Pinned by
 // TestReceptionStateTeardownParity (review 2026-11 W2-sec-05).
-func (m *Manager) receptionWindow(key []byte, source uint64) (*mrp.Window, bool) {
-	k := hex.EncodeToString(key)
+func (m *Manager) receptionWindow(key opKey, source uint64) (w *mrp.Window, firstRefusal bool) {
 	m.receptionMu.Lock()
 	defer m.receptionMu.Unlock()
-	perKey, ok := m.reception[k]
+	r, ok := m.reception[key]
 	if !ok {
-		perKey = make(map[uint64]*mrp.Window)
-		m.reception[k] = perKey
+		r = &keyReception{windows: make(map[uint64]*mrp.Window)}
+		m.reception[key] = r
 	}
-	w, ok := perKey[source]
-	if !ok {
-		if len(perKey) >= maxGroupSendersPerKey {
-			return nil, false
-		}
-		w = mrp.NewWindowEncryptedRollover()
-		perKey[source] = w
+	if w, ok := r.windows[source]; ok {
+		return w, false
 	}
-	return w, true
+	if len(r.windows) >= maxGroupSendersPerKey {
+		firstRefusal, r.full = !r.full, true
+		return nil, firstRefusal
+	}
+	w = mrp.NewWindowEncryptedRollover()
+	r.windows[source] = w
+	return w, false
 }

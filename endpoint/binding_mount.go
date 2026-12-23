@@ -33,7 +33,7 @@ const bindingClusterID datatype.ClusterID = 0x001E
 // nothing; an endpoint listing none it defines is not judged.
 func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype.ClusterID) bool {
 	l := deviceTypeLookups()
-	conds := map[string]bool{}
+	conds := nameSet{}
 	known := false
 	for _, id := range deviceTypes {
 		dt, ok := schema.DeviceTypeDefinitionOf(id)
@@ -41,34 +41,24 @@ func baseMandatesBinding(deviceTypes []datatype.DeviceTypeID, clients []datatype
 			continue
 		}
 		known = true
-		switch dt.Classification {
-		case schema.DeviceClassNode:
-			conds[condNode] = true
-		case schema.DeviceClassApplication:
-			conds[condApp] = true
-		case schema.DeviceClassSimple:
-			conds[condApp], conds[condSimple] = true, true
-		case schema.DeviceClassDynamic:
-			conds[condApp], conds[condDynamic] = true, true
-		default:
-		}
+		conds.add(classConditions(dt)...)
 	}
 	if !known {
 		return false
 	}
 	for _, c := range clients {
 		if l.m.classification(c) == schema.ClusterClassApplication && l.m.bindable(c) {
-			conds[condClient] = true
+			conds.add(schema.ConditionClient)
 		}
 	}
 	for _, base := range l.m.base {
-		all, _ := l.knownNames(base, 0, false)
+		known := l.known(reqScope{dt: base})
 		for i := range base.Requirements {
 			r := &base.Requirements[i]
 			if r.Element != schema.RequirementServerCluster || !r.Referent.Resolved || r.Referent.ID != uint32(bindingClusterID) {
 				continue
 			}
-			if l.requirementApplicability(r, conds, all) == schema.ApplicabilityMandatory {
+			if l.requirementApplicability(r, conds, known) == schema.ApplicabilityMandatory {
 				return true
 			}
 		}

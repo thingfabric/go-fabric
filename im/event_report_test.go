@@ -672,7 +672,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 		EventID:  0x01,
 		Payload:  uint8(1),
 	})
-	got := buildEventReports(nil, log, nil)
+	got := buildEventReports(nil, log, 0)
 	if got != nil {
 		t.Errorf("expected nil for empty paths, got %v", got)
 	}
@@ -701,7 +701,7 @@ func TestBuildEventReports_OneEvent(t *testing.T) {
 			Event: 0x02, HasEvent: true,
 		},
 	}
-	got := buildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, 0)
 	if len(got) != 1 {
 		t.Fatalf("expected 1 EventReport, got %d", len(got))
 	}
@@ -749,7 +749,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 		{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 		{Endpoint: 2, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x01, HasEvent: true},
 	}
-	got := buildEventReports(paths, log, nil)
+	got := buildEventReports(paths, log, 0)
 	if len(got) != 4 {
 		t.Fatalf("expected 4 EventReports, got %d", len(got))
 	}

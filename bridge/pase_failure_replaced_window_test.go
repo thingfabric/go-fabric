@@ -138,7 +138,7 @@ func TestPaseFailureOfAReplacedWindowInFlight(t *testing.T) {
 				done := make(chan struct{})
 				go func() {
 					defer close(done)
-					_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, old.ExchangeID, false, 0), nil)
+					_ = r.b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: scHdr(), proto: scProto(mrp.SCOpcodePake1, old.ExchangeID, false, 0)}, nil)
 				}()
 				<-h.entered
 				c.replace(t, r)

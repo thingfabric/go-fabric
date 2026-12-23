@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // answerReportChunks does what a real controller does with each
@@ -55,7 +56,7 @@ func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 			}
 			opcodes <- rproto.Opcode
 			if rproto.Opcode == im.OpcodeReportData {
-				b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+				b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 			}
 		}
 	}()
@@ -129,7 +130,9 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", op, im.OpcodeReportData)
@@ -175,7 +178,9 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		}
 
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
 		if err != nil {
@@ -187,7 +192,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 		if n := mgr.Active(); n != 1 {
 			t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
 		}
-		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, contract.StatusInvalidSubscription)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: chunkHdr.SessionID, ExchangeID: chunk.ExchangeID, Initiator: chunk.Initiator}, contract.StatusInvalidSubscription)
 
 		if err := <-done; !errors.Is(err, errChunkRejected) {
 			t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)
@@ -264,7 +269,9 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 
 		// Must still be ReportData (suppressed to zero AttributeReports) then
 		// SubscribeResponse — NOT StatusResponse(InvalidAction). If

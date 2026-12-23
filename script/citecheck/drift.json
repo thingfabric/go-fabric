@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 975,
+    "line": 972,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1021,
+    "line": 1018,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1240,
+    "line": 1237,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -108,7 +108,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 330,
+    "line": 359,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 671,
+    "line": 579,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 753,
+    "line": 662,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -321,22 +321,12 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 34,
+    "line": 35,
     "citation": "InteractionServer.ts:1022-1027",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "identifier": "InvokeRequest",
     "nearest": 977,
     "occurrences": 2
-  },
-  {
-    "file": "client/interaction/server.go",
-    "line": 376,
-    "citation": "AttributeReadResponse.ts:160-162",
-    "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
-    "at": "effbe2151",
-    "identifier": "UnsupportedNode",
-    "nearest": 206,
-    "occurrences": 1
   },
   {
     "file": "client/interaction/server_test.go",
@@ -415,7 +405,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 933,
+    "line": 955,
     "citation": "GroupKeyManagementServer.ts:236",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -425,7 +415,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1417,
+    "line": 1425,
     "citation": "GroupKeyManagementServer.ts:240",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "effbe2151",
@@ -454,7 +444,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 583,
+    "line": 545,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -464,7 +454,7 @@
   },
   {
     "file": "cluster/core/groupcast_parity_matterjs_test.go",
-    "line": 270,
+    "line": 273,
     "citation": "GroupcastServer.ts:265-268",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -474,7 +464,7 @@
   },
   {
     "file": "cluster/core/icd_management.go",
-    "line": 972,
+    "line": 950,
     "citation": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590",
     "resolved": "packages/node/src/behaviors/icd-management/IcdManagementServer.ts",
     "at": "effbe2151",
@@ -514,7 +504,7 @@
   },
   {
     "file": "cluster/core/ota_provider_test.go",
-    "line": 314,
+    "line": 362,
     "citation": "SoftwareUpdateManager.ts:1863-1896",
     "resolved": "packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts",
     "at": "effbe2151",
@@ -748,7 +738,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 476,
+    "line": 466,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -795,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 805,
+    "line": 816,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -825,7 +815,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 905,
+    "line": 944,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -930,7 +920,7 @@
   },
   {
     "file": "groups/groupcast_test.go",
-    "line": 418,
+    "line": 428,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -940,7 +930,7 @@
   },
   {
     "file": "groups/groups_parity_matterjs_test.go",
-    "line": 170,
+    "line": 169,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -970,7 +960,7 @@
   },
   {
     "file": "groups/reception_replay_test.go",
-    "line": 234,
+    "line": 238,
     "citation": "GroupSession.ts:432-434",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -1020,7 +1010,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 585,
+    "line": 587,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1118,7 +1108,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 836,
+    "line": 835,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",
@@ -1138,7 +1128,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1205,
+    "line": 1103,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1188,7 +1178,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 541,
+    "line": 530,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",

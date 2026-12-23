@@ -68,23 +68,6 @@ const defaultSupportedOperatingModes = lockdef.OperatingModesAlwaysSet | lockdef
 // initialize, refuses.
 var ErrConfig = errors.New("lock: configuration outside the cluster's model")
 
-// LockOperationEvent is the cluster-native payload for the DoorLock
-// LockOperation event (id 0x02, priority critical) per Matter §5.2.11.3
-// of a server without the User feature. Field set mirrors matter.js
-// door-lock-cluster.element.ts:181-195; UserIndex, FabricIndex and
-// SourceNode are nullable (nil pointer → TLV null). The Credentials field
-// ([USR]-gated) is omitted entirely. A server with USR emits the
-// generated [lockdef.LockOperationEvent], which carries it.
-//
-//nolint:revive // LockOperationEvent mirrors the Matter event name verbatim.
-type LockOperationEvent struct {
-	LockOperationType uint8
-	OperationSource   uint8
-	UserIndex         *uint16
-	FabricIndex       *datatype.FabricIndex
-	SourceNode        *datatype.NodeID
-}
-
 var errUnknownCommand = errors.New("lock: unknown command")
 
 // Actuation is matter.js's DoorLockBaseServer.Actuation
@@ -1320,11 +1303,11 @@ func (s *DoorLockServer) emitLockOperationLocked(ctx context.Context, opType loc
 	})
 }
 
-// lockOperationPayload is the LockOperation payload: the generated event
-// with Credentials for a server with USR, [LockOperationEvent] without.
+// lockOperationPayload is the LockOperation payload: Credentials
+// only for a server with USR.
 func (s *DoorLockServer) lockOperationPayload(opType lockdef.LockOperationTypeEnum, source lockdef.OperationSourceEnum,
 	userIndex *uint16, fabricIndex datatype.FabricIndex, sourceNode *datatype.NodeID, credentials []lockdef.CredentialStruct, remote bool,
-) any {
+) lockdef.LockOperationEvent {
 	var fabric *datatype.FabricIndex
 	if remote && fabricIndex != 0 {
 		fabric = &fabricIndex
@@ -1333,17 +1316,14 @@ func (s *DoorLockServer) lockOperationPayload(opType lockdef.LockOperationTypeEn
 	if remote && sourceNode != nil && *sourceNode != 0 {
 		node = sourceNode
 	}
-	if !s.usr {
-		return LockOperationEvent{
-			LockOperationType: uint8(opType), OperationSource: uint8(source),
-			UserIndex: userIndex, FabricIndex: fabric, SourceNode: node,
-		}
-	}
-	return lockdef.LockOperationEvent{
+	event := lockdef.LockOperationEvent{
 		LockOperationType: opType, OperationSource: source,
 		UserIndex: nullable(userIndex), FabricIndex: nullable(fabric), SourceNode: nullable(node),
-		Credentials: credentialsField(credentials),
 	}
+	if s.usr {
+		event.Credentials = credentialsField(credentials)
+	}
+	return event
 }
 
 // emitLockOperationErrorLocked mirrors matter.js DoorLockServer.ts:1303-1320

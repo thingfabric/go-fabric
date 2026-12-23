@@ -96,7 +96,9 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
 		}
@@ -180,7 +182,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 		}
 		recovered := func() (p any) {
 			defer func() { p = recover() }()
-			_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+			_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
 			return nil
 		}()
 		if recovered == nil {

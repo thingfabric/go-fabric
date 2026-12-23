@@ -7,7 +7,9 @@
 // The device's access check (endpoint's TopologyDispatcher.CheckACL) and
 // the controller's link operation (controller/link) both decide with it,
 // so a controller's judgement that a grant covers a link cannot disagree
-// with what a device of this module enforces.
+// with what a device of this module enforces. [SubjectOfSession] states the
+// subject a session's requests act for, on the bridge's own sessions and on
+// the client stack's alike.
 package aclrule
 
 import (

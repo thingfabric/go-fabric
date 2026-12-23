@@ -41,7 +41,7 @@ func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: BasicCommissioningInfo: ok=false", tc.name)
 		}
-		info := v.(core.BasicCommissioningInfoStruct)
+		info := v.(gencommdef.BasicCommissioningInfo)
 		if info.FailSafeExpiryLengthSeconds != tc.wantExpiry || info.MaxCumulativeFailsafeSeconds != tc.wantCumul {
 			t.Errorf("%s: BasicCommissioningInfo = %d/%d, want %d/%d", tc.name,
 				info.FailSafeExpiryLengthSeconds, info.MaxCumulativeFailsafeSeconds, tc.wantExpiry, tc.wantCumul)

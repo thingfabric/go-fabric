@@ -17,7 +17,7 @@ import (
 )
 
 // missLookup is a session lookup that knows no session.
-type missLookup struct{}
+type missLookup struct{ *OperationalSessionLookup }
 
 func (*missLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 
@@ -60,7 +60,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 		return b.aclLister == endpoint.ACLLister(acl) && b.sessions == SessionLookup(lookup) &&
 			b.sessionRegistry == SessionRegistry(reg) && b.ackTracker == tracker &&
 			b.subManager == subs && b.caseProvider == CaseHandlerProvider(provider) &&
-			b.registryCloseStop != nil && b.caseEvictStop != nil
+			b.registryClose.stop != nil && b.caseEvictStop != nil
 	}
 	attempts := []struct {
 		name   string

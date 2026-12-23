@@ -226,13 +226,13 @@ func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 	}
 	const sid, xid = datatype.SessionID(0x0101), datatype.ExchangeID(0x0202)
 	newEx := func(responder bool) *initiatedSecureExchange {
-		return &initiatedSecureExchange{b: b, sessionID: sid, exchangeID: xid, responder: responder, in: make(chan receivedMessage, 4), done: make(chan struct{})}
+		return &initiatedSecureExchange{b: b, sessionID: sid, exchangeID: xid, responder: responder, in: make(chan bdx.Message, 4), done: make(chan struct{})}
 	}
 	opened, answered := newEx(false), newEx(true)
 	b.bdx.exchanges.Store(opened.key(), opened)
 	b.bdx.exchanges.Store(answered.key(), answered)
 	handshake := &initiatedExchange{ch: make(chan initiatedMessage, 4)}
-	b.resumption.handshakes.Store(HandshakeKey{InitiatorNodeID: 0x77, ExchangeID: xid}, handshake)
+	b.initiations.handshakes.Store(HandshakeKey{InitiatorNodeID: 0x77, ExchangeID: xid}, handshake)
 
 	read := message.ProtocolHeader{ExchangeID: xid, ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest}
 	asInitiator, asResponder := read, read
@@ -293,10 +293,10 @@ func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		now := time.Now()
-		tr := newOutboundReliableTracker(nil, nil)
-		tr.Track(7, r.sid, r.peerXID, []byte{0x00}, r.peer.addr, now)
+		tr := newTestTracker(nil, nil)
+		tr.Track(7, r.sid, r.peerXID, []byte{0x00}, routeOf(r.peer.addr), now)
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 		}
 		tr.mu.Unlock()
@@ -313,10 +313,10 @@ func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		now := time.Now()
-		tr := newOutboundReliableTracker(nil, nil)
-		_ = tr.trackKickable(7, r.sid, r.peerXID, true, []byte{0x00}, r.peer.addr, now, 0, nil)
+		tr := newTestTracker(nil, nil)
+		_ = tr.trackKickable(7, r.sid, r.peerXID, true, []byte{0x00}, routeOf(r.peer.addr), now, 0, nil)
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 		}
 		tr.mu.Unlock()
@@ -392,7 +392,7 @@ func TestSendRacingTheSessionCloseLeavesNoEntry(t *testing.T) {
 			return nil, false // closed right after it
 		}))
 		const sid = datatype.SessionID(0x0505)
-		ex := &initiatedSecureExchange{b: b, sessionID: sid, addr: loopbackSrc(), session: sess, exchangeID: 0x0606, in: make(chan receivedMessage, 1), done: make(chan struct{})}
+		ex := &initiatedSecureExchange{b: b, sessionID: sid, addr: loopbackSrc(), session: sess, exchangeID: 0x0606, in: make(chan bdx.Message, 1), done: make(chan struct{})}
 		if err := ex.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
 			t.Fatalf("Send across its session's close: %v, want ErrExchangeClosed", err)
 		}

@@ -194,13 +194,12 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // observers are not throttled (Events.ts:269-296, the throttle is its
 // `online` view); on the wire the "Q" attributes follow their quieter
 // rules (ServerBehaviorBacking.ts:256-264) — a quieter report it defers
-// carries the origin of the last change before it — and the rest go at
+// carries the origin of the attribute's last change before it — and the rest go at
 // once. tx is the host set the change is a part of (internal/changetx),
 // nil outside one: inside one it is told when the set closes tx, the
 // throttles after it. ctx is the change's context: the listeners and the
 // quieters' reports see it.
 func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
-	s.cause.Store(uint32(origin))
 	var all, quiet, plain []datatype.AttributeID
 	add := func(id datatype.AttributeID, changed, isQuiet bool) {
 		if !changed || !s.inst.Serves(id) {
@@ -233,7 +232,9 @@ func (s *ColorControlServer) report(ctx context.Context, tx *changetx.Tx, origin
 	tx = changetx.Or(tx, &s.changes)
 	tx.ChangedFrom(ctx, origin, all...)
 	for _, id := range quiet {
-		tx.After(func() { s.quiet[id].Changed(ctx, false, false) })
+		q := s.quiet[id]
+		q.origin.Store(uint32(origin))
+		tx.After(func() { q.Changed(ctx, false, false) })
 	}
 	tx.ReportFrom(ctx, origin, plain...)
 }

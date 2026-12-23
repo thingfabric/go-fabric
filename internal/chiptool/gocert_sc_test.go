@@ -619,7 +619,7 @@ func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 	if err := st.SetGroupKeyMapping(th.ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: groupID, GroupKeySetID: groupKeySetID}); err != nil {
 		return err
 	}
-	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: groupmsg.PolicyIanaAddr}); err != nil {
+	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: uint8(groupcast.MulticastAddrPolicyIanaAddr)}); err != nil {
 		return err
 	}
 	m, err := groupmsg.NewManager(st, th.log)

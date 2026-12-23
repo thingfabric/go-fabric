@@ -77,11 +77,11 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 				}
 				r.b.attachSharedCaseHandler(establishedSuccessHandler{sid: sid})
 				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+				if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma1: %v", err)
 				}
 				hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+				if err := r.b.dispatchSecureChannel(inbound{src: routeOf(r.peer.LocalAddr()), hdr: hdr, proto: proto}, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma3: %v", err)
 				}
 				check(t, ring, want)
@@ -102,7 +102,7 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 				hdr := scHdr()
 				hdr.SessionID = sid
 				body := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
-				if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), body); err != nil {
+				if err := b.dispatchSecureChannel(inbound{src: loopbackSrc(), hdr: hdr, proto: scProto(mrp.SCOpcodeStatusReport, 3, false, 0)}, body); err != nil {
 					t.Fatalf("CloseSession: %v", err)
 				}
 				check(t, ring, want)
@@ -120,7 +120,7 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 					b.sessions = table
 					b.mu.Unlock()
 				}
-				b.evictSession(sid, &connRoute{})
+				b.evictSession(sid, &connRoute{conn: &fakeConn{}})
 				check(t, ring, want)
 			})
 		})

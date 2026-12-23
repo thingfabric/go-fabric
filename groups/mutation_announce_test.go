@@ -58,13 +58,15 @@ func TestMutationsAnnounceWhatTheyApplied(t *testing.T) {
 	t.Parallel()
 	const fabric, group = datatype.FabricIndex(1), datatype.GroupID(0x0101)
 	ctx := context.Background()
-	policy := DefaultMcastAddrPolicy ^ 1
+	policy := defaultMcastAddrPolicy ^ 1
 	join := func(m *Manager) error { return m.AddEndpointForGroup(ctx, fabric, group, 3, nil) }
 	leave := func(m *Manager) error {
 		_, err := m.RemoveEndpoint(ctx, fabric, 3, group, false)
 		return err
 	}
-	setProps := func(m *Manager) error { return m.SetGroupProperties(ctx, fabric, group, &policy, nil) }
+	setProps := func(m *Manager) error {
+		return m.UpdateGroupProperties(ctx, fabric, group, func(p *GroupProperties) { p.McastAddrPolicy = policy })
+	}
 	dropProps := func(m *Manager) error { return m.RemoveGroupProperties(ctx, fabric, group) }
 
 	type told struct{ memberships, tables, groupcast int }
@@ -74,24 +76,26 @@ func TestMutationsAnnounceWhatTheyApplied(t *testing.T) {
 		refuse string
 		want   told
 	}{
-		"join a new group":                      {do: join, want: told{1, 1, 1}},
-		"join a new group, refused":             {do: join, refuse: "write table"},
-		"join again":                            {before: []func(*Manager) error{join}, do: join, want: told{0, 1, 1}},
-		"leave":                                 {before: []func(*Manager) error{join}, do: leave, want: told{1, 1, 1}},
-		"leave, refused":                        {before: []func(*Manager) error{join}, do: leave, refuse: "remove table"},
-		"leave with properties":                 {before: []func(*Manager) error{join, setProps}, do: leave, want: told{1, 1, 1}},
-		"leave, the properties refused":         {before: []func(*Manager) error{join, setProps}, do: leave, refuse: "remove props", want: told{1, 1, 1}},
-		"leave a group it is not in":            {do: leave},
-		"set a policy":                          {before: []func(*Manager) error{join}, do: setProps, want: told{1, 0, 1}},
-		"set a policy without members":          {do: setProps, want: told{0, 0, 1}},
-		"set a policy, refused":                 {before: []func(*Manager) error{join}, do: setProps, refuse: "write props"},
-		"set the same policy":                   {before: []func(*Manager) error{setProps}, do: setProps},
-		"drop the properties":                   {before: []func(*Manager) error{join, setProps}, do: dropProps, want: told{1, 0, 1}},
-		"drop the properties, refused":          {before: []func(*Manager) error{join, setProps}, do: dropProps, refuse: "remove props"},
-		"drop properties there are none of":     {before: []func(*Manager) error{join}, do: dropProps},
-		"reload":                                {do: func(m *Manager) error { return m.Reload(ctx, fabric) }, want: told{0, 0, 1}},
-		"a fabric the store does not have":      {do: func(m *Manager) error { return m.AddEndpointForGroup(ctx, 9, group, 3, nil) }},
-		"properties of a fabric it has not got": {do: func(m *Manager) error { return m.SetGroupProperties(ctx, 9, group, &policy, nil) }},
+		"join a new group":                  {do: join, want: told{1, 1, 1}},
+		"join a new group, refused":         {do: join, refuse: "write table"},
+		"join again":                        {before: []func(*Manager) error{join}, do: join, want: told{0, 1, 1}},
+		"leave":                             {before: []func(*Manager) error{join}, do: leave, want: told{1, 1, 1}},
+		"leave, refused":                    {before: []func(*Manager) error{join}, do: leave, refuse: "remove table"},
+		"leave with properties":             {before: []func(*Manager) error{join, setProps}, do: leave, want: told{1, 1, 1}},
+		"leave, the properties refused":     {before: []func(*Manager) error{join, setProps}, do: leave, refuse: "remove props", want: told{1, 1, 1}},
+		"leave a group it is not in":        {do: leave},
+		"set a policy":                      {before: []func(*Manager) error{join}, do: setProps, want: told{1, 0, 1}},
+		"set a policy without members":      {do: setProps, want: told{0, 0, 1}},
+		"set a policy, refused":             {before: []func(*Manager) error{join}, do: setProps, refuse: "write props"},
+		"set the same policy":               {before: []func(*Manager) error{setProps}, do: setProps},
+		"drop the properties":               {before: []func(*Manager) error{join, setProps}, do: dropProps, want: told{1, 0, 1}},
+		"drop the properties, refused":      {before: []func(*Manager) error{join, setProps}, do: dropProps, refuse: "remove props"},
+		"drop properties there are none of": {before: []func(*Manager) error{join}, do: dropProps},
+		"reload":                            {do: func(m *Manager) error { return m.Reload(ctx, fabric) }, want: told{0, 0, 1}},
+		"a fabric the store does not have":  {do: func(m *Manager) error { return m.AddEndpointForGroup(ctx, 9, group, 3, nil) }},
+		"properties of a fabric it has not got": {do: func(m *Manager) error {
+			return m.UpdateGroupProperties(ctx, 9, group, func(p *GroupProperties) { p.McastAddrPolicy = policy })
+		}},
 	} {
 		_, mem := newTestManager(t)
 		st := &refusingStore{memStore: mem}

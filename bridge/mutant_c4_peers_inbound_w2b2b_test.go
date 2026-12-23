@@ -12,9 +12,9 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/datatype"
@@ -57,10 +57,8 @@ func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeI
 
 // withInitiatorW2B2b wires p and a resolver into b.
 func withInitiatorW2B2b(b *Bridge, p *countingProviderW2B2b) {
-	b.resumption.mu.Lock()
-	b.resumption.caseInitiator = p.provide
-	b.resumption.resolver = resolverW2B2b{}
-	b.resumption.mu.Unlock()
+	b.AttachCaseInitiatorProvider(p.provide)
+	b.AttachOperationalResolver(resolverW2B2b{})
 }
 
 // TestConnectPeerFailureIsNotAFabricUpdateW2B2b: a CASE that fails on its
@@ -148,7 +146,7 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 		block := &peerBlockList{peers: map[peerKey]struct{}{}}
 		b.AttachSessionRegistry(&blockingRegistryW2B2b{block: block, k: k, sid: paseTestSessionID})
 		c := &refusingConnW2B2b{}
-		b.routes.storePeer(paseTestSessionID, net.Addr(&connRoute{conn: c}))
+		b.routes.storePeer(paseTestSessionID, &connRoute{conn: c})
 
 		rec := subscription.PeerSubscription{
 			SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60, MaxInterval: 60,
@@ -265,6 +263,7 @@ func TestBDXGateLeavesOtherProtocolsW2B2b(t *testing.T) {
 		if !b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
 			t.Fatal("a BDX message with vendor id 0 stated was not taken by the BDX responder")
 		}
+		synctest.Wait() // the responder runs on its own goroutine
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.n != 1 {

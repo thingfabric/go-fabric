@@ -6,7 +6,6 @@ package im
 import (
 	"context"
 	"math"
-	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -14,19 +13,22 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WildcardPathFlags bits of an AttributePathIB (Matter Core §8.9.2.5): each
+// WildcardPathFlags is the bitmap of an AttributePathIB (Matter Core §8.9.2.5): each
 // asks a wildcard expansion to skip a class of paths. Mirrors matter.js
 // packages/types/src/globals/WildcardPathFlags.ts:18-58 (bit 3 is
 // doNotUse).
+type WildcardPathFlags uint32
+
+// The bits of [WildcardPathFlags].
 const (
-	WildcardSkipRootNode                 uint32 = 1 << 0
-	WildcardSkipGlobalAttributes         uint32 = 1 << 1
-	WildcardSkipAttributeList            uint32 = 1 << 2
-	WildcardSkipCommandLists             uint32 = 1 << 4
-	WildcardSkipCustomElements           uint32 = 1 << 5
-	WildcardSkipFixedAttributes          uint32 = 1 << 6
-	WildcardSkipChangesOmittedAttributes uint32 = 1 << 7
-	WildcardSkipDiagnosticsClusters      uint32 = 1 << 8
+	WildcardSkipRootNode                 WildcardPathFlags = 1 << 0
+	WildcardSkipGlobalAttributes         WildcardPathFlags = 1 << 1
+	WildcardSkipAttributeList            WildcardPathFlags = 1 << 2
+	WildcardSkipCommandLists             WildcardPathFlags = 1 << 4
+	WildcardSkipCustomElements           WildcardPathFlags = 1 << 5
+	WildcardSkipFixedAttributes          WildcardPathFlags = 1 << 6
+	WildcardSkipChangesOmittedAttributes WildcardPathFlags = 1 << 7
+	WildcardSkipDiagnosticsClusters      WildcardPathFlags = 1 << 8
 )
 
 // The global attribute ids a WildcardPathFlags filter names.
@@ -96,7 +98,7 @@ func WildcardPathFlagsSkip(ctx context.Context, d Dispatcher, subject contract.S
 // wildcardFilter is what the WildcardPathFlags of one request path leave out;
 // without flags, nothing.
 type wildcardFilter struct {
-	flags     uint32
+	flags     WildcardPathFlags
 	qualities ElementQualities
 }
 
@@ -116,7 +118,7 @@ func wildcardFilterOf(ctx context.Context, d Dispatcher, subject contract.Subjec
 }
 
 // configurationVersion is the root endpoint's BasicInformation
-// ConfigurationVersion as subject reads it, 0 when it does not.
+// ConfigurationVersion, a uint32, as subject reads it, 0 when it does not.
 func configurationVersion(ctx context.Context, d Dispatcher, subject contract.Subject) uint32 {
 	results := d.Read(ctx, subject, ConcreteAttributePath{
 		Cluster: basicInformationCluster, Attribute: basicInfoConfigurationVersionAttr,
@@ -125,18 +127,8 @@ func configurationVersion(ctx context.Context, d Dispatcher, subject contract.Su
 	if len(results) == 0 || results[0].Status != contract.StatusSuccess {
 		return 0
 	}
-	version := reflect.ValueOf(results[0].Value.Value)
-	var v uint64
-	switch {
-	case version.CanUint():
-		v = version.Uint()
-	case version.CanInt() && version.Int() > 0:
-		v = uint64(version.Int()) //nolint:gosec // positive
-	}
-	if v > math.MaxUint32 {
-		return 0
-	}
-	return uint32(v)
+	version, _ := results[0].Value.Value.(uint32)
+	return version
 }
 
 // skips reports whether the filter leaves the concrete path p out.
@@ -148,7 +140,7 @@ func (f wildcardFilter) skips(p ConcreteAttributePath) bool {
 
 // wildcardSkip is the class of paths one flag skips.
 type wildcardSkip struct {
-	flag   uint32
+	flag   WildcardPathFlags
 	covers func(q ElementQualities, p ConcreteAttributePath) bool
 }
 

@@ -5,20 +5,17 @@ package bridge
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/secure/channel"
-	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
-	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -105,17 +102,6 @@ func TestPaseAdapter_MalformedPake3Errors(t *testing.T) {
 	}
 }
 
-// TestCaseAdapter_Sigma2ResumeNotImplemented — ProcessSigma2Resume
-// always returns a non-nil error regardless of payload.
-func TestCaseAdapter_Sigma2ResumeNotImplemented(t *testing.T) {
-	t.Parallel()
-	a := NewCaseAdapter(CaseConfig{})
-	_, err := a.ProcessSigma2Resume([]byte{})
-	if err == nil {
-		t.Fatal("expected non-nil error from ProcessSigma2Resume")
-	}
-}
-
 // --- PaseAdapter callback tests ---
 
 // paseRoundTrip is a test helper that runs a full PASE exchange
@@ -147,9 +133,7 @@ func paseHandshakeToPake3(t *testing.T, a *PaseAdapter) []byte {
 	//    can build a response. Wire up a deterministic random source
 	//    so the captured response bytes are stable across reruns.
 	a.setPBKDFParams(uint32(iterations), salt, 1)
-	a.cfg.random = func() [spake2.PBKDFRandomSize]byte {
-		return [spake2.PBKDFRandomSize]byte{0x11}
-	}
+	a.rand = fixedRandom{0x11}
 
 	// 2. Build a synthetic PBKDFParamRequest and run it through the
 	//    adapter. Use a fixed initiator-random so the test stays
@@ -375,76 +359,6 @@ func TestCaseAdapter_NoCallbackOnError(t *testing.T) {
 	}
 }
 
-// --- OperationalSessionLookup tests ---
-
-// bridgeNoopResumptionStore satisfies operational.ResumptionStore with
-// no-op methods for bridge-package tests that never exercise resumption.
-type bridgeNoopResumptionStore struct{}
-
-func (bridgeNoopResumptionStore) UpsertResumption(_ context.Context, _ mstore.ResumptionRecord) error {
-	return nil
-}
-
-func (bridgeNoopResumptionStore) GetResumptionByID(_ context.Context, _ []byte) (mstore.ResumptionRecord, error) {
-	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-}
-
-func (bridgeNoopResumptionStore) GetResumptionByPeer(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) (mstore.ResumptionRecord, error) {
-	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-}
-
-func (bridgeNoopResumptionStore) RemoveResumption(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
-	return nil
-}
-
-// TestOperationalSessionLookup_NilReturnsFalse — nil receiver and nil
-// get function both return (nil, false) without panicking.
-func TestOperationalSessionLookup_NilReturnsFalse(t *testing.T) {
-	t.Parallel()
-	// Nil receiver.
-	var nilLookup *OperationalSessionLookup
-	sess, ok := nilLookup.Lookup(42)
-	if ok || sess != nil {
-		t.Fatal("nil receiver: expected (nil, false)")
-	}
-	// The zero adapter, not built by the constructor.
-	sess, ok = (&OperationalSessionLookup{}).Lookup(42)
-	if ok || sess != nil {
-		t.Fatal("zero adapter: expected (nil, false)")
-	}
-}
-
-// TestOperationalSessionLookup_DelegatesToFn — wraps a stub get
-// function and verifies the adapter routes calls correctly.
-func TestOperationalSessionLookup_DelegatesToFn(t *testing.T) {
-	t.Parallel()
-	// Build a real Session so the pointer comparison is meaningful.
-	want, err := channel.New(channel.Config{
-		EncryptKey:  make([]byte, 16),
-		DecryptKey:  make([]byte, 16),
-		LocalNodeID: 1,
-		PeerNodeID:  2,
-	})
-	if err != nil {
-		t.Fatalf("channel.New: %v", err)
-	}
-	get := func(id datatype.SessionID) (*channel.Session, bool) {
-		if id == 42 {
-			return want, true
-		}
-		return nil, false
-	}
-	l := mustSessionLookup(t, get, noDescriptor, SessionResolvers{})
-	got, ok := l.Lookup(42)
-	if !ok || got != want {
-		t.Fatalf("Lookup(42) = (%v, %v), want (%v, true)", got, ok, want)
-	}
-	got, ok = l.Lookup(43)
-	if ok || got != nil {
-		t.Fatalf("Lookup(43) = (%v, %v), want (nil, false)", got, ok)
-	}
-}
-
 // buildBridgeRequestPayload constructs a raw TLV PBKDFParamRequest for
 // bridge handler tests. The tlv package is not imported here so we
 // encode the bytes manually using the Matter §A.7 control-byte
@@ -487,12 +401,6 @@ func buildBridgeRequestPayload(rand32 []byte, sessionID datatype.SessionID, hasP
 	return buf
 }
 
-// fixedRandomSource returns a randomSource-compatible function that
-// always yields the provided 32-byte value.
-func fixedRandomSource(val [spake2.PBKDFRandomSize]byte) func() [spake2.PBKDFRandomSize]byte {
-	return func() [spake2.PBKDFRandomSize]byte { return val }
-}
-
 // TestPaseAdapter_PBKDFMalformedRequestErrors — PBKDF parameters +
 // empty payload must produce a non-nil decode-wrapping error.
 func TestPaseAdapter_PBKDFMalformedRequestErrors(t *testing.T) {
@@ -526,7 +434,7 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithoutParams(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(iterations, salt, datatype.SessionID(respSessID))
-	a.cfg.random = fixedRandomSource(fixed32)
+	a.rand = fixedRandom(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], datatype.SessionID(initSessID), false)
 	opcode, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -575,7 +483,7 @@ func TestPaseAdapter_PBKDFRequestHappyPathWithParams(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(1000, []byte("salt-16-bytes!!!"), 5)
-	a.cfg.random = fixedRandomSource(fixed32)
+	a.rand = fixedRandom(fixed32)
 
 	payload := buildBridgeRequestPayload(initRand[:], 99, true)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -606,7 +514,7 @@ func TestPaseAdapter_PBKDFRandomSourceOverride(t *testing.T) {
 
 	a := newPaseAdapterOn(nil)
 	a.setPBKDFParams(2000, []byte("another-16-byte!"), 9)
-	a.cfg.random = fixedRandomSource(known)
+	a.rand = fixedRandom(known)
 
 	payload := buildBridgeRequestPayload(initRand[:], 11, false)
 	_, respBytes, err := replyParts(a.ProcessPBKDFParamRequest(payload))
@@ -638,7 +546,8 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 		initRand[i] = byte(i + 0x40)
 	}
 
-	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2, random: fixedRandomSource(fixed32)})
+	a := NewPaseAdapter(PaseConfig{Iterations: 1000, Salt: salt, SessionID: 2})
+	a.rand = fixedRandom(fixed32)
 
 	// The host's slice changes after the adapter was made.
 	for i := range salt {
@@ -659,39 +568,6 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 	}
 	if !bytes.Equal(resp.Parameters.Salt, wantSalt) {
 		t.Fatalf("Salt = %x, want %x (defensive copy broken)", resp.Parameters.Salt, wantSalt)
-	}
-}
-
-// TestOperationalSessionLookup_ManagerIntegration — opens a real PASE
-// session via operational.Manager and verifies Lookup can retrieve it.
-func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
-	t.Parallel()
-	mgr := operational.NewManager()
-	secret := make([]byte, 16)
-	for i := range secret {
-		secret[i] = byte(i + 1)
-	}
-	entry, err := openPaseFresh(mgr, 1, 2, 0, secret)
-	if err != nil {
-		t.Fatalf("OpenFromPase: %v", err)
-	}
-
-	l := mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
-		e, lookupErr := mgr.Get(id)
-		if lookupErr != nil {
-			return nil, false
-		}
-		return e.Session(), true
-	}, noDescriptor, SessionResolvers{})
-
-	sess, ok := l.Lookup(entry.SessionID())
-	if !ok || sess == nil {
-		t.Fatalf("Lookup(%d) = (%v, %v), want non-nil session and true", entry.SessionID(), sess, ok)
-	}
-	// Unregistered ID must miss.
-	_, ok = l.Lookup(entry.SessionID() + 1)
-	if ok {
-		t.Fatal("Lookup for unregistered ID must return false")
 	}
 }
 
@@ -798,7 +674,7 @@ func TestPaseAdapter_Pake3FailureClearsVerifier(t *testing.T) {
 	// ProcessPake1 errors otherwise per Matter §4.14.1.2 (Pake1 must
 	// follow PBKDFParamRequest/Response).
 	a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-	a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x33} }
+	a.rand = fixedRandom{0x33}
 	initRand := bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize)
 	if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, initRand)); err != nil {
 		t.Fatalf("ProcessPBKDFParamRequest: %v", err)
@@ -849,9 +725,12 @@ func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			var made, closed atomic.Int32
-			a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &made)})
-			a.cfg.verifierClosed = func(*spake2.Verifier) { closed.Add(1) }
+			var made []*spake2.Verifier
+			factory := newVerifierFactory(t, nil)
+			a := NewPaseAdapter(PaseConfig{Verifier: func(c []byte) *spake2.Verifier {
+				made = append(made, factory(c))
+				return made[len(made)-1]
+			}})
 			a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 			if tc.reach >= paseAwaitPake1 {
 				if _, err := a.ProcessPBKDFParamRequest(freshPBKDFParamRequest(t)); err != nil {
@@ -863,7 +742,7 @@ func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before := made.Load()
+			before := len(made)
 			reply, err := tc.send(a)
 			if !errors.Is(err, errPaseStepOutOfOrder) || reply.Payload != nil {
 				t.Fatalf("reply opcode %#x, err %v; want no reply, errPaseStepOutOfOrder", reply.Opcode, err)
@@ -876,8 +755,8 @@ func TestPaseAdapterTakesEachStepOnce(t *testing.T) {
 					t.Errorf("a %s after the refusal: %v, want errPaseStepOutOfOrder", what, err)
 				}
 			}
-			if made.Load() != before || closed.Load() != before {
-				t.Errorf("verifiers made %d, closed %d; want %d of each", made.Load(), closed.Load(), before)
+			if len(made) != before || slices.ContainsFunc(made, func(v *spake2.Verifier) bool { return !closedVerifier(v) }) {
+				t.Errorf("%d verifiers made, some open; want %d, each closed", len(made), before)
 			}
 			if _, _, err := paseRoundTrip(t, a); err != nil {
 				t.Errorf("the next pairing: %v", err)
@@ -908,29 +787,28 @@ func testPake1(t *testing.T) []byte {
 // The callback still receives the shared secret: it is a copy.
 func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 	t.Parallel()
-	observe := func(a *PaseAdapter) (made, closed *[]*spake2.Verifier) {
-		made, closed = new([]*spake2.Verifier), new([]*spake2.Verifier)
+	observe := func(a *PaseAdapter) (made *[]*spake2.Verifier) {
+		made = new([]*spake2.Verifier)
 		factory := newVerifierFactory(t, nil)
 		a.cfg.Verifier = func(c []byte) *spake2.Verifier {
 			v := factory(c)
 			*made = append(*made, v)
 			return v
 		}
-		a.cfg.verifierClosed = func(v *spake2.Verifier) { *closed = append(*closed, v) }
-		return made, closed
+		return made
 	}
 
 	t.Run("success", func(t *testing.T) {
 		t.Parallel()
 		a := NewPaseAdapter(PaseConfig{})
-		made, closed := observe(a)
+		made := observe(a)
 		var secret []byte
 		a.setOnEstablished(func(est PaseEstablished) error { secret = est.SharedSecret; return nil })
 		if _, _, err := paseRoundTrip(t, a); err != nil {
 			t.Fatal(err)
 		}
-		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
+		if len(*made) != 1 || !closedVerifier((*made)[0]) {
+			t.Fatalf("%d verifiers made; want one, closed", len(*made))
 		}
 		if (*made)[0].SharedSecret() != nil {
 			t.Fatal("the verifier still yields Ke after the handshake ended")
@@ -943,21 +821,21 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 	t.Run("refused Pake3", func(t *testing.T) {
 		t.Parallel()
 		a := NewPaseAdapter(PaseConfig{})
-		made, closed := observe(a)
+		made := observe(a)
 		pake3 := paseHandshakeToPake3(t, a)
 		pake3[len(pake3)-2] ^= 0xFF // inside cA: the key confirmation fails
 		if _, err := a.ProcessPake3(pake3); err == nil {
 			t.Fatal("a corrupted Pake3 was accepted")
 		}
-		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
+		if len(*made) != 1 || !closedVerifier((*made)[0]) {
+			t.Fatalf("%d verifiers made; want one, closed", len(*made))
 		}
 	})
 
 	t.Run("refused Pake1", func(t *testing.T) {
 		t.Parallel()
 		a := NewPaseAdapter(PaseConfig{})
-		made, closed := observe(a)
+		made := observe(a)
 		a.setPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
 		if _, err := a.ProcessPBKDFParamRequest(buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x44}, spake2.PBKDFRandomSize))); err != nil {
 			t.Fatal(err)
@@ -965,21 +843,21 @@ func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 		if _, err := a.ProcessPake1([]byte{0x15, 0x18}); err == nil {
 			t.Fatal("a malformed Pake1 was accepted")
 		}
-		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
+		if len(*made) != 1 || !closedVerifier((*made)[0]) {
+			t.Fatalf("%d verifiers made; want one, closed", len(*made))
 		}
 	})
 
 	t.Run("ended by another Pake1", func(t *testing.T) {
 		t.Parallel()
 		a := NewPaseAdapter(PaseConfig{})
-		made, closed := observe(a)
+		made := observe(a)
 		_ = paseHandshakeToPake3(t, a) // Pake1 answered, Pake3 not sent
 		if _, err := a.ProcessPake1(testPake1(t)); err == nil {
 			t.Fatal("another Pake1 was accepted")
 		}
-		if len(*made) != 1 || len(*closed) != 1 || (*closed)[0] != (*made)[0] {
-			t.Fatalf("made %d, closed %d verifiers; want the one closed", len(*made), len(*closed))
+		if len(*made) != 1 || !closedVerifier((*made)[0]) {
+			t.Fatalf("%d verifiers made; want one, closed", len(*made))
 		}
 	})
 }
@@ -999,17 +877,7 @@ func TestPaseProviderDropClosesTheVerifier(t *testing.T) {
 	} {
 		t.Run(drop.name, func(t *testing.T) {
 			t.Parallel()
-			var mu sync.Mutex
-			var closed []*spake2.Verifier
-			provider := NewPerExchangePaseProvider(func() *PaseAdapter {
-				a := newPaseAdapterWithVerifier(t)
-				a.cfg.verifierClosed = func(v *spake2.Verifier) {
-					mu.Lock()
-					closed = append(closed, v)
-					mu.Unlock()
-				}
-				return a
-			})
+			provider := NewPerExchangePaseProvider(func() *PaseAdapter { return newPaseAdapterWithVerifier(t) })
 			key := HandshakeKey{InitiatorNodeID: 0x77, ExchangeID: 0x4242}
 			h := provider.Resolve(key)
 			a, ok := h.(*PaseAdapter)
@@ -1017,11 +885,10 @@ func TestPaseProviderDropClosesTheVerifier(t *testing.T) {
 				t.Fatalf("provider resolved %T", h)
 			}
 			_ = paseHandshakeToPake3(t, a) // Pake1 answered: the adapter holds a verifier
+			v := a.verifier
 			drop.do(provider, key)
-			mu.Lock()
-			defer mu.Unlock()
-			if len(closed) != 1 {
-				t.Fatalf("verifiers closed on %s: %d, want 1", drop.name, len(closed))
+			if !closedVerifier(v) {
+				t.Fatalf("%s left the pairing's verifier open", drop.name)
 			}
 		})
 	}

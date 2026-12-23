@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"log/slog"
+	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -14,26 +15,20 @@ import (
 // initiator's StatusReport on the exchange key names: a Success
 // (general and protocol code Success) establishes it, any other report
 // fails its handshake and closes it. A report on an exchange no resumed
-// session waits on changes nothing. The handler is resolved without
-// building one: a provider is asked only for a key whose Sigma1 record it
-// still holds. Mirrors matter.js
+// session waits on, or whose record is gone, changes nothing. Mirrors matter.js
 // packages/protocol/src/session/case/CaseServer.ts:213-219 at effbe2151
 // (waitForSuccess, then completeEstablishmentOf; a failure force-closes the
 // session) and SecureChannelMessenger.ts:251-276 (what counts as Success).
 func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
-	a := b.awaitingResumeAdapter(key)
-	if a == nil {
-		return
-	}
-	id, ok := a.takeAwaitedResume(key)
-	if !ok {
+	w := b.sc.takeResume(key, nil)
+	if w == nil {
 		return
 	}
 	r, decoded := mrp.DecodeStatusReport(payload)
 	success := decoded && r.General == mrp.GeneralStatusSuccess && r.Protocol == uint16(mrp.SecureChannelStatusSuccess)
-	if !a.completeEstablishment(id, success) {
+	if !w.adapter.completeEstablishment(w.session, success) {
 		b.logger.Debug("matter.rx.sc.resume_not_established",
-			slog.Int("session_id", int(id)),
+			slog.Int("session_id", int(w.session)),
 			slog.Int("general_code", int(r.General)))
 	}
 	// The wait was what held the resumption's record.
@@ -57,25 +52,12 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 	}
 }
 
-// awaitingResumeAdapter is the CASE adapter that may hold a resumed
-// session waiting on the exchange key names, resolved without building
-// one: the provider is asked only for a key whose Sigma1 record the router
-// still holds; nil without a provider, without that record, or when the
-// provider's handler is not a [CaseAdapter].
-func (b *Bridge) awaitingResumeAdapter(key HandshakeKey) *CaseAdapter {
-	held := b.sc.sigma1Held(key)
-	b.mu.RLock()
-	provider := b.caseProvider
-	b.mu.RUnlock()
-	if provider == nil || !held {
-		return nil
-	}
-	a, _ := provider.Resolve(key).(*CaseAdapter)
-	return a
-}
-
-// armResumeDeadline (re)starts the deadline of a's wait for the initiator's
-// Success on the exchange key names. matter.js reads that Success with the
+// awaitResume starts the wait of the session a's resume installed establishing
+// for the initiator's Success, before the Sigma2_Resume goes out: a Success that
+// overtakes the send's return finds it. A wait it replaces, which the Sigma1's
+// dispatch did not end, fails: no session is left waiting without its deadline.
+//
+// matter.js reads that Success with the
 // exchange's response timeout, which starts once its Sigma2_Resume's send
 // returned — acknowledged over MRP, written over a connection — and on its
 // expiry force-closes the session
@@ -83,69 +65,80 @@ func (b *Bridge) awaitingResumeAdapter(key HandshakeKey) *CaseAdapter {
 // MessageExchange.ts:894-917 at effbe2151), the timeout the responder's
 // wait for Sigma3 has too ([Bridge.caseSigma3Wait]). Over a connection
 // (overConn) it runs from the send. Over UDP it runs from the
-// acknowledgement ([Bridge.unsecuredReplyAcknowledged]); armed at the send
-// (atSend) it first covers the reply's whole time on the unsecured session
+// acknowledgement ([Bridge.resumeAcknowledged]); from the send
+// it first covers the reply's whole time on the unsecured session
 // ([unsecuredEntryLifetime]) as well, so a Sigma2_Resume whose entry lost
-// its place in the retransmit table still ends the wait. Only a session a
-// host installed establishing waits ([CaseAdapter.completesEstablishment]):
-// one installed established has nothing to wait for.
-func (b *Bridge) armResumeDeadline(a *CaseAdapter, key HandshakeKey, overConn, atSend bool) {
-	if !a.completesEstablishment() {
-		return
+// its place in the retransmit table still ends the wait.
+//
+// It returns nil, and the session is closed, when the handshake's record ended
+// while its Sigma1 was judged ([errResumeUnrecorded]): a Success would find
+// nothing.
+func (b *Bridge) awaitResume(key HandshakeKey, a *CaseAdapter, session datatype.SessionID, overConn bool) *resumeWait {
+	w := &resumeWait{adapter: a, session: session}
+	replaced, held := b.sc.awaitSuccess(key, w)
+	if !held {
+		w.fail()
+		return nil
+	}
+	if replaced != nil && replaced.session != session {
+		replaced.fail()
 	}
 	d := b.caseSigma3Wait(overConn)
-	if atSend && !overConn {
+	if !overConn {
 		d += unsecuredEntryLifetime
 	}
-	a.armAwaitedResume(key, b.clk(), d, !atSend, func(id datatype.SessionID) {
+	b.armResume(key, w, d)
+	return w
+}
+
+// resumeAcknowledged follows the acknowledgement of a reply of the handshake
+// key: the wait for the Success of the resumption it answered runs from now.
+func (b *Bridge) resumeAcknowledged(key HandshakeKey) {
+	if w := b.sc.resumeAcked(key); w != nil {
+		b.armResume(key, w, b.caseSigma3Wait(false))
+	}
+}
+
+// armResume gives the wait w of key the deadline d.
+func (b *Bridge) armResume(key HandshakeKey, w *resumeWait, d time.Duration) {
+	b.sc.armResume(key, w, b.clk(), d, func() {
 		b.logger.Info("matter.rx.sc.resume_success_timeout",
-			slog.Int("session_id", int(id)))
-		b.failResume(a, id)
+			slog.Int("session_id", int(w.session)))
+		w.fail()
 		b.endSigma1RecordIfOver(key)
 	})
 }
 
 // endAwaitedResume ends the wait of a resumed session on the exchange key
-// names without its Success: the handshake failed, and a session a host
-// installed establishing is closed ([Bridge.failResume]). Nothing waits on
-// key: nothing happens. It returns the session it ended and whether that
-// was closed (by entry); one installed established is left to the callers
-// that close by id, as before.
-func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID datatype.SessionID, byEntry bool) {
-	a := b.awaitingResumeAdapter(key)
-	if a == nil {
-		return 0, false
+// names without its Success: the handshake failed, and the session is closed
+// ([resumeWait.fail]). Nothing waits on key: nothing happens. It returns the
+// session it closed, 0 for none.
+func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
+	w := b.sc.takeResume(key, nil)
+	if w == nil {
+		return 0
 	}
-	id, ok := a.takeAwaitedResume(key)
-	if !ok {
-		return 0, false
-	}
-	byEntry = b.failResume(a, id)
+	w.fail()
 	// The wait was what held the resumption's record.
 	b.endSigma1RecordIfOver(key)
-	return id, byEntry
+	return w.session
 }
 
-// failResume closes the resumed session id, a's, whose handshake failed
-// before it was established: through a's host hook, which closes the
+// fail closes the resumed session, whose handshake failed
+// before it was established: through its adapter's host hook, which closes the
 // installed session itself and not whatever holds its id by then (decision
 // 159) — a force close, no CloseSession (matter.js CaseServer.ts:216-219 at
-// effbe2151); for a host without the hook nothing here: it installed the
-// session established, and the callers close it by id where they did
-// before ([Bridge.closeUnacknowledgedResume]). It
-// reports whether the session was closed by entry.
-func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
-	if !a.completesEstablishment() {
-		return false
+// effbe2151). A nil wait has none.
+func (w *resumeWait) fail() {
+	if w != nil {
+		w.adapter.completeEstablishment(w.session, false)
 	}
-	a.completeEstablishment(id, false)
-	return true
 }
 
 // closeUnacknowledgedResume closes the secure session a resumption installed
 // whose Sigma2_Resume the initiator did not acknowledge: its
 // retransmissions were spent, its time on the unsecured session ran out
-// ([tickOutboundReliable]), it could not be sent ([Bridge.handleCase]) or
+// ([tickOutboundReliable]), it could not be sent ([Bridge.answerResume]) or
 // its handshake was ended ([Bridge.abandonHandshakeReplies]). That is
 // matter.js's outcome: its send returns only once the message is
 // acknowledged (packages/protocol/src/protocol/MessageExchange.ts:844-852
@@ -156,7 +149,7 @@ func (b *Bridge) failResume(a *CaseAdapter, id datatype.SessionID) bool {
 // effbe2151). A session a host installed establishing was closed by entry,
 // where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
-// ([Bridge.handleCase], F-b25ed960-38). The controller's CASE
+// ([Bridge.answerResume], F-b25ed960-38). The controller's CASE
 // responder closes such a session too (client/handshake). It is a liveness
 // rule, not a defence: an acknowledgement authenticates nothing. An entry
 // that lost its place in the retransmit table to a newer one

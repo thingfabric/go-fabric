@@ -868,29 +868,29 @@ func TestChipAvStreamCommands(t *testing.T) { //nolint:gocognit,funlen,maintidx 
 
 func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest per chip TEST_F
 	refCase := func(t *testing.T, allocate func(a *camera.AvStream) uint16, count func(a *camera.AvStream) uint8,
-		update func(a *camera.AvStream, ctx context.Context, id uint16, inc bool) error, underflow bool,
+		kind csdef.StreamKind, underflow bool,
 	) {
 		t.Helper()
 		a, _ := newChipAvStream(t)
 		id := allocate(a)
 		initial := count(a)
-		if err := update(a, context.Background(), id, true); err != nil {
+		if err := a.AcquireStream(context.Background(), kind, id); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial+1 {
 			t.Fatalf("count %d after increment", count(a))
 		}
-		if err := update(a, context.Background(), id, false); err != nil {
+		if err := a.ReleaseStream(context.Background(), kind, id); err != nil {
 			t.Fatal(err)
 		}
 		if count(a) != initial {
 			t.Fatalf("count %d after decrement", count(a))
 		}
-		if err := update(a, context.Background(), 999, true); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
+		if err := a.AcquireStream(context.Background(), kind, 999); err != camera.ErrStreamNotFound { //nolint:errorlint // the sentinel as is
 			t.Fatalf("unknown stream: %v", err)
 		}
 		if underflow {
-			if err := update(a, context.Background(), id, false); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
+			if err := a.ReleaseStream(context.Background(), kind, id); err != camera.ErrStreamRefCount { //nolint:errorlint // the sentinel as is
 				t.Fatalf("below 0: %v", err)
 			}
 		}
@@ -901,7 +901,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			return resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.VideoStreamStruct](t, a, csdef.AttrAllocatedVideoStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateVideoStreamRefCount, true)
+		}, csdef.StreamKindVideo, true)
 	})
 	t.Run("TestUpdateAudioStreamRefCount", func(t *testing.T) {
 		refCase(t, func(a *camera.AvStream) uint16 {
@@ -909,7 +909,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			return resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.AudioStreamStruct](t, a, csdef.AttrAllocatedAudioStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateAudioStreamRefCount, false)
+		}, csdef.StreamKindAudio, false)
 	})
 	t.Run("TestUpdateSnapshotStreamRefCount", func(t *testing.T) {
 		refCase(t, func(a *camera.AvStream) uint16 {
@@ -917,7 +917,7 @@ func TestChipAvStreamRefCounts(t *testing.T) { //nolint:funlen // one subtest pe
 			return resp.(csdef.SnapshotStreamAllocateResponse).SnapshotStreamId
 		}, func(a *camera.AvStream) uint8 {
 			return readStream[[]csdef.SnapshotStreamStruct](t, a, csdef.AttrAllocatedSnapshotStreams)[0].ReferenceCount
-		}, (*camera.AvStream).UpdateSnapshotStreamRefCount, false)
+		}, csdef.StreamKindSnapshot, false)
 	})
 	t.Run("TestReferenceCountResetOnBoot", func(t *testing.T) {
 		a, _ := newChipAvStream(t, func(cfg *camera.AvStreamConfig) {

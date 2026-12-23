@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
@@ -84,9 +83,9 @@ func TestParityMatterJS_AccessControlEventTest(t *testing.T) {
 		emitter.mu.Lock()
 		got := append([]recordedEvent(nil), emitter.events...)
 		emitter.mu.Unlock()
-		var removals []core.AccessControlEntryChangedEvent
+		var removals []acldef.AccessControlEntryChangedEvent
 		for _, ev := range got {
-			p, ok := ev.data.(core.AccessControlEntryChangedEvent)
+			p, ok := ev.data.(acldef.AccessControlEntryChangedEvent)
 			if !ok {
 				t.Fatalf("event data = %T", ev.data)
 			}
@@ -101,8 +100,8 @@ func TestParityMatterJS_AccessControlEventTest(t *testing.T) {
 		if r.FabricIndex != own {
 			t.Errorf("Removed FabricIndex = %d, want the writing fabric %d", r.FabricIndex, own)
 		}
-		lv := r.LatestValue
-		if lv == nil || lv.FabricIndex != own || lv.Privilege != 3 || lv.Subjects.Null || len(lv.Subjects.Value) != 1 || lv.Subjects.Value[0] != 0x10 {
+		lv := r.LatestValue.Value
+		if r.LatestValue.Null || lv.FabricIndex != own || lv.Privilege != 3 || lv.Subjects.Null || len(lv.Subjects.Value) != 1 || lv.Subjects.Value[0] != 0x10 {
 			t.Errorf("Removed LatestValue = %+v, want the fabric's Operate entry for subject 0x10", lv)
 		}
 		if l, _ := store.ListACL(context.Background(), other); len(l) != 2 {

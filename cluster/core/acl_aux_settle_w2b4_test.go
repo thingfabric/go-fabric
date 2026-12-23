@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"testing"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 
@@ -23,14 +25,14 @@ func TestAccessControlFilteredReadSettlesOnceW2B4(t *testing.T) {
 	t.Parallel()
 	a, src, _ := newAuxACLW2B4(t, &dropACLStore{acl: map[uint8][]store.ACLEntry{}})
 	a.mu.Lock()
-	a.auxOwed = &auxDebt{}
+	a.auxOwed = auxOwesQuietly
 	a.mu.Unlock()
 	src.failing.Store(true)
 	rctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	for _, attr := range []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
-		uint32(accessControlAttrSubjectsPerAccessControl),
+		uint32(acldef.AttrSubjectsPerAccessControlEntry),
 	} {
 		src.reads.Store(0)
 		if _, ok := a.MatterRead(rctx, datatype.AttributeID(attr)); !ok {
@@ -56,7 +58,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	src.failing.Store(true)
 	a.syncAuxiliary(ctx, true, nil, nil) // a change whose synchronisation fails
 	for range 5 {
-		for _, attr := range []uint32{uint32(accessControlAttrACL), uint32(spec.AttrClusterRevision), uint32(accessControlAttrAuxiliaryACL)} {
+		for _, attr := range []uint32{uint32(acldef.AttrAcl), uint32(spec.AttrClusterRevision), uint32(acldef.AttrAuxiliaryAcl)} {
 			a.MatterRead(rctx, datatype.AttributeID(attr))
 		}
 	}
@@ -70,7 +72,7 @@ func TestAccessControlFailingSourceWarnsOncePerDebtW2B4(t *testing.T) {
 	src.failing.Store(false)
 	a.MatterRead(rctx, spec.AttrClusterRevision) // settles
 	a.mu.RLock()
-	owed := a.auxOwed != nil
+	owed := a.auxOwed != auxOwesNothing
 	a.mu.RUnlock()
 	if owed {
 		t.Fatal("the recovered source left the debt owed")

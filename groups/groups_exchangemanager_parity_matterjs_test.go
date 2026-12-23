@@ -83,7 +83,7 @@ func emWindows(m *Manager) int {
 	defer m.receptionMu.Unlock()
 	n := 0
 	for _, perKey := range m.reception {
-		n += len(perKey)
+		n += len(perKey.windows)
 	}
 	return n
 }

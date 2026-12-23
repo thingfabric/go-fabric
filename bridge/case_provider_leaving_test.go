@@ -4,6 +4,8 @@
 package bridge
 
 import (
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -32,7 +34,7 @@ func TestCaseProviderEndsAnAdapterOnce(t *testing.T) {
 		"the bound": {func(p *PerExchangeCaseProvider, clk *clocktest.Fake, _ *CaseAdapter) {
 			for i := range maxCaseHandshakes {
 				clk.Advance(time.Millisecond)
-				p.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(0x2000 + i), ExchangeID: 1}).(*CaseAdapter).sigma1BeganHandshake()
+				p.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(0x2000 + i), ExchangeID: 1}).(*CaseAdapter).place.began()
 			}
 		}, 1},
 	} {
@@ -47,7 +49,7 @@ func TestCaseProviderEndsAnAdapterOnce(t *testing.T) {
 			clk := clocktest.New(time.Unix(1_700_000_000, 0))
 			p.SetClock(clk)
 			a := p.Resolve(key).(*CaseAdapter)
-			a.sigma1BeganHandshake()
+			a.place.began()
 			observed := 0
 			p.OnEvict(func(k HandshakeKey) {
 				if k != key {
@@ -63,7 +65,7 @@ func TestCaseProviderEndsAnAdapterOnce(t *testing.T) {
 			})
 			tc.end(p, clk, a)
 			p.Forget(HandshakeKey{InitiatorNodeID: 0x9999, ExchangeID: 1}) // none of its own
-			a.releaseStakedID()                                            // idempotent
+			a.returnStake()                                                // idempotent
 			if released[a] != 1 || observed != tc.observed {
 				t.Errorf("staked id released %d times, %d evictions observed; want 1 and %d", released[a], observed, tc.observed)
 			}
@@ -102,7 +104,7 @@ func TestCaseProviderBoundSparesTheNewestAndTheUnbegun(t *testing.T) {
 	for i := range 3 * maxCaseHandshakes {
 		key := HandshakeKey{InitiatorNodeID: datatype.NodeID(0x1000 + i), ExchangeID: 1}
 		a := p.Resolve(key).(*CaseAdapter)
-		a.sigma1BeganHandshake()
+		a.place.began()
 		if p.Resolve(key) != CaseHandler(a) {
 			t.Fatalf("handshake %d lost the place it just took", i)
 		}
@@ -125,7 +127,7 @@ func TestCaseProviderAgesFromTheBeginning(t *testing.T) {
 	key := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
 	a := p.Resolve(key).(*CaseAdapter)
 	clk.Advance(40 * time.Second)
-	a.sigma1BeganHandshake()
+	a.place.began()
 	clk.Advance(40 * time.Second)
 	p.Resolve(key)
 	p.reap(time.Minute)
@@ -137,4 +139,141 @@ func TestCaseProviderAgesFromTheBeginning(t *testing.T) {
 	if p.Active() != 0 {
 		t.Fatal("kept 61 s after its handshake began, for a Resolve in between")
 	}
+}
+
+// TestProvidersMakeAdaptersWithoutTheirLock: a factory may ask its provider. Of
+// two messages of a handshake the first to enter its adapter keeps it, the
+// other's gives its staked id back; one made before a Reset is not entered
+// after it.
+func TestProvidersMakeAdaptersWithoutTheirLock(t *testing.T) {
+	t.Parallel()
+	key := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
+	for name, during := range map[string]func(resolve, reset func()){
+		"another message": func(resolve, _ func()) { resolve() },
+		"a reset":         func(_, reset func()) { reset() },
+	} {
+		t.Run("CASE, "+name, func(t *testing.T) {
+			t.Parallel()
+			var p *PerExchangeCaseProvider
+			made, released := 0, []datatype.SessionID{}
+			p = NewPerExchangeCaseProvider(func() *CaseAdapter {
+				made++
+				id := datatype.SessionID(made)
+				if made == 1 {
+					during(func() { p.Resolve(key) }, p.Reset)
+				}
+				return NewCaseAdapter(CaseConfig{
+					Responder:    sigma.ResponderConfig{SessionID: id},
+					OnUnfinished: func(id datatype.SessionID) { released = append(released, id) },
+				})
+			})
+			a := p.Resolve(key).(*CaseAdapter)
+			if made != 2 || a.staked != 2 || !slices.Equal(released, []datatype.SessionID{1}) || !a.heldByProvider() {
+				t.Errorf("%d made, the handshake's id %d, returned %v; want 2, 2, [1]", made, a.staked, released)
+			}
+		})
+		t.Run("PASE, "+name, func(t *testing.T) {
+			t.Parallel()
+			var p *PerExchangePaseProvider
+			made, released := 0, []datatype.SessionID{}
+			p = NewPerExchangePaseProvider(func() *PaseAdapter {
+				made++
+				id := datatype.SessionID(made)
+				if made == 1 {
+					during(func() { p.Resolve(key) }, p.Reset)
+				}
+				return NewPaseAdapter(PaseConfig{SessionID: id, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
+			})
+			a := p.Resolve(key).(*PaseAdapter)
+			if made != 2 || a.cfg.SessionID != 2 || !slices.Equal(released, []datatype.SessionID{1}) || p.Active() != 1 {
+				t.Errorf("%d made, the pairing's id %d, returned %v; want 2, 2, [1]", made, a.cfg.SessionID, released)
+			}
+		})
+	}
+}
+
+// TestCASEEndDuringASigma3Step: a Sigma3 whose handshake the router ends while
+// the responder judges it establishes nothing, is not answered and leaves no
+// shared secret behind; the end waits for none of it.
+func TestCASEEndDuringASigma3Step(t *testing.T) {
+	t.Parallel()
+	a, s3, w := sigma3AdapterA7(t)
+	var released []datatype.SessionID
+	a.setOnUnfinished(func(id datatype.SessionID) { released = append(released, id) })
+	a.setOnEstablished(func(sigma.Established) error {
+		t.Error("the host was handed a session of the ended handshake")
+		return nil
+	})
+	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
+	p.Resolve(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1})
+	a.responder = endingCaseResponder{w, func() { a.endHandshake(false) }}
+	res, err := a.step(caseAwaitSigma3, s3)
+	if err != nil || res.outcome != stepOfEnded || res.reply.Opcode != 0 || res.session != 0 {
+		t.Errorf("the step: %+v, %v; want nothing, stepOfEnded", res, err)
+	}
+	zeroedA7(t, w.built)
+	if !slices.Equal(released, []datatype.SessionID{0x2001}) {
+		t.Errorf("ids returned %v, want [0x2001] once", released)
+	}
+}
+
+// endingCaseResponder ends the handshake once its Sigma3 was judged.
+type endingCaseResponder struct {
+	caseResponder
+	end func()
+}
+
+func (r endingCaseResponder) ProcessSigma3(payload []byte) (*sigma.Established, error) {
+	est, err := r.caseResponder.ProcessSigma3(payload)
+	r.end()
+	return est, err
+}
+
+// TestCASEStakeFollowsTheResponder: of two resumes on one adapter at once the
+// second meets the responder after the first is noted, so the id to return to
+// the host is the one the responder announced last.
+func TestCASEStakeFollowsTheResponder(t *testing.T) {
+	t.Parallel()
+	first, secret1, rid1 := buildResumeSigma1(t)
+	second, secret2, rid2 := buildResumeSigma1(t)
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{
+		Identity: newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
+		Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
+	}})
+	done := make(chan stepResult, 1)
+	r := &overtakenResponder{caseResponder: a.responder}
+	r.during = func() {
+		go func() {
+			res, _ := a.step(caseAwaitSigma1, second)
+			done <- res
+		}()
+		for range 200 { // the second overtakes, if it can
+			runtime.Gosched()
+		}
+	}
+	a.responder = r
+	res1, err := a.step(caseAwaitSigma1, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2 := <-done
+	if res1.session == 0 || res2.session <= res1.session || a.staked != res2.session {
+		t.Errorf("sessions %#x, then %#x, staked %#x; want the second's", res1.session, res2.session, a.staked)
+	}
+}
+
+// overtakenResponder runs during once its first Sigma1 was taken.
+type overtakenResponder struct {
+	caseResponder
+	during func()
+}
+
+func (r *overtakenResponder) ProcessSigma1(payload []byte) (sigma.Sigma1ProcessResult, error) {
+	res, err := r.caseResponder.ProcessSigma1(payload)
+	if during := r.during; during != nil {
+		r.during = nil
+		during()
+	}
+	return res, err
 }

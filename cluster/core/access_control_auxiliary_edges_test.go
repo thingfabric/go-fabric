@@ -6,6 +6,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -244,5 +245,56 @@ func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	}
 	if len(got[0].Subjects.Value) != 0 || len(got[1].Subjects.Value) != 4 || len(got[2].Subjects.Value) != 4 {
 		t.Fatalf("AuxiliaryAcl subjects %v %v %v, want [] and 4 + 4", got[0].Subjects.Value, got[1].Subjects.Value, got[2].Subjects.Value)
+	}
+}
+
+// TestAuxiliaryEntriesGoWithTheirFabric: the source cannot be read while a
+// fabric is removed, so no synchronisation reports its entries gone. The
+// removal does; and the next fabric at the index is told of its own entries,
+// the same ones included, and of nothing when it has none.
+func TestAuxiliaryEntriesGoWithTheirFabric(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		entries []contract.ACLEntry
+		updates int
+	}{
+		{"the same entries", []contract.ACLEntry{auxEntry(2, []datatype.EndpointNumber{3})}, 1},
+		{"no entry", nil, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			src := &failingAuxSource{auxSource: auxSource{fabrics: []datatype.FabricIndex{1, 2}}}
+			acl, em := newAuxACL(t, src)
+			fail := func(failing bool) {
+				src.mu.Lock()
+				src.failing = failing
+				src.mu.Unlock()
+			}
+			src.emit(auxEntry(2, []datatype.EndpointNumber{3}))
+			if got := auxUpdates(em); len(got) != 1 {
+				t.Fatalf("precondition: %d updates, want 1", len(got))
+			}
+			fail(true)
+			src.emit() // the fabric's groups go
+			var moved []datatype.AttributeID
+			acl.OnAttributeChange(func(_ context.Context, change contract.Change) { moved = append(moved, change.Attributes...) })
+			before := acl.MatterDataVersion()
+			if err := acl.MatterDropFabric(context.Background(), 2); err != nil {
+				t.Fatal(err)
+			}
+			if acl.MatterDataVersion() == before || !slices.Equal(moved, []datatype.AttributeID{acldef.AttrAuxiliaryAcl}) {
+				t.Errorf("the drop reported %v at data version %d (before %d), want AuxiliaryAcl and the next version", moved, acl.MatterDataVersion(), before)
+			}
+			fail(false)
+			before = acl.MatterDataVersion()
+			src.emit(c.entries...)
+			if got := auxUpdates(em); len(got) != c.updates {
+				t.Errorf("%d updates for the next fabric at the index, want %d: %+v", len(got), c.updates, got)
+			}
+			if bumped := acl.MatterDataVersion() != before; bumped != (c.updates > 0) {
+				t.Errorf("the next fabric's synchronisation moved the data version: %t", bumped)
+			}
+		})
 	}
 }

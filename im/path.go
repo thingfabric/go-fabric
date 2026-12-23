@@ -64,7 +64,7 @@ type ConcreteAttributePath struct {
 	// classes of paths ([WildcardSkipRootNode] …); zero when absent.
 	// [ApplyWildcardPathFlags] applies them. Mirrors matter.js
 	// packages/types/src/protocol/types/TlvAttributePath.ts:27.
-	WildcardPathFlags uint32
+	WildcardPathFlags WildcardPathFlags
 	// WildcardFilterConfigurationVersion (tag 7) is the ConfigurationVersion
 	// the flags were chosen for (TlvAttributePath.ts:28).
 	WildcardFilterConfigurationVersion    uint32

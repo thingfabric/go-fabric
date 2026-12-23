@@ -30,7 +30,7 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 		silent := silentPeer(t, nw)
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-			br.AttachOperationalResolver(staticResolver{addr: silent})
+			br.AttachOperationalResolver(staticResolver{addr: silent.UDPAddr})
 		})
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -40,9 +40,9 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 			result <- err
 		}()
 		initiating := func() int {
-			dev.br.resumption.mu.Lock()
-			defer dev.br.resumption.mu.Unlock()
-			return len(dev.br.resumption.initiating)
+			dev.br.initiations.mu.Lock()
+			defer dev.br.initiations.mu.Unlock()
+			return len(dev.br.initiations.running)
 		}
 		settle(t, "the initiation to begin", func() bool { return initiating() > 0 })
 		// The abort cancels synchronously (abortFabricInitiations); the yields

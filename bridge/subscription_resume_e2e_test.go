@@ -23,6 +23,7 @@ import (
 	"net"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -547,22 +548,24 @@ type resumeDevice struct {
 	net      *memnet.Network
 	sessions *operational.Manager
 	subs     *subscription.Manager
+	// farewells counts the CloseSessions the sessions' manager had sent.
+	farewells *atomic.Int32
 }
 
-type nopResumptionStore struct{}
-
-func (nopResumptionStore) UpsertResumption(context.Context, store.ResumptionRecord) error { return nil }
-
-func (nopResumptionStore) GetResumptionByID(context.Context, []byte) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
+// farewellCount is a session manager that counts the CloseSessions its owner
+// sends.
+type farewellCount struct {
+	*operational.Manager
+	n *atomic.Int32
 }
 
-func (nopResumptionStore) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
-	return store.ResumptionRecord{}, errors.New("none")
-}
-
-func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
-	return nil
+func (r farewellCount) Own(o operational.Owner) (release func(), err error) {
+	send := o.SendCloseSession
+	o.SendCloseSession = func(id datatype.SessionID, sess *channel.Session) {
+		r.n.Add(1)
+		send(id, sess)
+	}
+	return r.Manager.Own(o)
 }
 
 // startResumeDevice starts a device serving n; a test whose controller
@@ -600,11 +603,14 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 			return SessionDescriptor{}, false
 		}
 		return entryDescriptor(e), true
-	}, SessionResolvers{}))
+	}))
 	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
-	br.AttachSessionRegistry(sessions)
+	farewells := new(atomic.Int32)
+	if err := br.AttachSessionRegistry(farewellCount{sessions, farewells}); err != nil {
+		t.Fatal(err)
+	}
 	br.AttachSubscriptionStore(st)
 	serveOn(t, br, n)
 	if configure != nil {
@@ -616,7 +622,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs}
+	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs, farewells: farewells}
 	t.Cleanup(func() {
 		d.stop()
 		cancel()
@@ -1040,7 +1046,6 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		ctrl.answer = silentAnswer
 		ctrl.mu.Unlock()
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
-			br.reports.setChunkTimeoutOverride(200 * time.Millisecond)
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})

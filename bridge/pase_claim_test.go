@@ -205,7 +205,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		failure := secureChannelReport(mrp.GeneralStatusFailure, mrp.SecureChannelStatusInvalidParam)
 		hdr := &message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x2222}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: uint8(mrp.SCOpcodeStatusReport), ExchangeID: key.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID}
-		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
+		_ = b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, failure)
 		b.routes.lock()
 		_, held := r.handshakes[key.ExchangeID]
 		b.routes.unlock()
@@ -220,7 +220,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
 		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
-		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
+		_ = b.dispatchSecureChannel(inbound{src: route, hdr: hdr, proto: proto}, failure)
 		b.routes.lock()
 		_, held = r.handshakes[key.ExchangeID]
 		b.routes.unlock()

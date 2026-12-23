@@ -46,7 +46,7 @@ func (s stubTransports) TransportParametersFor(sessionID datatype.SessionID) (tr
 func TestChunkLimitsForRoute(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+		udp := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 		if got := b.chunkLimitsFor(udp, 1); got != udpChunkLimits {
 			t.Fatalf("udp route: %+v", got)
 		}

@@ -26,6 +26,8 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+
 	"thingfabric.dev/go-fabric/contract"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -74,7 +76,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 		}),
 		r.fs.SetGroupKeyMapping(ctx, mstore.GroupKeyMapping{FabricIndex: r.idx, GroupID: fabricManagerGroup, GroupKeySetID: fabricManagerKeySetID}),
 		r.fs.UpsertGroupTableEntry(ctx, mstore.GroupTableEntry{FabricIndex: r.idx, GroupID: fabricManagerGroup, Endpoints: []datatype.EndpointNumber{1}}),
-		r.fs.UpsertGroupcastGroup(ctx, mstore.GroupcastGroup{FabricIndex: r.idx, GroupID: fabricManagerGroup, McastAddrPolicy: groups.PolicyIanaAddr}),
+		r.fs.UpsertGroupcastGroup(ctx, mstore.GroupcastGroup{FabricIndex: r.idx, GroupID: fabricManagerGroup, McastAddrPolicy: uint8(groupcastdef.MulticastAddrPolicyIanaAddr)}),
 	} {
 		if err != nil {
 			t.Fatal(err)

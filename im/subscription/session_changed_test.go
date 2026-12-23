@@ -13,14 +13,14 @@ import (
 
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
 // when a subscription is added on it and again when it is closed on it,
-// whichever close path; nil detaches it (matter.js SessionManager
+// whichever close path, until it is stopped (matter.js SessionManager
 // subscriptionsChanged, SessionManager.ts:315-325 at effbe2151; observed in
 // SessionsBehavior.ts:55, :76-95).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{})
 	var seen []uint16
-	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
+	stop := m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	sub, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 5, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
 		AttributePaths: []im.ConcreteAttributePath{{}},
@@ -32,7 +32,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	if want := []uint16{5, 5}; !slices.Equal(seen, want) {
 		t.Fatalf("hook saw %v, want %v (added, closed)", seen, want)
 	}
-	m.SetOnSessionSubscriptionsChanged(nil)
+	stop()
 	if _, err := m.Subscribe(SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: 0xC0, SessionID: 6, MinIntervalFloor: 1, MaxIntervalCeiling: 10,
 		AttributePaths: []im.ConcreteAttributePath{{}},
@@ -52,7 +52,7 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
 	var seen []uint16
-	m.SetOnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
+	m.OnSessionSubscriptionsChanged(func(id datatype.SessionID) { seen = append(seen, uint16(id)) })
 	if _, err := m.Restore(samplePeerSubscription(), 0x4242, nil); err != nil {
 		t.Fatal(err)
 	}

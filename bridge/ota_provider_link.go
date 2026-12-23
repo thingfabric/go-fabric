@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -150,12 +149,6 @@ func (s *PeerSession) transport() string {
 	if s.link.addr == nil {
 		return ""
 	}
-	if r, ok := s.link.addr.(*connRoute); ok {
-		if r == nil {
-			return ""
-		}
-		return connNetwork(r.conn)
-	}
 	return s.link.addr.Network()
 }
 
@@ -197,7 +190,7 @@ func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status
 // signals through camera.Provider — recognises it with that package alone
 // (#722).
 func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
-	if s.req.LargeMessage && !routeCarriesLargeMessages(s.link.addr) {
+	if s.req.LargeMessage && !carriesLargeMessages(s.link.addr) {
 		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", camera.ErrPayloadTooLarge, commandID)
 	}
 	ex, err := s.b.openInitiatedExchange(s.link)
@@ -304,7 +297,7 @@ func (s *PeerSession) OpenExchange(context.Context) (bdx.Exchange, error) {
 type initiatedSecureExchange struct {
 	b          *Bridge
 	sessionID  datatype.SessionID
-	addr       net.Addr
+	addr       peerRoute
 	exchangeID datatype.ExchangeID
 	// session is the session the exchange was opened on, which its id does
 	// not settle: the registry gives the id out again after the close. A
@@ -332,10 +325,7 @@ type initiatedSecureExchange struct {
 	// responder is set on an exchange the peer opened (bdx_responder.go):
 	// this node answers on it with the I flag clear.
 	responder bool
-	// reading is the turn of the message its reader works on, nil between two
-	// ([initiatedSecureExchange.through]).
-	reading   atomic.Pointer[chan struct{}]
-	in        chan receivedMessage
+	in        chan bdx.Message
 	done      chan struct{}
 	closeOnce sync.Once
 	// cause is why the exchange ended when it did not end by Close: the
@@ -397,9 +387,8 @@ func (e *initiatedSecureExchange) key() mrp.ExchangeKey {
 // exchange, drops msg without telling the notifier ([bdx.ReceiveNotifier]).
 // A session's messages arrive one at a time on its ordered turn
 // (ServeOrdered, message.SessionOrderKey), so the room checked before the
-// notifier is the room the send finds. turn is closed once the reader is through
-// with msg; nil when nobody waits for that.
-func (e *initiatedSecureExchange) enqueue(msg bdx.Message, turn chan struct{}) bool {
+// notifier is the room the send finds.
+func (e *initiatedSecureExchange) enqueue(msg bdx.Message) bool {
 	if e.ended() || len(e.in) == cap(e.in) {
 		return false
 	}
@@ -408,7 +397,7 @@ func (e *initiatedSecureExchange) enqueue(msg bdx.Message, turn chan struct{}) b
 		(*fn)(msg)
 	}
 	select {
-	case e.in <- receivedMessage{msg, turn}:
+	case e.in <- msg:
 		return true
 	default:
 		return false
@@ -498,7 +487,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 	}
 	ex := &initiatedSecureExchange{
 		b: b, sessionID: link.sessionID, addr: link.addr, session: sess,
-		createdAt: b.clk().Now(), in: make(chan receivedMessage, 16), done: make(chan struct{}),
+		createdAt: b.clk().Now(), in: make(chan bdx.Message, 16), done: make(chan struct{}),
 	}
 	// The count is read after the lookup: the session found is below it.
 	if order, ok := registry.(PeerLossOrder); ok {
@@ -669,7 +658,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 		return false
 	}
 	msg := bdx.Message{ProtocolID: proto.ProtocolID, Opcode: proto.Opcode, Payload: append([]byte(nil), payload...)}
-	if !ex.enqueue(msg, nil) && !ex.ended() {
+	if !ex.enqueue(msg) && !ex.ended() {
 		b.logger.Debug("matter.exchange.initiated.overflow",
 			slog.Int("session_id", int(hdr.SessionID)), slog.Int("exchange_id", int(proto.ExchangeID)))
 	}
@@ -679,7 +668,7 @@ func (b *Bridge) deliverInitiatedSecure(hdr *message.Header, proto message.Proto
 // route is where the exchange's messages go: the session's current route
 // (a TCP connection it is bound to, or its newest UDP address), the
 // link's address otherwise.
-func (e *initiatedSecureExchange) route() net.Addr {
+func (e *initiatedSecureExchange) route() peerRoute {
 	return e.b.currentPeerAddr(e.sessionID, e.addr)
 }
 
@@ -690,8 +679,8 @@ func (e *initiatedSecureExchange) route() net.Addr {
 // between transports (bindSessionRoute), so the answer holds for the
 // exchange's life.
 func (e *initiatedSecureExchange) Reliable() bool {
-	r, ok := e.route().(*connRoute)
-	return ok && r != nil && r.conn != nil && r.conn.Reliable()
+	dst := e.route()
+	return dst != nil && !dst.usesMRP()
 }
 
 // Send implements [bdx.Exchange]: one message on the exchange, reliable
@@ -709,11 +698,9 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // effbe2151 (send sets #sentMessageToAck and does not return before its
 // acknowledgement; a send while one is set throws, :715-719, which the
 // tracker's refusal keeps for a concurrent send —
-// [outboundReliableTracker.trackKickable]; the give-up rejects the
+// [outboundReliableTracker.track]; the give-up rejects the
 // ack wait and leaves #sentMessageToAck set, :995-1000); review II, phase 7,
-// decisions 276, 283. While it waits, the responder is through with the message
-// it answers ([initiatedSecureExchange.through]), so the session's next message — the
-// acknowledgement — is dispatched.
+// decisions 276, 283.
 func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, opcode uint8, payload []byte) error {
 	select {
 	case <-e.done:
@@ -727,7 +714,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 	tracker := b.outboundReliable
 	b.mu.RUnlock()
 	dest := e.route()
-	if !routeUsesMRP(dest) {
+	if !usesMRP(dest) {
 		tracker = nil
 	}
 	if tracker != nil {
@@ -742,7 +729,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		}
 		// The counter is taken after the wait: the encryption below
 		// allocates it.
-		if err := tracker.waitExchangeFree(ctx, e.sessionID, e.exchangeID, roleOf(!e.responder), e.done, e.through); err != nil {
+		if err := tracker.waitExchangeFree(ctx, e.key(), e.done); err != nil {
 			if e.ended() {
 				return e.closedErr()
 			}
@@ -750,7 +737,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		}
 		dest = e.route()
 	}
-	if listener == nil && !isConnRoute(dest) {
+	if dest != nil && listener == nil && dest.needsListener() {
 		return ErrUnsolicitedListenerMissing
 	}
 	if sessions == nil {
@@ -771,7 +758,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		ProtocolID: protocolID,
 		NeedsAck:   tracker != nil,
 	}
-	if counter, owed := b.takeOwedAck(e.sessionID, e.exchangeID, !e.responder); owed {
+	if counter, owed := b.takeOwedAck(e.key()); owed {
 		proto.HasAck, proto.AckCounter = true, counter
 	}
 	e.protocol.CompareAndSwap(0, uint32(protocolID)+1)
@@ -798,7 +785,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 		if tracker != nil {
 			tracker.Untrack(e.sessionID, hdr.MessageCounter)
 		}
-		if isConnRoute(dest) {
+		if connectionOf(dest) != nil {
 			// A send on a connection that is gone is the reliable
 			// transport's "retransmissions exhausted": the peer is lost
 			// on that session when the exchange never heard from it, as
@@ -818,9 +805,10 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 // track records the reliable message counter of the exchange, sent with
 // proto, for retransmission ([initiatedSecureExchange.Send]), with what the
 // liveness kick reads of the exchange ([exchangeKick]).
-func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest net.Addr, at time.Time) error {
+func (e *initiatedSecureExchange) track(tracker *outboundReliableTracker, proto message.ProtocolHeader, counter datatype.MessageCounter, datagram []byte, dest peerRoute, at time.Time) error {
 	kick := &exchangeKick{bdx: e.isBDX(), hasAck: proto.HasAck, ackCounter: proto.AckCounter, ended: e.ended}
-	if err := tracker.trackKickable(counter, e.sessionID, e.exchangeID, !e.responder, datagram, dest, at, time.Duration(e.peerMargin.Load()), kick); err != nil {
+	sent := outboundMessage{exchange: e.key(), counter: counter, datagram: datagram, dest: dest, margin: time.Duration(e.peerMargin.Load()), kick: kick}
+	if err := tracker.track(sent, at); err != nil {
 		// A concurrent send on the exchange took its place since the
 		// wait: this message is not sent.
 		return err
@@ -867,11 +855,9 @@ func (e *initiatedSecureExchange) isBDX() bool {
 // packages/protocol/src/protocol/MessageExchange.ts:670-681 at effbe2151
 // (#reportsPeerLoss: only while #messageReceivedCounter === 0).
 func (e *initiatedSecureExchange) Receive(ctx context.Context) (bdx.Message, error) {
-	e.through()
 	select {
 	case msg := <-e.in:
-		e.begins(msg.turn)
-		return msg.Message, nil
+		return msg, nil
 	case <-e.done:
 		return bdx.Message{}, e.closedErr()
 	case <-ctx.Done():
@@ -917,8 +903,8 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:478-482
 // at effbe2151), and [exchangeMaxPayloadSize] over UDP; never below that.
-func (b *Bridge) invokeMaxPayloadSize(route net.Addr, sessionID datatype.SessionID) int {
-	if r, ok := route.(*foreignRoute); ok {
+func (b *Bridge) invokeMaxPayloadSize(route peerRoute, sessionID datatype.SessionID) int {
+	if r := foreignOf(route); r != nil {
 		if !r.session.LargeMessages() {
 			return exchangeMaxPayloadSize
 		}
@@ -942,7 +928,7 @@ func (e *initiatedSecureExchange) Close() error {
 		close(e.done)
 		// Its own entry only: the key may name a newer exchange by now.
 		e.b.bdx.exchanges.CompareAndDelete(e.key(), e)
-		e.b.expediteDuplicateAck(e.sessionID, e.exchangeID, !e.responder)
+		e.b.expediteDuplicateAck(e.key())
 		e.b.runAckPumpOnce(e.b.clk().Now())
 	})
 	return nil

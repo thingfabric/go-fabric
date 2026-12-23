@@ -88,8 +88,6 @@ func (b *Bridge) missingRequiredPorts() error {
 	}
 	if _, detached := b.sessions.(noopSessionLookup); b.sessions == nil || detached {
 		missing = append(missing, ErrSessionLookupMissing)
-	} else if !descriptorResolutionWired(b.sessions) {
-		missing = append(missing, ErrSessionDescriptorResolverMissing)
 	}
 	if b.sessionRegistry == nil {
 		missing = append(missing, ErrSessionRegistryMissing)
@@ -552,10 +550,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 		return err
 	}
 	defer release()
-	// The bridge's observer of the session registry goes once the
+	// The bridge observes and owns the session registry until the
 	// sessions are torn down below: the shutdown's closes still reach
 	// [Bridge.SessionClosed], a close after Stop does not.
-	defer b.releaseRegistryCloseObserver()
+	defer b.releaseSessionRegistry()
 	defer b.releaseCaseEvictObserver()
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale

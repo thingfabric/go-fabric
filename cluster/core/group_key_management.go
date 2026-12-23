@@ -520,7 +520,7 @@ func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.F
 		if lerr != nil {
 			g.logger.WarnContext(ctx, "matter.group_key_management.group_state_reannounce_failed",
 				slog.Int("fabric_index", int(fabric)), slog.Any("err", lerr))
-			g.markStaleLocked(fabric, by)
+			g.markStaleLocked(fabric, by) //nolint:contextcheck // the retry it arms runs on its timer, under no request
 			return
 		}
 		g.unmarkLocked(fabric)
@@ -533,7 +533,7 @@ func (g *GroupKeyManagement) reloadGroups(ctx context.Context, fabric datatype.F
 		}
 		return
 	}
-	g.markStaleLocked(fabric, by)
+	g.markStaleLocked(fabric, by) //nolint:contextcheck // the retry it arms runs on its timer, under no request
 	g.mu.Unlock()
 	g.logger.WarnContext(ctx, "matter.group_key_management.group_state_stale",
 		slog.Int("fabric_index", int(fabric)), slog.Any("err", err))

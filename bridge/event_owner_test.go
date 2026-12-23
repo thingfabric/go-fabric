@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
@@ -41,10 +40,6 @@ func TestFabricSensitiveEventsGoToTheirFabricAlone(t *testing.T) {
 		"MessagePresented":              {msgdef.ClusterID, 1, func(f datatype.FabricIndex) any { return msgdef.MessagePresentedEvent{FabricIndex: f} }},
 		"MessageComplete":               {msgdef.ClusterID, 2, func(f datatype.FabricIndex) any { return msgdef.MessageCompleteEvent{FabricIndex: f} }},
 		"CommissioningRequestResult":    {ccdef.ClusterID, 0, func(f datatype.FabricIndex) any { return ccdef.CommissioningRequestResultEvent{FabricIndex: f} }},
-		// The servers' own payloads.
-		"core AccessControlEntryChanged":     {acldef.ClusterID, 0, func(f datatype.FabricIndex) any { return core.AccessControlEntryChangedEvent{FabricIndex: f} }},
-		"core AccessControlExtensionChanged": {acldef.ClusterID, 1, func(f datatype.FabricIndex) any { return core.AccessControlExtensionChangedEvent{FabricIndex: f} }},
-		"core GroupcastTesting":              {gcdef.ClusterID, 0, func(f datatype.FabricIndex) any { return core.GroupcastTestingEvent{FabricIndex: f} }},
 	}
 	for name, ev := range events {
 		if scope, ok := schema.EventReadScope(ev.cluster, ev.id); !ok || !scope.Sensitive {

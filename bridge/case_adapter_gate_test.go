@@ -92,10 +92,6 @@ func (h erroringCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 
-func (h erroringCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, h.err
-}
-
 // TestHandleCase_ErrorMapsToSecureChannelStatusCode pins the router's
 // mapping for a CaseHandler that surfaces an error: ErrNoSharedTrustRoots
 // → NoSharedTrustRoots, any other failure → InvalidParameter (matter.js
@@ -117,7 +113,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 				src := peer.UDPAddr()
 				b.attachSharedCaseHandler(erroringCaseHandler{err: tc.err})
 
-				_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
+				_ = b.dispatchSecureChannel(inbound{src: routeOf(src), hdr: scHdr(), proto: scProto(mrp.SCOpcodeSigma1, 9, false, 0)}, []byte{0x15, 0x18})
 
 				_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
 				buf := make([]byte, 1500)

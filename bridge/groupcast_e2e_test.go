@@ -23,7 +23,6 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -34,10 +33,10 @@ import (
 
 // groupcastTestingEvents returns the GroupcastTesting events the bridge
 // logged from number from on.
-func (gh *groupsHarness) groupcastTestingEvents(from uint64) []mattercore.GroupcastTestingEvent {
-	var out []mattercore.GroupcastTestingEvent
+func (gh *groupsHarness) groupcastTestingEvents(from uint64) []groupcastdef.GroupcastTestingEvent {
+	var out []groupcastdef.GroupcastTestingEvent
 	for _, rec := range gh.bridge.EventLog().Query(0, gcCluster, 0, datatype.EventNumber(from)) {
-		if ev, ok := rec.Payload.(mattercore.GroupcastTestingEvent); ok {
+		if ev, ok := rec.Payload.(groupcastdef.GroupcastTestingEvent); ok {
 			out = append(out, ev)
 		}
 	}
@@ -66,7 +65,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		// both lamps join, the group goes on FF05::FA, and the auxiliary ACL
 		// grants it Operate on the two lamps.
 		before := gh.lastEventNumber()
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, []datatype.EndpointNumber{lamps[0], lamps[1]}, 0x0042, kitchenKey, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if got := member.addresses(); !slices.Equal(got, []string{"ff05::fa"}) {
@@ -114,7 +113,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 
 		// A second, PerGroup group for the third lamp joins its own address.
 		hallKey := bytes.Repeat([]byte{0x6B}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []datatype.EndpointNumber{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(groups.PolicyPerGroup))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0202, []datatype.EndpointNumber{lamps[2]}, 0x0043, hallKey, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyPerGroup)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup hall: %v", st)
 		}
 		hallAddr := groups.MulticastAddress(harnessFabricID, 0x0202).String()
@@ -142,19 +141,19 @@ func TestGroupcastEndToEnd(t *testing.T) {
 			t.Fatalf("GroupcastTesting events = %+v, want four", evs)
 		}
 		success, replay, noKey, failed := evs[0], evs[1], evs[2], evs[3]
-		if success.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || success.GroupID == nil || *success.GroupID != 0x0202 ||
-			success.EndpointID == nil || *success.EndpointID != lamps[2] || *success.ClusterID != 0x0006 || *success.ElementID != 0x02 ||
-			success.AccessAllowed == nil || !*success.AccessAllowed || !slices.Equal(success.DestinationIPAddress, groups.MulticastAddress(harnessFabricID, 0x0202).To16()) {
+		if success.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || success.GroupId == nil || *success.GroupId != 0x0202 ||
+			success.EndpointId == nil || *success.EndpointId != lamps[2] || *success.ClusterId != 0x0006 || *success.ElementId != 0x02 ||
+			success.AccessAllowed == nil || !*success.AccessAllowed || success.DestinationIpAddress == nil || !slices.Equal(*success.DestinationIpAddress, groups.MulticastAddress(harnessFabricID, 0x0202).To16()) {
 			t.Errorf("Success event = %+v", success)
 		}
-		if replay.GroupcastTestResult != groupcastdef.GroupcastTestResultMessageReplay || replay.GroupID == nil || *replay.GroupID != 0x0202 {
+		if replay.GroupcastTestResult != groupcastdef.GroupcastTestResultMessageReplay || replay.GroupId == nil || *replay.GroupId != 0x0202 {
 			t.Errorf("replay event = %+v", replay)
 		}
-		if noKey.GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || noKey.GroupID != nil ||
-			!slices.Equal(noKey.DestinationIPAddress, groups.IANAGroupcastAddress.To16()) {
+		if noKey.GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || noKey.GroupId != nil ||
+			noKey.DestinationIpAddress == nil || !slices.Equal(*noKey.DestinationIpAddress, groups.IANAGroupcastAddress.To16()) {
 			t.Errorf("unknown-key event = %+v (privacy hides the group, so the IANA address is the arrival)", noKey)
 		}
-		if failed.GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth || failed.GroupID != nil || failed.FabricIndex != gh.fabric {
+		if failed.GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth || failed.GroupId != nil || failed.FabricIndex != gh.fabric {
 			t.Errorf("tampered event = %+v", failed)
 		}
 		if got := gh.counts(); got[uint16(lamps[2])] != 1 {
@@ -276,7 +275,7 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 		gh.bridge.startGroupNetworking(&fakeMulticastMember{joined: map[string]bool{}})
 		lamps := gh.lampIDs()
 		key := bytes.Repeat([]byte{0x3C}, 16)
-		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(groups.PolicyIanaAddr))); st != contract.StatusSuccess {
+		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0303, []datatype.EndpointNumber{lamps[0]}, 0x0044, key, bptr(true), nil, u8ptr(uint8(groupcastdef.MulticastAddrPolicyIanaAddr)))); st != contract.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}
 		if st := gh.gcStatus(t, 0x05, func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 1) }); st != contract.StatusSuccess {

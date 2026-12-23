@@ -23,9 +23,9 @@ import (
 // featureMap is EXTS, plus AUX once an auxiliary source is registered.
 func (a *AccessControl) featureMap() uint32 {
 	if a.auxiliaryEnabled() {
-		return accessControlFeatureExtension | accessControlFeatureAuxiliary
+		return uint32(acldef.FeatureExtension) | uint32(acldef.FeatureAuxiliary)
 	}
-	return accessControlFeatureExtension
+	return uint32(acldef.FeatureExtension)
 }
 
 // auxChange is a change of a fabric's auxiliary entries by a request of that
@@ -50,14 +50,50 @@ func (c auxChanges) over(older auxChanges) auxChanges {
 	return out
 }
 
-// auxDebt is a synchronisation whose read of the source failed.
-type auxDebt struct {
-	// emit is whether it fires events.
-	emit bool
-	// changes are the ones it was for: its events name the nodes behind
-	// them (review II, R4-err-4055).
-	changes auxChanges
+// auxFabric is what the Auxiliary feature keeps of one fabric.
+type auxFabric struct {
+	// applied are the fabric's entries the AuxiliaryAcl attribute last
+	// served, so a change can be told from a recomputation.
+	applied []store.ACLEntry
+	// deferred is the change a request of the fabric made while a batch is
+	// open: the fabric's event names the node behind its own change, never
+	// the node of the command that closes the batch (review II,
+	// R2-P6-conc-1007).
+	deferred *auxChange
+	// owed is the change a synchronisation was for whose read of the source
+	// failed: the event of the one that makes up for it names the node
+	// behind it (review II, R4-err-4055).
+	owed *auxChange
+	// batchEpoch is the fabric's drop epoch (aclDropEpoch) at the begin of
+	// the first open batch a request of the fabric opened, nil for none: a
+	// change made in the batch is of the fabric as it was then, so one
+	// dropped while the batch is open owes nothing after it (#619).
+	batchEpoch *uint64
 }
+
+// auxDebt is what a synchronisation whose read of the source failed owes.
+type auxDebt uint8
+
+const (
+	auxOwesNothing auxDebt = iota
+	auxOwesQuietly         // a synchronisation that fires no event
+	auxOwesEvents          // one that does
+)
+
+// takeChangesLocked empties a slot of every fabric's record and returns what
+// was in it. The caller holds mu for writing.
+func (a *AccessControl) takeChangesLocked(slot func(*auxFabric) **auxChange) auxChanges {
+	out := auxChanges{}
+	for index, f := range a.fabrics {
+		if change := slot(&f.aux); *change != nil {
+			out[index], *change = **change, nil
+		}
+	}
+	return out
+}
+
+func deferredChange(f *auxFabric) **auxChange { return &f.deferred }
+func owedChange(f *auxFabric) **auxChange     { return &f.owed }
 
 // changesOfLocked are the changes the request behind ctx stands for: the one
 // of its own fabric, and none without a request or a fabric. In a batch the
@@ -68,9 +104,9 @@ func (a *AccessControl) changesOfLocked(ctx context.Context) auxChanges {
 	if !ok {
 		return nil
 	}
-	epoch, noted := a.auxBatchEpochs[f]
-	if !noted {
-		epoch = a.aclDropEpoch[f]
+	epoch := a.aclDropEpoch[f]
+	if rec, ok := a.fabrics[f]; ok && rec.aux.batchEpoch != nil {
+		epoch = *rec.aux.batchEpoch
 	}
 	return auxChanges{f: {admin: adminNodeIDOf(ctx), epoch: epoch}}
 }
@@ -103,9 +139,9 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 		var change auxChanges
 		if own, ok := made[fabric]; ok {
 			change = auxChanges{fabric: own}
-		}
-		if batched {
-			a.auxDeferred = change.over(a.auxDeferred)
+			if batched {
+				a.fabric(fabric).aux.deferred = &own
+			}
 		}
 		a.mu.Unlock()
 		if !batched {
@@ -117,17 +153,15 @@ func (a *AccessControl) registerAuxiliaryProvider(ctx context.Context, src Auxil
 // beginAuxiliaryBatch defers the synchronisation of source changes until
 // the matching endAuxiliaryBatch. It notes the drop epoch of the fabric of
 // the request behind ctx, the first one per fabric while batches are open
-// (auxBatchEpochs).
+// (auxFabric.batchEpoch).
 func (a *AccessControl) beginAuxiliaryBatch(ctx context.Context) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.auxBatch++
 	if f, ok := requestFabricOf(ctx); ok {
-		if a.auxBatchEpochs == nil {
-			a.auxBatchEpochs = make(map[datatype.FabricIndex]uint64)
-		}
-		if _, noted := a.auxBatchEpochs[f]; !noted {
-			a.auxBatchEpochs[f] = a.aclDropEpoch[f]
+		if rec := a.fabric(f); rec.aux.batchEpoch == nil {
+			epoch := a.aclDropEpoch[f]
+			rec.aux.batchEpoch = &epoch
 		}
 	}
 }
@@ -135,7 +169,7 @@ func (a *AccessControl) beginAuxiliaryBatch(ctx context.Context) {
 // endAuxiliaryBatch closes a batch and, once no batch is open,
 // synchronises once: a change of the closing command's own fabric names
 // the node of ctx, a change another request signalled meanwhile the node
-// of its own (auxDeferred).
+// of its own (auxFabric.deferred).
 func (a *AccessControl) endAuxiliaryBatch(ctx context.Context) {
 	a.mu.Lock()
 	if a.auxBatch > 0 {
@@ -145,8 +179,10 @@ func (a *AccessControl) endAuxiliaryBatch(ctx context.Context) {
 		a.mu.Unlock()
 		return
 	}
-	closer, deferred := a.changesOfLocked(ctx), a.auxDeferred
-	a.auxDeferred, a.auxBatchEpochs = nil, nil
+	closer, deferred := a.changesOfLocked(ctx), a.takeChangesLocked(deferredChange)
+	for _, f := range a.fabrics {
+		f.aux.batchEpoch = nil
+	}
 	a.mu.Unlock()
 	a.syncAuxiliary(ctx, true, deferred, closer)
 }
@@ -162,8 +198,8 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 	a.mu.RLock()
 	owed := a.auxOwed
 	a.mu.RUnlock()
-	if owed != nil {
-		a.syncAuxiliary(ctx, owed.emit, nil, nil)
+	if owed != auxOwesNothing {
+		a.syncAuxiliary(ctx, owed == auxOwesEvents, nil, nil)
 	}
 }
 
@@ -197,19 +233,16 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 	}
 	a.auxSyncMu.Lock()
 	a.mu.Lock()
-	owed := a.auxOwed
-	a.auxOwed = nil
-	known := request
-	if owed != nil {
-		// What is owed was made by fabrics that are still there: a drop
-		// takes theirs out. From here on it cannot, so the epoch tells.
-		for f, c := range owed.changes {
-			c.epoch = a.aclDropEpoch[f]
-			owed.changes[f] = c
-		}
-		known = owed.changes.over(known)
+	wasOwed := a.auxOwed != auxOwesNothing
+	a.auxOwed = auxOwesNothing
+	// What is owed was made by fabrics that are still there: a drop takes
+	// theirs out. From here on it cannot, so the epoch tells.
+	owed := a.takeChangesLocked(owedChange)
+	for f, c := range owed {
+		c.epoch = a.aclDropEpoch[f]
+		owed[f] = c
 	}
-	changes = changes.over(known)
+	changes = changes.over(owed.over(request))
 	a.mu.Unlock()
 	entries, err := auxiliaryEntries(ctx, src, everyFabric)
 	// The fabrics the events go to are read before anything is applied: a
@@ -221,11 +254,18 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 	}
 	if err != nil {
 		a.mu.Lock()
-		maps.DeleteFunc(changes, func(f datatype.FabricIndex, c auxChange) bool { return a.aclDropEpoch[f] != c.epoch })
-		a.auxOwed = &auxDebt{emit: emit, changes: changes}
+		a.auxOwed = auxOwesQuietly
+		if emit {
+			a.auxOwed = auxOwesEvents
+		}
+		for f, c := range changes {
+			if a.aclDropEpoch[f] == c.epoch {
+				a.fabric(f).aux.owed = &c
+			}
+		}
 		a.mu.Unlock()
 		a.auxSyncMu.Unlock()
-		a.logger().Log(ctx, auxSyncFailLevel(owed != nil), "matter.access_control.auxiliary_sync", slog.Any("err", err))
+		a.logger().Log(ctx, auxSyncFailLevel(wasOwed), "matter.access_control.auxiliary_sync", slog.Any("err", err))
 		return
 	}
 	next := make(map[datatype.FabricIndex][]store.ACLEntry)
@@ -233,18 +273,21 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 		next[e.FabricIndex] = append(next[e.FabricIndex], e)
 	}
 	a.mu.Lock()
-	prev := a.auxApplied
-	a.auxApplied = next
+	first := !a.auxBaseline
+	a.auxBaseline = true
+	for fabric := range next {
+		a.fabric(fabric)
+	}
+	var changed []datatype.FabricIndex
+	for fabric, f := range a.fabrics {
+		if !slices.EqualFunc(f.aux.applied, next[fabric], sameACLEntry) {
+			changed = append(changed, fabric)
+		}
+		f.aux.applied = next[fabric]
+	}
 	emitter, endpoint := a.emitter, a.endpoint
 	a.mu.Unlock()
 	a.auxSyncMu.Unlock()
-
-	var changed []datatype.FabricIndex
-	for fabric := range unionKeys(prev, next) {
-		if !slices.EqualFunc(prev[fabric], next[fabric], sameACLEntry) {
-			changed = append(changed, fabric)
-		}
-	}
 	if len(changed) == 0 {
 		return
 	}
@@ -258,19 +301,19 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 			continue
 		}
 		change, made := changes[fabric]
-		if !made && prev == nil {
-			// A nil prev is the baseline no run has applied yet (the
-			// initial synchronisation failed): a fabric without a known
+		if !made && first {
+			// No run has applied a baseline yet (the initial
+			// synchronisation failed): a fabric without a known
 			// change is taken as the registration's state — a change
 			// without a request in this window is indistinguishable from
 			// it — and emits no event (P10-err-6102). A fabric with one
 			// emits its event even here, also when the change moved nothing
 			// for it (the closer of a batch stands for its own fabric):
-			// against the nil baseline it is one event whose entries are as
+			// against no baseline it is one event whose entries are as
 			// they were (P10S-err-7301, kept).
 			continue
 		}
-		emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
+		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAuxiliaryAccessUpdated,
 			acldef.AuxiliaryAccessUpdatedEvent{AdminNodeId: nullableOf(change.admin), FabricIndex: fabric}, contract.EventPriorityInfo)
 	}
 }
@@ -295,15 +338,10 @@ func requestFabricOf(ctx context.Context) (datatype.FabricIndex, bool) {
 	return f, request && f != 0
 }
 
-// sameACLEntry reports whether a and b are the same entry in the same place.
-// An empty list of subjects or targets is no other than an absent one: both
-// match all of them.
+// sameACLEntry reports whether a and b are the same entry in the same place:
+// the same grant ([sameACLGrant]) under the same row id and position.
 func sameACLEntry(a, b store.ACLEntry) bool {
-	return a.ID == b.ID && a.FabricIndex == b.FabricIndex && a.Privilege == b.Privilege && a.AuthMode == b.AuthMode &&
-		a.Position == b.Position && slices.Equal(a.Subjects, b.Subjects) &&
-		slices.EqualFunc(a.Targets, b.Targets, func(a, b store.ACLTarget) bool {
-			return sameOptional(a.Cluster, b.Cluster) && sameOptional(a.Endpoint, b.Endpoint) && sameOptional(a.DeviceType, b.DeviceType)
-		})
+	return a.ID == b.ID && a.Position == b.Position && sameACLGrant(a, b)
 }
 
 // sameOptional reports whether a and b hold the same value, or both none.
@@ -312,17 +350,6 @@ func sameOptional[T comparable](a, b *T) bool {
 		return a == b
 	}
 	return *a == *b
-}
-
-func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.FabricIndex]struct{} {
-	out := make(map[datatype.FabricIndex]struct{}, len(a)+len(b))
-	for k := range a {
-		out[k] = struct{}{}
-	}
-	for k := range b {
-		out[k] = struct{}{}
-	}
-	return out
 }
 
 // adminNodeIDOf names the node behind a change: the CASE subject of the

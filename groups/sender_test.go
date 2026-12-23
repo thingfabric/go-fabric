@@ -121,7 +121,7 @@ func TestSenderKeySelection(t *testing.T) {
 	}
 	want, _ := OperationalKey(k(3), senderCompressed)
 	wantSID, _ := SessionID(want)
-	if !bytes.Equal(s.key, want) || s.SessionID() != wantSID || s.KeySetID() != 5 || s.GroupID() != 10 || s.FabricIndex() != 1 || s.NodeID() != senderNodeID {
+	if !bytes.Equal(s.key[:], want) || s.SessionID() != wantSID || s.KeySetID() != 5 || s.GroupID() != 10 || s.FabricIndex() != 1 || s.NodeID() != senderNodeID {
 		t.Errorf("sender %+v, want slot 2 of key set 5", s)
 	}
 	// The start time counts once it is not after now (KeySets.ts:127).
@@ -211,12 +211,12 @@ func TestSenderCacheIsKeyedByKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sb == sa || sb.SessionID() != sa.SessionID() || bytes.Equal(sb.key, sa.key) || sb.KeySetID() != 21 {
+	if sb == sa || sb.SessionID() != sa.SessionID() || bytes.Equal(sb.key[:], sa.key[:]) || sb.KeySetID() != 21 {
 		t.Fatalf("colliding session id reused the other key's session: %p %p", sa, sb)
 	}
 	st.mapGroup(1, 30, 20)
 	_ = m.Reload(ctx, 1)
-	if back, err := m.Sender(ctx, 1, 30); err != nil || back == sa || !bytes.Equal(back.key, sa.key) {
+	if back, err := m.Sender(ctx, 1, 30); err != nil || back == sa || back.key != sa.key {
 		t.Errorf("returning to the first key: %v, want a new session of that key, its first one ended", err)
 	}
 }
@@ -241,7 +241,7 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 		m := &Manager{fabrics: map[datatype.FabricIndex]*fabricGroups{1: {index: 1, nodeID: datatype.NodeID(mustUint(t, f.SourceNodeID))}}}
 		s := &Sender{
 			m: m, fabricIndex: 1, sessionID: f.GroupSessionID, groupID: f.GroupID,
-			key: mustHex(t, f.OperationalKey), privacyKey: mustHex(t, f.PrivacyKey),
+			key: opKey(mustHex(t, f.OperationalKey)), privacyKey: mustHex(t, f.PrivacyKey),
 		}
 		plain := mustHex(t, f.Plaintext)
 		// Plaintext = payload header (6 bytes: flags, opcode, exchange id,
@@ -600,7 +600,7 @@ func TestSenderEndsWithItsKey(t *testing.T) {
 				if !errors.Is(err, ErrNoKey) {
 					t.Errorf("a new sender: %v, want ErrNoKey", err)
 				}
-			case err != nil || next == s || bytes.Equal(next.key, s.key):
+			case err != nil || next == s || bytes.Equal(next.key[:], s.key[:]):
 				t.Errorf("a new sender: %v, %p after %p; want one with the new key", err, next, s)
 			}
 			st.putKeySet(1, original)
@@ -715,7 +715,7 @@ func TestSenderOfAKeyRemovedMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want, _ := OperationalKey(fresh, senderCompressed); !bytes.Equal(s.key, want) {
+	if want, _ := OperationalKey(fresh, senderCompressed); !bytes.Equal(s.key[:], want) {
 		t.Error("the sender has the removed key")
 	}
 }

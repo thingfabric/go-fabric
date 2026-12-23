@@ -43,7 +43,7 @@ type stepResult struct {
 	// or named none.
 	session datatype.SessionID
 	// resumed is set when the step installed session by resumption: the
-	// session waits for the initiator's Success ([Bridge.handleCase];
+	// session waits for the initiator's Success ([Bridge.awaitResume];
 	// R5-sec-5103). A repeated resumption installs none.
 	resumed bool
 	// peer is the initiator's SessionParameters as it stated them, nil for

@@ -241,7 +241,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		if ev.priority != contract.EventPriorityInfo {
 			t.Errorf("event %d: priority = %v, want Info", i, ev.priority)
 		}
-		payload, ok := ev.data.(core.AccessControlExtensionChangedEvent)
+		payload, ok := ev.data.(acldef.AccessControlExtensionChangedEvent)
 		if !ok {
 			t.Fatalf("event %d: data = %T, want AccessControlExtensionChangedEvent", i, ev.data)
 		}
@@ -251,7 +251,7 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 		if payload.FabricIndex != 1 {
 			t.Errorf("event %d: FabricIndex = %d, want 1", i, payload.FabricIndex)
 		}
-		if payload.LatestValue == nil || !bytes.Equal(payload.LatestValue.Data, wantLatest[i]) {
+		if payload.LatestValue.Null || !bytes.Equal(payload.LatestValue.Value.Data, wantLatest[i]) {
 			t.Errorf("event %d: LatestValue = %+v, want the entry with Data % X", i, payload.LatestValue, wantLatest[i])
 		}
 	}

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -153,17 +152,9 @@ type DimensionServer struct {
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([DimensionServer.Handle]) ahead of the server's own
 	// logic (decision 154); events and veto are the server's.
-	held   specserver.SelfHeld
-	events specserver.Events
-	veto   specserver.WriteVeto
-	// commands counts the commands whose handlers run: the changes made
-	// meanwhile are OriginCommand — the handler moves the state through
-	// the host setters, which take no context. A count, not a flag, so a
-	// command that ends does not clear another's (R2-P6-conc-1509); a host
-	// setter on another goroutine while a command runs is still counted
-	// as the command's.
-	commands atomic.Int32
-
+	held     specserver.SelfHeld
+	events   specserver.Events
+	veto     specserver.WriteVeto
 	embedded contract.DataVersionTracker
 	cfg      DimensionConfig
 
@@ -353,28 +344,19 @@ func (s *DimensionServer) tracker() *contract.DataVersionTracker {
 	return &s.embedded
 }
 
-// changed advances the data version and reports attrIDs: a change a
-// command makes is the command's, any other the device's own report.
+// changed advances the data version and reports attrIDs as a change of
+// origin.
 // Inside a host set (tx collects, internal/changetx) the version advances
 // once, and the listeners are told once, when the set closes tx; nil
 // outside one. The listeners are told under ctx (a tx's under its own).
-func (s *DimensionServer) changed(ctx context.Context, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
+func (s *DimensionServer) changed(ctx context.Context, origin contract.Origin, tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
-	tx.NotifyFrom(ctx, s.origin(), attrIDs...)
+	tx.NotifyFrom(hostcall.PastCommand(ctx), origin, attrIDs...)
 }
 
 // bump advances the data version once.
 func (s *DimensionServer) bump() { s.tracker().Bump() }
-
-// origin is where a change comes from: a command's while one runs, the
-// device's own otherwise.
-func (s *DimensionServer) origin() contract.Origin {
-	if s.commands.Load() > 0 {
-		return contract.OriginCommand
-	}
-	return contract.OriginHostSet
-}
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
 func (s *DimensionServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
@@ -493,14 +475,14 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.Comma
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("closure: command 0x%02X is not supported", cmdID)
 	}
+	ctx, end := hostcall.ForCommand(ctx, s)
+	defer end()
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
 // invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	s.commands.Add(1)
-	defer s.commands.Add(-1)
 	if cmdID == cd.CmdSetTarget {
 		req, ok := dimRequest[cd.SetTargetRequest](fields)
 		if !ok {
@@ -631,7 +613,7 @@ func (s *DimensionServer) mergeTarget(ctx context.Context, set cd.DimensionState
 		}
 		s.target = cloneState(&next)
 		s.mu.Unlock()
-		s.changed(ctx, nil, cd.AttrTargetState)
+		s.changed(ctx, contract.OriginCommand, nil, cd.AttrTargetState)
 		return nil
 	}
 }
@@ -735,12 +717,13 @@ func (s *DimensionServer) TargetState() *cd.DimensionStateStruct {
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers see it, and the call is not abortable.
 func (s *DimensionServer) SetCurrentState(ctx context.Context, st *cd.DimensionStateStruct) error {
-	return s.setCurrentState(hostcall.Enter(ctx), nil, st)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setCurrentState(ctx, origin, nil, st)
 }
 
 // setCurrentState is [DimensionServer.SetCurrentState] as a part of the
 // host set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setCurrentState(ctx context.Context, origin contract.Origin, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, false); err != nil {
 			return err
@@ -774,11 +757,11 @@ func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, 
 	s.current = cloneState(st)
 	s.mu.Unlock()
 	if dirty {
-		s.changed(ctx, tx, cd.AttrCurrentState)
+		s.changed(ctx, origin, tx, cd.AttrCurrentState)
 	} else {
 		tx = changetx.Or(tx, &s.AttributeChanges)
 		tx.Before(s, s.bump)
-		tx.ChangedFrom(ctx, s.origin(), cd.AttrCurrentState)
+		tx.ChangedFrom(ctx, origin, cd.AttrCurrentState)
 	}
 	return nil
 }
@@ -789,12 +772,13 @@ func (s *DimensionServer) setCurrentState(ctx context.Context, tx *changetx.Tx, 
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetTargetState(ctx context.Context, st *cd.DimensionStateStruct) error {
-	return s.setTargetState(hostcall.Enter(ctx), nil, st)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setTargetState(ctx, origin, nil, st)
 }
 
 // setTargetState is [DimensionServer.SetTargetState] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
+func (s *DimensionServer) setTargetState(ctx context.Context, origin contract.Origin, tx *changetx.Tx, st *cd.DimensionStateStruct) error {
 	if st != nil {
 		if err := s.checkState(*st, true); err != nil {
 			return err
@@ -807,7 +791,7 @@ func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, s
 	}
 	s.target = cloneState(st)
 	s.mu.Unlock()
-	s.changed(ctx, tx, cd.AttrTargetState)
+	s.changed(ctx, origin, tx, cd.AttrTargetState)
 	return nil
 }
 
@@ -815,12 +799,13 @@ func (s *DimensionServer) setTargetState(ctx context.Context, tx *changetx.Tx, s
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetUnitRange(ctx context.Context, r *cd.UnitRangeStruct) error {
-	return s.setUnitRange(hostcall.Enter(ctx), nil, r)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setUnitRange(ctx, origin, nil, r)
 }
 
 // setUnitRange is [DimensionServer.SetUnitRange] as a part of the host set
 // tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *cd.UnitRangeStruct) error {
+func (s *DimensionServer) setUnitRange(ctx context.Context, origin contract.Origin, tx *changetx.Tx, r *cd.UnitRangeStruct) error {
 	if !s.has(cd.FeatureUnit) {
 		return dimInvalid("UnitRange without Unit")
 	}
@@ -832,7 +817,7 @@ func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *
 	s.unitRange = clone(r)
 	s.mu.Unlock()
 	if !same {
-		s.changed(ctx, tx, cd.AttrUnitRange)
+		s.changed(ctx, origin, tx, cd.AttrUnitRange)
 	}
 	return nil
 }
@@ -841,12 +826,13 @@ func (s *DimensionServer) setUnitRange(ctx context.Context, tx *changetx.Tx, r *
 //
 // ctx is the host's, entered as [DimensionServer.SetCurrentState] enters it.
 func (s *DimensionServer) SetLimitRange(ctx context.Context, r cd.RangePercent100thsStruct) error {
-	return s.setLimitRange(hostcall.Enter(ctx), nil, r)
+	ctx, origin := changetx.EnterHost(ctx, s)
+	return s.setLimitRange(ctx, origin, nil, r)
 }
 
 // setLimitRange is [DimensionServer.SetLimitRange] as a part of the host
 // set tx collects (internal/changetx); nil outside one.
-func (s *DimensionServer) setLimitRange(ctx context.Context, tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
+func (s *DimensionServer) setLimitRange(ctx context.Context, origin contract.Origin, tx *changetx.Tx, r cd.RangePercent100thsStruct) error {
 	if !s.has(cd.FeatureLimitation) {
 		return dimInvalid("LimitRange without Limitation")
 	}
@@ -858,7 +844,7 @@ func (s *DimensionServer) setLimitRange(ctx context.Context, tx *changetx.Tx, r 
 	s.limit = r
 	s.mu.Unlock()
 	if !same {
-		s.changed(ctx, tx, cd.AttrLimitRange)
+		s.changed(ctx, origin, tx, cd.AttrLimitRange)
 	}
 	return nil
 }

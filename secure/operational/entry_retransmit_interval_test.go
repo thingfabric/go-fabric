@@ -27,13 +27,13 @@ func TestEntry_RetransmitBaseInterval_FreshCountsThePeerActive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
-	if got := e.RetransmitBaseInterval(clk.Now()); got != 300*time.Millisecond {
+	if got := e.PeerMRPSchedule().BaseInterval(); got != 300*time.Millisecond {
 		t.Errorf("RetransmitBaseInterval (fresh entry) = %v, want 300ms (SessionActiveIntervalDefault)", got)
 	}
 	// The threshold is judged on the clock's elapsed reading, not on the
 	// caller's time argument.
 	clk.Advance(5 * time.Second)
-	if got := e.RetransmitBaseInterval(clk.Now()); got != 500*time.Millisecond {
+	if got := e.PeerMRPSchedule().BaseInterval(); got != 500*time.Millisecond {
 		t.Errorf("RetransmitBaseInterval (past the 4s threshold) = %v, want 500ms (SessionIdleIntervalDefault)", got)
 	}
 }
@@ -50,7 +50,7 @@ func TestEntry_RetransmitBaseInterval_ActiveAfterMarkActiveRx(t *testing.T) {
 		t.Fatalf("OpenEstablishing: %v", err)
 	}
 	e.MarkActiveRx()
-	got := e.RetransmitBaseInterval(time.Now())
+	got := e.PeerMRPSchedule().BaseInterval()
 	if got != 1000*time.Millisecond {
 		t.Errorf("RetransmitBaseInterval (active peer) = %v, want 1000ms (peer active interval)", got)
 	}
@@ -70,7 +70,7 @@ func TestEntry_RetransmitBaseInterval_IdleWithoutRx(t *testing.T) {
 	}
 	// No MarkActiveRx call; the 2s threshold has passed since creation.
 	clk.Advance(3 * time.Second)
-	got := e.RetransmitBaseInterval(clk.Now())
+	got := e.PeerMRPSchedule().BaseInterval()
 	if got != 5000*time.Millisecond {
 		t.Errorf("RetransmitBaseInterval (no peer rx yet) = %v, want 5000ms (peer idle interval)", got)
 	}
@@ -93,7 +93,7 @@ func TestEntry_RetransmitBaseInterval_MarkActiveTxDoesNotFlipToActive(t *testing
 	}
 	clk.Set(clk.Now().Add(3 * time.Second)) // past the 2s threshold since creation
 	e.MarkActiveTx()
-	got := e.RetransmitBaseInterval(clk.Now())
+	got := e.PeerMRPSchedule().BaseInterval()
 	if got != 5000*time.Millisecond {
 		t.Errorf("RetransmitBaseInterval (Tx-only entry) = %v, want 5000ms (idle) — MarkActiveTx must not flip peer-active state", got)
 	}

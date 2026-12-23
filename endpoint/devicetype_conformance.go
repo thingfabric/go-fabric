@@ -327,30 +327,20 @@ func (p *dtPass) isDuplicate(ep datatype.EndpointNumber) bool {
 
 // ownStructuralConditions are the structural conditions ep's own facts
 // decide: all but Duplicate.
-func (p *dtPass) ownStructuralConditions(ep datatype.EndpointNumber) map[string]bool {
+func (p *dtPass) ownStructuralConditions(ep datatype.EndpointNumber) nameSet {
 	r := p.of(ep)
-	conds := map[string]bool{}
+	conds := nameSet{}
 	for _, dt := range r.deviceTypes {
-		switch dt.Classification {
-		case schema.DeviceClassNode:
-			conds[condNode] = true
-		case schema.DeviceClassApplication:
-			conds[condApp] = true
-		case schema.DeviceClassSimple:
-			conds[condApp], conds[condSimple] = true, true
-		case schema.DeviceClassDynamic:
-			conds[condApp], conds[condDynamic] = true, true
-		default:
-		}
+		conds.add(classConditions(dt)...)
 		if componentsDeclaredBy(dt) {
-			conds[condComposed] = true
+			conds.add(schema.ConditionComposed)
 		}
 	}
 	if r.hasApplicationServer() {
-		conds[condServer] = true
+		conds.add(schema.ConditionServer)
 	}
 	if r.hasBindableApplicationClient() {
-		conds[condClient] = true
+		conds.add(schema.ConditionClient)
 	}
 	return conds
 }
@@ -452,7 +442,7 @@ func (s *dtScopeConditions) nodeConditionsOf() map[string]bool {
 	if s.nodeConditions != nil {
 		return s.nodeConditions
 	}
-	conds := map[string]bool{}
+	conds := nameSet{}
 	for _, c := range s.p.facts.nodeConditions(s.nodeEp) {
 		conds[c] = true
 	}
@@ -465,15 +455,15 @@ func (s *dtScopeConditions) nodeConditionsOf() map[string]bool {
 		}
 		for _, f := range r.featuresOf(networkCommissioningClusterID) {
 			if c, ok := interfaceConditions[f]; ok {
-				conds[c] = true
+				conds.add(c)
 			}
 		}
 	}
-	unknown := map[string]bool{}
+	unknown := nameSet{}
 	if featuresUnknown {
 		for _, c := range interfaceConditions {
-			if !conds[c] {
-				unknown[c] = true
+			if !conds[string(c)] {
+				unknown.add(c)
 			}
 		}
 	}
@@ -506,7 +496,7 @@ func (s *dtScopeConditions) underivedOf(ep datatype.EndpointNumber) map[string]b
 	}
 	u := s.p.ownStructuralConditions(ep)
 	if s.p.isDuplicate(ep) {
-		u[condDuplicate] = true
+		u.add(schema.ConditionDuplicate)
 	}
 	for c := range s.nodeConditionsOf() {
 		u[c] = true
@@ -528,10 +518,7 @@ func (s *dtScopeConditions) assertionsOf(ep datatype.EndpointNumber) []dtAsserti
 	names := s.underivedOf(ep)
 	unknown := s.unknownNodeConditionsOf()
 	for _, dt := range s.p.of(ep).deviceTypes {
-		known := s.p.l.scopeNames(dt)
-		for n := range unknown {
-			delete(known, n)
-		}
+		known := s.p.l.inScope(dt, unknown)
 		for i := range dt.Requirements {
 			r := &dt.Requirements[i]
 			if r.Element != schema.RequirementCondition || !r.Referent.Resolved {

@@ -22,6 +22,8 @@ import (
 // fabricSessionLookup resolves one CASE session on fabric 1 whose local
 // operational node id is the session's.
 type fabricSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id   uint16
 	sess *channel.Session
 }
@@ -76,8 +78,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 			}},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}
@@ -135,8 +136,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 			},
 			MaxIntervalCeiling: 60,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(peerAddr, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: peerAddr, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatalf("registerSubscription: %v", err)
 		}
