@@ -21,7 +21,7 @@
 //   - [Server.SetCurrentPosition] is a position the host debounced itself,
 //     matter.js's write of `currentPosition` (#handleWrittenPosition
 //     :177-190).
-//   - Both end in the same decision (#decidePosition :230-326): the events
+//   - Both end in the same decision ([recogniser]): the events
 //     of a latching switch (SwitchLatched), of a momentary one
 //     (InitialPress, ShortRelease, LongPress, LongRelease) and of its
 //     multi-press sequences (MultiPressOngoing, MultiPressComplete), with
@@ -38,6 +38,7 @@
 package switchserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -138,11 +139,8 @@ type Server struct {
 	*specserver.Server
 
 	clock clock.Clock
-	ls    bool
-	msr   bool
-	msl   bool
-	msm   bool
-	as    bool
+	// latching is LS, longPress MSL; the other features are the recogniser's.
+	latching, longPress bool
 
 	// mu guards the state below it, up to observe. See Locking above.
 	mu sync.Mutex
@@ -158,19 +156,13 @@ type Server struct {
 	multiPressDelay time.Duration
 	neutralPosition uint8
 
-	// Internal (SwitchServer.ts:401-452).
 	debounceTimer   timerSlot
 	longPressTimer  timerSlot
 	multiPressTimer timerSlot
 
-	multiPressSequenceActive   bool
-	currentNumberOfPresses     int
-	multiPressReportingAborted bool
-	currentPressReported       bool
-	previousMultiPressPosition int // -1: null
-	currentLongPressPosition   int // -1: null
-	currentIsLongPress         bool
-	outbox                     outbox.Queue
+	// presses decides the events of a momentary switch.
+	presses recogniser
+	outbox  outbox.Queue
 	// observe is the parity tests' seam: told about every change of
 	// currentPosition and rawPosition, in delivery order.
 	observe func(kind changeKind, oldValue, newValue uint8)
@@ -282,22 +274,17 @@ func New(cfg Config) (*Server, error) {
 		initial[swdef.AttrMultiPressMax] = mpm
 	}
 	s := &Server{
-		clock:                      clock.Or(cfg.Clock),
-		ls:                         cfg.Features&swdef.FeatureLatchingSwitch != 0,
-		msr:                        cfg.Features&swdef.FeatureMomentarySwitchRelease != 0,
-		msl:                        cfg.Features&swdef.FeatureMomentarySwitchLongPress != 0,
-		msm:                        msm,
-		as:                         cfg.Features&swdef.FeatureActionSwitch != 0,
-		endpoint:                   cfg.Endpoint,
-		currentPosition:            cfg.CurrentPosition,
-		rawPosition:                cfg.CurrentPosition,
-		debounceDelay:              cfg.DebounceDelay,
-		longPressDelay:             cmpOr(cfg.LongPressDelay, DefaultLongPressDelay),
-		multiPressDelay:            cmpOr(cfg.MultiPressDelay, DefaultMultiPressDelay),
-		neutralPosition:            cfg.MomentaryNeutralPosition,
-		currentNumberOfPresses:     1,
-		previousMultiPressPosition: -1,
-		currentLongPressPosition:   -1,
+		clock:           clock.Or(cfg.Clock),
+		latching:        cfg.Features&swdef.FeatureLatchingSwitch != 0,
+		longPress:       cfg.Features&swdef.FeatureMomentarySwitchLongPress != 0,
+		endpoint:        cfg.Endpoint,
+		currentPosition: cfg.CurrentPosition,
+		rawPosition:     cfg.CurrentPosition,
+		debounceDelay:   cfg.DebounceDelay,
+		longPressDelay:  cmp.Or(cfg.LongPressDelay, DefaultLongPressDelay),
+		multiPressDelay: cmp.Or(cfg.MultiPressDelay, DefaultMultiPressDelay),
+		neutralPosition: cfg.MomentaryNeutralPosition,
+		presses:         recogniser{multiPress: msm, action: cfg.Features&swdef.FeatureActionSwitch != 0},
 	}
 	s.reported.Store(uint32(cfg.CurrentPosition))
 	srv, err := specserver.New(swdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
@@ -351,13 +338,6 @@ func (s *Server) pressMax() uint8 {
 	return n
 }
 
-func cmpOr(d, def time.Duration) time.Duration {
-	if d == 0 {
-		return def
-	}
-	return d
-}
-
 // SetEndpoint sets the endpoint the events are addressed to; the bridge
 // calls it at assembly.
 func (s *Server) SetEndpoint(ep datatype.EndpointNumber) {
@@ -403,7 +383,7 @@ func (s *Server) SetDebounceDelay(d time.Duration) {
 // timer already running keeps its delay.
 func (s *Server) SetLongPressDelay(d time.Duration) {
 	s.mu.Lock()
-	s.longPressDelay = cmpOr(d, DefaultLongPressDelay)
+	s.longPressDelay = cmp.Or(d, DefaultLongPressDelay)
 	s.mu.Unlock()
 }
 
@@ -411,7 +391,7 @@ func (s *Server) SetLongPressDelay(d time.Duration) {
 // [DefaultMultiPressDelay] (state.multiPressDelay, SwitchServer.ts:468).
 func (s *Server) SetMultiPressDelay(d time.Duration) {
 	s.mu.Lock()
-	s.multiPressDelay = cmpOr(d, DefaultMultiPressDelay)
+	s.multiPressDelay = cmp.Or(d, DefaultMultiPressDelay)
 	s.mu.Unlock()
 }
 
@@ -493,7 +473,7 @@ func (s *Server) moveTo(ctx context.Context, position uint8) {
 		return
 	}
 	s.currentPosition = position
-	s.decidePosition(ctx, previous, position)
+	s.tellMove(ctx, previous, position)
 	s.push(delivery{ctx: ctx, kind: changeCurrentPosition, oldValue: previous, newValue: position})
 }
 
@@ -518,147 +498,44 @@ func (s *Server) event(ctx context.Context, id datatype.EventID, payload any) {
 	s.push(delivery{ctx: ctx, kind: changeEvent, event: id, payload: payload})
 }
 
-// decidePosition is matter.js's #decidePosition (SwitchServer.ts:230-326). It
-// reads previousPosition and position with the server's press state, queues
-// the events and starts or stops the two timers.
-func (s *Server) decidePosition(ctx context.Context, previousPosition, position uint8) {
-	if s.ls {
-		// A latching switch reports each change of position
-		// (SwitchServer.ts:234-238; Application Cluster §1.13.6.1).
+// tellMove tells what the move from previous to position means: the
+// latch's event for each move of a latching switch, else the press logic's. The
+// caller holds s.mu.
+func (s *Server) tellMove(ctx context.Context, previous, position uint8) {
+	if s.latching {
 		s.event(ctx, swdef.EventSwitchLatched, swdef.SwitchLatchedEvent{NewPosition: position})
 		return
 	}
-
-	neutral := s.neutralPosition
-	isPressed := position != neutral
-
-	// Pressed before and pressed now (SwitchServer.ts:243-244).
-	isMove := isPressed && previousPosition != neutral
-
-	// SwitchServer.ts:248-251.
-	var isNewPress bool
-	if s.as {
-		isNewPress = !isMove && !s.multiPressSequenceActive
-	} else {
-		isNewPress = !isMove || !s.currentIsLongPress
-	}
-
-	// Momentary switch (SwitchServer.ts:253-262).
-	if isPressed && isNewPress {
-		if !s.multiPressReportingAborted {
-			s.event(ctx, swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: position})
-			s.currentPressReported = true
-		} else if !isMove {
-			s.currentPressReported = false
-		}
-	}
-
-	switch {
-	case s.msl:
-		switch {
-		case !isPressed:
-			if s.currentIsLongPress {
-				// Released after a LongPress since the previous InitialPress
-				// (SwitchServer.ts:266-270).
-				s.event(ctx, swdef.EventLongRelease, swdef.LongReleaseEvent{PreviousPosition: previousPosition})
-			} else if s.currentLongPressPosition >= 0 && !s.as && s.currentPressReported {
-				// Released with no LongPress since the previous InitialPress
-				// (SwitchServer.ts:271-280).
-				s.event(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
-			}
-			s.longPressTimer.stop()
-			s.currentIsLongPress = false
-			s.currentLongPressPosition = -1
-		case isMove && (s.as || s.currentIsLongPress):
-			// The timer is left alone (SwitchServer.ts:285-287).
-			s.currentLongPressPosition = int(position)
-		default:
-			// SwitchServer.ts:288-296.
-			s.longPressTimer.stop()
-			s.currentIsLongPress = false
-			s.currentLongPressPosition = int(position)
-			s.startTimer(ctx, &s.longPressTimer, s.longPressDelay, s.handleLongPress)
-		}
-	case s.msr && !isPressed && s.currentPressReported:
-		// Without MSL a release is short, even after a long hold
-		// (SwitchServer.ts:297-301).
-		s.event(ctx, swdef.EventShortRelease, swdef.ShortReleaseEvent{PreviousPosition: previousPosition})
-	}
-
-	if !isPressed {
-		s.currentPressReported = false
-	}
-
-	if s.msm {
-		// The multi-press sequence (SwitchServer.ts:307-325).
-		if !isPressed {
-			if s.multiPressSequenceActive {
-				s.previousMultiPressPosition = int(previousPosition)
-				s.startTimer(ctx, &s.multiPressTimer, s.multiPressDelay, s.handleMultiPressComplete)
-			}
-		} else if !isMove {
-			s.multiPressTimer.stop()
-			if !s.multiPressSequenceActive {
-				s.multiPressSequenceActive = true
-			} else if !s.multiPressReportingAborted {
-				s.countFurtherPress(ctx, position)
-			}
-		}
+	switch s.neutralPosition {
+	case position:
+		s.apply(ctx, s.presses.release(previous))
+	case previous:
+		s.apply(ctx, s.presses.press(position, int(s.pressMax())))
+	default:
+		s.apply(ctx, s.presses.move(position))
 	}
 }
 
-// countFurtherPress mirrors matter.js SwitchServer.ts:328-340.
-func (s *Server) countFurtherPress(ctx context.Context, position uint8) {
-	s.currentNumberOfPresses++
-	counted := s.currentNumberOfPresses
-
-	if counted > int(s.pressMax()) {
-		s.multiPressReportingAborted = true
-		return
+// apply carries out v under ctx; the caller holds s.mu.
+func (s *Server) apply(ctx context.Context, v verdict) {
+	for _, e := range v.events {
+		s.event(ctx, e.id, e.data)
 	}
-
-	if !s.as {
-		s.event(ctx, swdef.EventMultiPressOngoing, swdef.MultiPressOngoingEvent{
-			NewPosition: position, CurrentNumberOfPressesCounted: uint8(counted), //nolint:gosec // counted ≤ multiPressMax, a uint8
-		})
+	if s.longPress {
+		s.setTimer(ctx, &s.longPressTimer, v.hold, s.longPressDelay, s.presses.held)
 	}
+	s.setTimer(ctx, &s.multiPressTimer, v.gap, s.multiPressDelay, s.presses.paused)
 }
 
-// handleLongPress is the long-press timer's end. After a first press it
-// reports LongPress and closes the multi-press sequence; in a later press of
-// a sequence it does nothing. Mirrors matter.js SwitchServer.ts:343-354.
-func (s *Server) handleLongPress(ctx context.Context) {
-	position := s.currentLongPressPosition
-	if position < 0 || s.currentNumberOfPresses > 1 {
-		return
+// setTimer does to slot what to says; when it ends, the press logic takes ended.
+func (s *Server) setTimer(ctx context.Context, slot *timerSlot, to timerVerdict, d time.Duration, ended func() verdict) {
+	switch to {
+	case timerStays:
+	case timerStops:
+		slot.stop()
+	case timerStarts:
+		s.startTimer(ctx, slot, d, func(ctx context.Context) { s.apply(ctx, ended()) })
 	}
-	s.event(ctx, swdef.EventLongPress, swdef.LongPressEvent{NewPosition: uint8(position)}) //nolint:gosec // a position, a uint8
-	s.currentIsLongPress = true
-	s.endMultiPressSequence()
-}
-
-// handleMultiPressComplete runs when the switch stayed released for the
-// multi-press delay. Mirrors matter.js SwitchServer.ts:357-370.
-func (s *Server) handleMultiPressComplete(ctx context.Context) {
-	if prev := s.previousMultiPressPosition; prev >= 0 {
-		total := s.currentNumberOfPresses
-		if s.multiPressReportingAborted {
-			total = 0
-		}
-		s.event(ctx, swdef.EventMultiPressComplete, swdef.MultiPressCompleteEvent{
-			PreviousPosition:            uint8(prev),  //nolint:gosec // a position, a uint8
-			TotalNumberOfPressesCounted: uint8(total), //nolint:gosec // ≤ multiPressMax + 1, a uint8 count
-		})
-	}
-	s.endMultiPressSequence()
-}
-
-// endMultiPressSequence mirrors matter.js SwitchServer.ts:372-377.
-func (s *Server) endMultiPressSequence() {
-	s.multiPressSequenceActive = false
-	s.currentNumberOfPresses = 1
-	s.multiPressReportingAborted = false
-	s.previousMultiPressPosition = -1
 }
 
 // ResetState ends the cycle under way, for a test that wants a fresh one:
@@ -674,10 +551,7 @@ func (s *Server) ResetState(ctx context.Context) {
 	s.debounceTimer.stop()
 	s.multiPressTimer.stop()
 	s.longPressTimer.stop()
-	s.currentLongPressPosition = -1
-	s.currentIsLongPress = false
-	s.currentPressReported = false
-	s.endMultiPressSequence()
+	s.presses.reset()
 	s.setRawPositionLocked(ctx, s.currentPosition)
 	s.mu.Unlock()
 	s.outbox.Deliver(false)
