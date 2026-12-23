@@ -210,7 +210,7 @@ bridge/reannounce.go	3be6e5d4ad43	mirrors behaviour	matter.js	packages/protocol/
 bridge/reassemble_removed_endpoint_parity_matterjs_test.go	1c9a0235758e	mirrors behaviour	matter.js	packages/node/src/node/integration/ProtocolService.ts	passages	-
 bridge/receive.go	24e669b2f4cd	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
 bridge/receive_awaits_ack_test.go	ef69c07efa48	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
-bridge/receive_dispatch.go	223f09bced57	parallel structure	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	passages	-
+bridge/receive_dispatch.go	11785f73ca25	parallel structure	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	passages	-
 bridge/receive_incorrect_ack_test.go	e7a43027be17	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 bridge/receive_route_replay_test.go	26ba375a1be4	mirrors behaviour	matter.js	packages/protocol/src/protocol/ExchangeManager.ts	passages	-
 bridge/receive_test.go	47bf45ebe588	mirrors behaviour	matter.js	packages/protocol/src/codec/MessageCodec.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case

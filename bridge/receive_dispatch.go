@@ -17,11 +17,10 @@ import (
 	"sync"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/wire"
-
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -66,8 +65,7 @@ var errChunkAnswerUndecodable = errors.New("bridge: peer's answer to a ReportDat
 // close of its session. It is an [errChunkWaitAborted] too.
 var errChunkWaitDisarmed = errors.New("bridge: chunk wait disarmed")
 
-// chunkRejectedError is [errChunkRejected] with the status the peer
-// answered.
+// chunkRejectedError is [errChunkRejected] with the status the peer answered.
 type chunkRejectedError struct{ status contract.Status }
 
 func (e *chunkRejectedError) Error() string {
