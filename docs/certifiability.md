@@ -859,7 +859,7 @@ whose family is not in that list is "not yet run", not "not supported".
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
 | AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `effbe2151` (re-measured 2026-12-21: no element of any of the eleven names in `parity/schema.json`): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
 | WEBRTC | `TC_WEBRTC_1_1` to `1_8` establish a WebRTC media session with the camera (`TC_WEBRTC_1_1.py`:77, "Verify the WebRTC session has been successfully established"); the module carries no media stack (`cluster/camera`: the host runs the peer connection), and the harness image's descriptor lists none of the cases | (c) harness |
-| WEBRTCR | controller role: the cases drive a camera controller through chip's prompting Python scripts with chip-camera-app as TH_SERVER, so they are no family of the daemon; TC-WEBRTCR-2.1 to 2.7 run in the Go-TH leg with the Go controller and its camera service (`controller/camera`) as the DUT (`internal/chiptool/gocert_webrtcr_test.go`) | run in the Go-TH leg |
+| WEBRTCR | controller role: the cases drive a camera controller through chip's prompting Python scripts with chip-camera-app as TH_SERVER, so they are no family of the daemon; TC-WEBRTCR-2.1 to 2.7 are ported to the Go-TH leg, with the Go controller and its camera service (`controller/camera`) as the DUT (`internal/chiptool/gocert_webrtcr_test.go`); their first recorded run is pending | not ported yet |
 
 ECOINFO, CCTRL and MCORE_FS ask an operator to act on the DUT, a
 fabric-synchronizing administrator. chip's CI runs them against its own apps
@@ -869,7 +869,9 @@ daemon's app pipe and answers it from what the daemon reports
 (`internal/chiptool/fabricsync_test.go`). A pass says that the module's servers
 and its controller are enough to build such an administrator; the logic between
 them is the reference daemon's (`examples/reference-bridge/fabric_sync.go`),
-the module implements no Fabric Synchronization.
+the module implements no Fabric Synchronization. The first recorded run of the
+three families is pending; until it is in, the tables above show ECOINFO's
+state before it and no row of CCTRL and MCORE_FS.
 
 CNET runs twice. The `CNET` row is the default composition, whose
 NetworkCommissioning is Ethernet-only; its Wi-Fi cases are not applicable or
