@@ -608,14 +608,15 @@ func readSources(w *bytes.Buffer, trees []sourceTree, f func(at place, text stri
 	return heads, nil
 }
 
-// checkCompared holds each row of compared.tsv to a file of its source, and
-// each declaration to one.
+// checkCompared holds each row of compared.tsv to a file of its source. A
+// source without a clone (heads has no files of it) is not looked up: its row
+// says what a read compared.
 func checkCompared(tree *fileheader.Tree, heads [fileheader.SourceCount]map[string]string) []string {
 	var out []string
 	for _, r := range tree.Compared().Rows {
 		if !tree.Has(r.Path) {
 			out = append(out, fmt.Sprintf("compared.tsv: %s is gone", r.Path))
-		} else if _, ok := heads[r.Source][r.File]; !ok {
+		} else if _, ok := heads[r.Source][r.File]; !ok && heads[r.Source] != nil {
 			out = append(out, fmt.Sprintf("compared.tsv: %s: %s has no %s at its commit", r.Path, r.Source, r.File))
 		}
 	}
