@@ -176,10 +176,10 @@ func (o *dutOperator) act(name string, cmd map[string]any) (promptAnswer, error)
 }
 
 // The device the operator brings along where the script starts none: chip's
-// all-devices-app, on the port the scripts give theirs (TC_CCTRL_2_2.py:99 at
-// 043d5633).
+// all-devices-app, on the port the two ECOINFO scripts give the one they start
+// in chip's CI (TC_ECOINFO_2_1.py:122, TC_ECOINFO_2_2.py:120 at 043d5633).
 const (
-	operatorDevicePort          = 5543
+	operatorDevicePort          = 5544
 	operatorDeviceDiscriminator = 2741
 	operatorDevicePasscode      = 20202021
 )
@@ -193,7 +193,7 @@ func (o *dutOperator) pairsOwnDevice(ctx context.Context, _ string) (promptAnswe
 		app, filepath.Join(o.work, "operator-device-kvs"), operatorDevicePort, operatorDeviceDiscriminator, operatorDevicePasscode, log)); err != nil {
 		return promptAnswer{}, fmt.Errorf("start %s: %w: %s", app, err, out)
 	}
-	// The line the scripts wait for as well (TC_CCTRL_2_2.py:110-112).
+	// The line the scripts wait for as well (TC_ECOINFO_2_1.py:135).
 	if !waitFor(ctx, 30*time.Second, func() bool {
 		_, err := o.h.exec(ctx, "grep", "-q", "Server initialization complete", log)
 		return err == nil
