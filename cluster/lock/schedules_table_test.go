@@ -148,24 +148,25 @@ func scheduleStep(t *testing.T, resp any, err error, em *fakeEventEmitter, saved
 		}
 		status = sc.MatterStatusCode()
 	}
-	out := fmt.Sprintf("%02X", uint8(status))
+	var out strings.Builder
+	fmt.Fprintf(&out, "%02X", uint8(status))
 	if resp != nil {
-		out += " " + text(resp)
+		fmt.Fprintf(&out, " %s", text(resp))
 	}
 	for _, c := range em.calls {
 		ev := c.data.(lockdef.LockUserChangeEvent)
-		out += fmt.Sprintf(" event type=%d op=%d user=%s fabric=%d index=%d", ev.LockDataType, ev.DataOperationType, text(ev.UserIndex), ev.FabricIndex.Value, ev.DataIndex.Value)
+		fmt.Fprintf(&out, " event type=%d op=%d user=%s fabric=%d index=%d", ev.LockDataType, ev.DataOperationType, text(ev.UserIndex), ev.FabricIndex.Value, ev.DataIndex.Value)
 	}
 	for _, w := range saved.WeekDaySchedules {
-		out += fmt.Sprintf(" [%d.%d %d %d:%d-%d:%d]", w.UserIndex, w.WeekDayIndex, w.DaysMask, w.StartHour, w.StartMinute, w.EndHour, w.EndMinute)
+		fmt.Fprintf(&out, " [%d.%d %d %d:%d-%d:%d]", w.UserIndex, w.WeekDayIndex, w.DaysMask, w.StartHour, w.StartMinute, w.EndHour, w.EndMinute)
 	}
 	for _, y := range saved.YearDaySchedules {
-		out += fmt.Sprintf(" [%d.%d %d-%d]", y.UserIndex, y.YearDayIndex, y.LocalStartTime, y.LocalEndTime)
+		fmt.Fprintf(&out, " [%d.%d %d-%d]", y.UserIndex, y.YearDayIndex, y.LocalStartTime, y.LocalEndTime)
 	}
 	for _, h := range saved.HolidaySchedules {
-		out += fmt.Sprintf(" [%d %d-%d %d]", h.HolidayIndex, h.LocalStartTime, h.LocalEndTime, h.OperatingMode)
+		fmt.Fprintf(&out, " [%d %d-%d %d]", h.HolidayIndex, h.LocalStartTime, h.LocalEndTime, h.OperatingMode)
 	}
-	return out
+	return out.String()
 }
 
 // TestScheduledAccessTable: whether user 1 may open the door, for every user
@@ -195,18 +196,19 @@ func TestScheduledAccessTable(t *testing.T) {
 			want = "00011 00011 00011 00011 00011"
 		case lockdef.UserTypeScheduleRestrictedUser:
 			want = "00011 00011 00000 11011 11011"
+		default: // no other type is held to a schedule
 		}
-		var rows []string
+		rows := make([]string, 0, len(weeks))
 		for _, w := range weeks {
-			row := ""
+			var row strings.Builder
 			for _, y := range years {
 				if lock.IsAccessGranted(userType, 1, w, y, now) {
-					row += "1"
+					row.WriteByte('1')
 				} else {
-					row += "0"
+					row.WriteByte('0')
 				}
 			}
-			rows = append(rows, row)
+			rows = append(rows, row.String())
 		}
 		if got := strings.Join(rows, " "); got != want {
 			t.Errorf("user type %d: %s, want %s", userType, got, want)

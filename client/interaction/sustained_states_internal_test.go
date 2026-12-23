@@ -142,7 +142,9 @@ func TestSustainedAttemptRequests(t *testing.T) {
 		settle()
 		want := []asked{
 			{1, pinned, 0},
-			{2, pinned, 1}, {3, pinned, 1}, {4, pinned, 1},
+			{2, pinned, 1},
+			{3, pinned, 1},
+			{4, pinned, 1},
 			{2, clientpeer.NetworkICDLit, 1},
 		}
 		if !slices.Equal(got, want) {

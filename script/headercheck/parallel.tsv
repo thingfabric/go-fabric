@@ -38,7 +38,6 @@ cluster/jointfabric/datastore_ops.go	connectedhomeip	src/app/server/JointFabricD
 cluster/levelcontrol/held.go	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	names
 cluster/light/colorcontrol_commands.go	connectedhomeip	src/app/clusters/color-control-server/ColorControlCluster.cpp	names
 cluster/light/colorcontrol_commands.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names
-cluster/light/colorcontrol_modes.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names
 cluster/light/colorcontrol_transitions.go	matter.js	packages/node/src/behaviors/color-control/ColorControlServer.ts	names
 cluster/onoff/onoffserver_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/on-off/OnOffServerTest.ts	bodies
 cluster/onoff/server.go	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	names
