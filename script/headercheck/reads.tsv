@@ -386,7 +386,7 @@ client/interaction/server.go	7820898d7662	mirrors behaviour	matter.js	packages/n
 client/interaction/server_large_message_parity_matterjs_test.go	becefb0632f1	mirrors behaviour	matter.js	packages/protocol/test/action/InvokeLargeMessageTest.ts	passages	-
 client/interaction/subscribe.go	e46386238b7a	mirrors behaviour	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	passages	-
 client/interaction/subscriptions.go	62f3b51dfc1a	parallel structure	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	passages	-
-client/interaction/sustained.go	aab0bd4be040	mirrors behaviour	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	whole	-
+client/interaction/sustained.go	6d5ab68f793e	mirrors behaviour	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	whole	-
 client/interaction/tracing.go	b57ca29e47b6	own	-	-	whole	-
 client/interaction/write.go	fd8023274b30	parallel structure	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
 client/interaction/write_chunk.go	2a54abec8197	parallel structure	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
@@ -2387,8 +2387,10 @@ transport/btp/codec_parity_matterjs_test.go	ef7581404b29	ported test	matter.js	p
 transport/btp/conn.go	3bd3b8447734	mirrors behaviour	matter.js	packages/protocol/src/ble/Ble.ts	whole	-
 transport/btp/consts.go	aecd1c06c29e	mirrors behaviour	matter.js	packages/protocol/src/ble/BleConsts.ts	whole	-
 transport/btp/doc.go	f1a39206cdca	own	-	-	whole	-
-transport/btp/session.go	d5080dd290df	parallel structure	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	whole	-
-transport/btp/session_ack_test.go	6744ded6d46b	mirrors behaviour	connectedhomeip	src/ble/BtpEngine.cpp	passages	-
+transport/btp/reassembler.go	7b779030f48b	mirrors behaviour	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	passages	-
+transport/btp/session.go	7cbe057675d4	mirrors behaviour	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	passages	-
+transport/btp/session_ack_test.go	bdc0f7d144b5	mirrors behaviour	connectedhomeip	src/ble/BtpEngine.cpp	passages	-
+transport/btp/window.go	ac41bd910cc9	mirrors behaviour	matter.js	packages/protocol/src/ble/BtpSessionHandler.ts	passages	-
 transport/btp/window_zero_test.go	de688d4cae74	mirrors behaviour	connectedhomeip	src/ble/BLEEndPoint.cpp	passages	-
 transport/conn.go	c0a0b3752d86	mirrors behaviour	matter.js	packages/general/src/net/Channel.ts	whole	-
 transport/message/doc.go	2c0a75380ac1	own	-	-	whole	-

@@ -350,7 +350,10 @@ func (r *sustainRun) recreating(ctx context.Context) sustainPhase {
 // parked follows a failed attempt on a peer that must be awaited. It has
 // probably gone back to sleep, so its next wake counts and not the one it may
 // still be in. One that need not be awaited any more has no wake to wait for
-// and gets [SITRetryInterval] (SustainedSubscription.ts:539-551).
+// and gets [SITRetryInterval], whenever it changed since the attempt. That is
+// this module's choice: matter.js has the delay for a change between its own
+// two reads only (SustainedSubscription.ts:163, :540;
+// BD-Matter-SustainedSubscription-AwaitEndsAfterFailure).
 func (r *sustainRun) parked(ctx context.Context) sustainPhase {
 	w := r.sub.wakefulness()
 	req := r.request(w)
@@ -505,7 +508,10 @@ func (r *sustainRun) subscribe(ctx context.Context, req SubscribeRequest) (close
 }
 
 // forget takes the underlying subscription out of the sustained one, with its
-// id and its hold on the peer's wakefulness, and returns it.
+// id and its hold on the peer's wakefulness, and returns it. That happens in
+// the run's next step, not in the Closed callback of the underlying one: a
+// goroutine that polls ID, MaxInterval or Active may see it for that long, and
+// until ActiveChanged returns when that is running.
 func (r *sustainRun) forget() *Subscription {
 	inner := r.st.current()
 	r.record(nil, NoSubscription)
