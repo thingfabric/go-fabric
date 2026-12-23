@@ -62,6 +62,10 @@ func (th *goTH) runPrompted(s promptScript) error {
 	if err != nil {
 		return fmt.Errorf("the harness container: %w", err)
 	}
+	// The script starts apps itself.
+	if err := clearAppState(th.ctx, h); err != nil {
+		return err
+	}
 	base, err := h.exec(th.ctx, "cat", "/src/app/tests/suites/certification/ci-pics-values")
 	if err != nil {
 		return fmt.Errorf("read ci-pics-values: %w", err)
@@ -109,7 +113,9 @@ func (th *goTH) runPrompted(s promptScript) error {
 	log := saveCaseLog(goCertID(th.c.tc), run.output)
 	counts, pass := parsePython(run.output)
 	if err != nil {
-		return fmt.Errorf("%w\nthe script's output: %s", err, log)
+		// A script that failed on its own asks nothing more: its verdict is
+		// the cause then.
+		return fmt.Errorf("%w\nthe script's output: %s\n%s", err, log, verdictLines(run.output))
 	}
 	if !pass || exit != nil {
 		return fmt.Errorf("the script did not pass (%v): %+v\nfull output: %s\n%s", exit, counts, log, verdictLines(run.output))

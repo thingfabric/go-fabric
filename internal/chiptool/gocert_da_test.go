@@ -243,10 +243,32 @@ type thApp struct {
 	ended chan struct{}
 }
 
+// appStateFiles are where a chip app on Linux keeps its factory data, its
+// configuration and its counters (src/platform/Linux/CHIPLinuxStorage.h:40-68 at
+// 043d5633). The paths are compiled in, and --KVS moves none of them.
+var appStateFiles = []string{"/tmp/chip_factory.ini", "/tmp/chip_config.ini", "/tmp/chip_counters.ini"}
+
+// clearAppState makes the next app of the container factory-new. An app keeps
+// the product id of its --product-id in the factory file
+// (examples/platform/linux/CommissionableInit.cpp:197-200 at 043d5633), and the
+// next one, started without the flag, would report that id beside certificates
+// for another product; no commissioner then accepts it. matter.js deletes the
+// files before each case (packages/testing/src/chip/cert/chip-app-subject.ts:407,
+// :430-443 at effbe2151).
+func clearAppState(ctx context.Context, h *harness) error {
+	if _, err := h.exec(ctx, append([]string{"rm", "-f"}, appStateFiles...)...); err != nil {
+		return fmt.Errorf("clear the state an earlier app left in the container: %w", err)
+	}
+	return nil
+}
+
 // startTHApp starts an app of the image factory-new and waits until it serves.
 func startTHApp(th *goTH, bin string, args ...string) (*thApp, error) {
 	h, err := startHarness()
 	if err != nil {
+		return nil, err
+	}
+	if err := clearAppState(th.ctx, h); err != nil {
 		return nil, err
 	}
 	a := &thApp{h: h, bin: bin, ended: make(chan struct{})}
