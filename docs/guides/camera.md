@@ -587,9 +587,9 @@ servers' `Store`.
 
 ## The controller side
 
-Since phase 37 the controller role streams from a Matter camera itself
-(issue 410): `controller.Config.Camera` makes the controller serve a Camera
-Controller endpoint (`controller.CameraControllerEndpoint`) with a
+the controller role streams from a Matter camera itself (issue 410):
+`controller.Config.Camera` makes the controller serve a Camera Controller
+endpoint (`controller.CameraControllerEndpoint`) with a
 WebRtcTransportRequestor under its one operational identity — the camera
 stores RootNodeID as the session's peer and calls the controller back over
 the session the controller opened, or over a CASE session of its own to the
@@ -699,25 +699,17 @@ and `cam.End` inside `Site.Run` — no import of `cluster/camera`.
 
 ## The ecosystem gate
 
-Concept v10 §D (owner decision, 2026-10-27), verbatim:
-
-> **Ökosystem:** Kamera-Cluster erscheinen in keinem Host-Gerät, bevor ein
-> Livetest mit Apple Home (das einzige Ökosystem mit Matter-Kamera-Support
-> 2026) bestanden ist — dieselbe Regel wie MSCH.
-
-In English: no host device carries a camera cluster until a live test
-with Apple Home has passed; the concept took Apple Home for the only
-ecosystem with Matter camera support in 2026 and names no source for it.
-The same rule applies to MSCH. The reference
+No host device carries a camera cluster until a live test with Apple Home has
+passed. The same rule applies to MSCH. The reference
 bridge's default composition carries none of these clusters;
 `--camera-sim` adds a simulated Camera and Chime for the camera
 certification families only.
 
-Reworded for the controller side (owner decision 2026-11-05, issue 410
-decision 5): the gate keeps applying to host devices that show themselves
-as a camera. The controller's requestor (`controller.Config.Camera`, the
-Camera Controller endpoint the controller serves under its own identity)
-is excepted: it is the controller role, not a device an ecosystem sees,
-and passes a live test instead — a stream from a camera that go-ha2fabric
-relays with its opt-in `CAMERA` (default off), and chip's camera-app in the
-harness as the independent counterpart.
+For the controller side (issue 410): the gate keeps
+applying to host devices that show themselves as a camera. The controller's
+requestor (`controller.Config.Camera`, the Camera Controller endpoint the
+controller serves under its own identity) is excepted: it is the controller
+role, not a device an ecosystem sees, and passes a live test instead — a
+stream from a camera that go-ha2fabric relays with its opt-in `CAMERA`
+(default off), and chip's camera-app in the harness as the independent
+counterpart.

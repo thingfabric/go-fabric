@@ -1,7 +1,6 @@
 # ADR 0038 — The node's operational key lives behind a keystore port
 
-- **Status**: Accepted (coordinator decision W5-b, 2026-12-09; PR D, D6;
-  owner decision B-O5)
+- **Status**: Accepted (owner, 2026-12-09)
 - **Date**: 2026-12-09
 - **Related**: [ADR 0026 — architecture principles](./0026-architecture-principles.md)
   (principle 7, amendment of 2026-12-09),
@@ -16,10 +15,9 @@ The node's operational key of a fabric — the key its NOC certifies, which
 signs the CASE handshake and the VID verification response — was drawn in
 the process and kept in the store's identity rows
 (`store.IdentityRecord.PrivateKey`). The controller's keys have had a
-`crypto.Signer` seam since phase 11 and the device's attestation key since
-wave v0.36.0 (E13); the node's operational key was the last key a host with
+`crypto.Signer` seam from the start and the device's attestation key since v0.36.0; the node's operational key was the last key a host with
 a secure element, an HSM or a key service could not keep out of the
-process (review E14, owner decision B-O5).
+process (owner decision).
 
 matter.js has no seam here. The fabric holds its key pair
 (`readonly #keyPair: Key`, `packages/protocol/src/fabric/Fabric.ts:75` at

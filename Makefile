@@ -72,8 +72,8 @@ STRESS_INPROC  ?= 1
 # make stress-flakes runs every line under make stress; the nightly
 # workflow runs it, a red line is a signal, not a gate. Each line is
 # quoted: the recipe's shell reads the list, and ( in a regexp is shell
-# syntax. Phase 35 (#395) emptied the list: its eighteen lines were the
-# regression list of brief CG's fixes, and each test's last wall-clock
+# syntax. #395 emptied the list: its eighteen lines were a
+# regression list of earlier fixes, and each test's last wall-clock
 # window moved to a settled site, a synctest bubble or a fake clock.
 STRESS_FLAKES =
 
@@ -109,8 +109,7 @@ build-32bit: ## compile for linux/armv7 and vet for linux/386 — an int is 32 b
 # The packages that parse wire input with hand-argued length and integer
 # arithmetic (tlv/, secure/ and controller/ hold most of the G115
 # suppressions; mdns/ parses DNS records off the wire), and transport/, where an int(uint32) of a frame length was
-# a pre-authentication crash on a 32-bit int (R2-P1-req-02,
-# transport/tcp/frame.go). Their tests run on linux/386, where an int is
+# a pre-authentication crash on a 32-bit int (transport/tcp/frame.go). Their tests run on linux/386, where an int is
 # 32 bits. The test binaries are static (CGO_ENABLED=0) and run directly
 # on a linux/amd64 host; darwin has no 386 port, so the target refuses a
 # host that is not Linux rather than failing on the first exec.
@@ -233,7 +232,7 @@ reachability: ## regenerate script/reachability/inventory.json — which exporte
 
 # The regenerating guards read the working tree, untracked files included, and
 # compare with HEAD: an untracked .go file would make their verdict one about a
-# tree no commit holds (R2-P6-test-2824). On CI's clean checkout this passes.
+# tree no commit holds. On CI's clean checkout this passes.
 .PHONY: no-untracked-go
 no-untracked-go: ## fail when the tree holds an untracked .go file (the regenerating guards read it)
 	@u=$$(git ls-files --others --exclude-standard -- '*.go'); \
@@ -286,8 +285,8 @@ testparity-snapshot: ## refresh script/testparity/matterjs_tests.json from $(MAT
 testparity-snapshot-check: no-untracked-go testparity-snapshot testparity-server ## regenerate both test snapshots from the pinned clones, then fail if either moved off the committed one
 	@# testparity-check holds the register to the committed snapshots and
 	@# checks only their commit and roots; this leg holds the snapshots to
-	@# the clones, so a test file a snapshot lost or never gained fails
-	@# (R2-P6-test-2809). ci-net and ci.yml's cite-check job run it.
+	@# the clones, so a test file a snapshot lost or never gained fails.
+	@# ci-net and ci.yml's cite-check job run it.
 	@git diff --quiet HEAD -- script/testparity/matterjs_tests.json script/testparity/matterjsserver_tests.json || { \
 		echo ""; \
 		echo "A committed test snapshot is not what the pinned clone holds: regenerating it changed the file."; \
@@ -312,7 +311,7 @@ testparity-check: ## fail if the test register and the snapshot disagree, a Go t
 ahead-check: ## check the Ahead-of-matter.js markers of notes/parity/by_design.md at the pin and at MATTERJS_REF (default the clone's HEAD; weekly: MATTERJS_REF=origin/main)
 	@# Built, not `go run`, for the same reason as cite-check: exit 2 (no clone,
 	@# the pin or the ref unresolvable) must not read as a finding.
-	@# The verdict depends on the clone (R2-P6-test-2813): by default it reads
+	@# The verdict depends on the clone: by default it reads
 	@# the neighbour checkout's HEAD, with MATTERJS_REF=origin/main the ref as
 	@# of its last fetch. The weekly job (matterjs-pin.yml) reads origin/main
 	@# of a fresh clone; the line below names the ref's commit and date.
@@ -429,9 +428,9 @@ provenance-sample: ## print the repeatable random sample of files of SEED, witho
 # CHIP_CERT_BINS_IMAGE is only the host fallback: `make chiptool-extract`
 # copies chip-tool out of it for a run without Docker (arm64 hosts; the image
 # publishes arm64 manifests only). Bump it deliberately, like the image pin.
-# Pinned by digest as well (R2-P5-sup-07): the tag names a commit but can be
-# pushed again; the digest is the index `docker buildx imagetools inspect`
-# printed for the tag on 2026-11-18.
+# Pinned by digest as well: the tag names a commit but can be pushed again;
+# the digest is the index `docker buildx imagetools inspect` printed for the
+# tag on 2026-11-18.
 CHIP_CERT_BINS_IMAGE ?= connectedhomeip/chip-cert-bins:6feac778f196483b6355d35fc529f183b293b71f@sha256:aa51b88d33e8a29304941eecd46eae5f6e4aa597627581c9d6b425895e8fb0ba
 CHIPTOOL_BIN_DIR     ?= bin
 
@@ -440,10 +439,8 @@ CHIPTOOL_BIN_DIR     ?= bin
 # .github/workflows/chip-image.yml, amd64), which is matter.js's CHIP image
 # (CHIP_BASE_IMAGE, ../matter.js/support/chip: chip-tool, the YAML and Python
 # certification cases and the CHIP reference apps at one CHIP commit) plus
-# chip's jf-admin-app, jf-control-app and Push AV server at that commit
-# (phase 34), its all-devices-app, fabric-admin, fabric-bridge-app and
-# lighting app without a UniqueID (2026-12), and since wave 28c
-# chip-tool-ble and all-clusters-app-ble (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
+# chip's jf-admin-app, jf-control-app and Push AV server at that commit, its all-devices-app, fabric-admin, fabric-bridge-app and
+# lighting app without a UniqueID (2026-12), and chip-tool-ble and all-clusters-app-ble (BLE and Wi-Fi on) with bluezoo for the BLE-Wi-Fi leg; the Dockerfile lists
 # the rest. Both pinned by digest, never a floating tag; the CHIP commit
 # is in the images' org.opencontainers.image.revision label and
 # /etc/chip-version, recorded below; `make chiptool-setup` checks the CHIP
@@ -555,33 +552,29 @@ chiptool-test: chiptool-build ## commission the reference daemon and run the chi
 	$(GO) test -tags=chiptool -count=1 -timeout=$(CHIPTOOL_TIMEOUT) -v \
 		-skip '^($(CHIPTOOL_TEST_SKIP))$$' ./internal/chiptool/...
 
-# `make chiptool-container`: the chip-tool suite's host fallback inside one
-# linux/arm64 container on a user-defined IPv6 bridge network, never the
-# host network — for a machine that cannot run the harness image on its
-# host network (a Mac under Docker Desktop; review II, owner decision 16).
-# The container holds the pinned chip-tool (CHIP_CERT_BINS_IMAGE, arm64
-# only), Go at go.mod's version, and an avahi of its own. Two legs are
-# skipped, each for a measured reason (2026-11-13, main 95e03096): the
-# group toggle of TestChipToolSuite/groups never arrives in the container
-# (the cause — presumably multicast on the bridge network — is not
-# established), and the Go-TH cases against the harness image need Docker inside the container. The
-# certification families and the BLE legs need the harness image and stay
+# `make chiptool-container`: the chip-tool suite's host fallback inside one linux/arm64 container
+# on a user-defined IPv6 bridge network, never the host network — for a machine that cannot run the
+# harness image on its host network (a Mac under Docker Desktop). The container holds the pinned
+# chip-tool (CHIP_CERT_BINS_IMAGE, arm64 only), Go at go.mod's version, and an avahi of its own.
+# Two legs are skipped, each for a measured reason (2026-11-13, main 95e03096): the group toggle of
+# TestChipToolSuite/groups never arrives in the container (the cause — presumably multicast on the
+# bridge network — is not established), and the Go-TH cases against the harness image need Docker
+# inside the container. The certification families and the BLE legs need the harness image and stay
 # in CI. CHIPTOOL_CONTAINER_RUN narrows the run, e.g.
-# CHIPTOOL_CONTAINER_RUN='^TestChipToolCommissionsReferenceBridge$$'.
-# The target leaves behind what makes the next run fast: the image
-# $(CHIPTOOL_CONTAINER_IMAGE), the network $(CHIPTOOL_CONTAINER_NETWORK) and
-# the Docker volumes gofabric-chiptool-gomod and gofabric-chiptool-gocache
-# (Go's module and build caches).
+# CHIPTOOL_CONTAINER_RUN='^TestChipToolCommissionsReferenceBridge$$'. The target leaves behind what
+# makes the next run fast: the image $(CHIPTOOL_CONTAINER_IMAGE), the network
+# $(CHIPTOOL_CONTAINER_NETWORK) and the Docker volumes gofabric-chiptool-gomod and
+# gofabric-chiptool-gocache (Go's module and build caches).
 CHIPTOOL_CONTAINER_IMAGE   ?= gofabric-chiptool-container:local
 CHIPTOOL_CONTAINER_NETWORK ?= gofabric-chiptool
 CHIPTOOL_CONTAINER_SUBNET  ?= fd00:6f66:6162:c7::/64
 CHIPTOOL_CONTAINER_RUN     ?= .
 CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[489]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
 GO_MOD_VERSION := $(shell sed -n 's/^go //p' go.mod)
-# The Go image of chiptool-container, by tag and digest (R2-P5-sup-07; the
-# index digest of golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE
-# whose version is not go.mod's: a digest that outlived a go.mod bump would
-# build with the old Go under the new tag's name.
+# The Go image of chiptool-container, by tag and digest (the index digest of
+# golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE whose version
+# is not go.mod's: a digest that outlived a go.mod bump would build with the
+# old Go under the new tag's name.
 GO_IMAGE ?= golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb9f907977686c126cf
 
 .PHONY: chiptool-container
@@ -661,7 +654,7 @@ chiptool-fixtures-apply: ## take a fixture run's artefacts into the tree (DIR=<d
 # What fmt and fmt-check hand gofumpt: every top-level directory and the
 # top-level .go files, but not .claude, whose worktrees hold other
 # branches' files (agent worktrees). `gofumpt -w .` rewrote them, and a
-# file there that does not parse failed fmt-check (review II, DR5a-ci-13).
+# file there that does not parse failed fmt-check.
 GOFUMPT_PATHS = $$(find . -mindepth 1 -maxdepth 1 \( -type d ! -name .claude ! -name .git \) -o \( -type f -name '*.go' \))
 
 .PHONY: fmt
@@ -695,7 +688,7 @@ tidy: ## tidy go.mod / go.sum
 generate-matter-schema: ## regenerate parity/schema.json, schema/ and the generated cluster definitions from a matter.js checkout
 	# packages/model is built at the checkout's HEAD first: the extractor
 	# imports the build output, which git ignores, so a stale build would
-	# yield a snapshot labelled with HEAD (review II S-12).
+	# yield a snapshot labelled with HEAD.
 	cd $(MATTERJS_DIR)/packages/model && npm run --silent build
 	# The extractor runs inside the matter.js tree so its bare @matter/model
 	# import resolves; the copy is removed again even when node fails.
@@ -723,8 +716,8 @@ generate-matter-schema: ## regenerate parity/schema.json, schema/ and the genera
 	@# script/devicegen/devicetypes.go lists which.
 	$(GO) run ./script/devicegen
 
-# The specification levels (concept v11 §C.5, ADR 0030 decision 5): one
-# matter.js release tag per Matter revision matter.js shipped, extracted by
+# The specification levels (ADR 0030 decision 5): one matter.js release tag
+# per Matter revision matter.js shipped, extracted by
 # script/extract-levels-from-matter-js.ts into parity/levels/<revision>.json
 # (script/generate-level.sh: a detached worktree of MATTERJS_DIR at the tag,
 # the tag's own npm ci and model build, removed again on exit), then
@@ -734,11 +727,11 @@ generate-matter-schema: ## regenerate parity/schema.json, schema/ and the genera
 # committing. LEVELS_WORKDIR picks where the worktrees go.
 MATTERJS_LEVEL_TAGS ?= v0.13.0 v0.14.0 v0.16.0 v0.17.0 v0.17.9 v0.18.0
 
-# The controller profiles (concept v11 §C.6): surface/profiles_gen.go from
-# the evidence register notes/parity/controller_profiles.md
-# (script/profilegen). go test ./script/profilegen/ fails when the
-# generated file is stale or a row breaks the register's rules — a remove
-# row that is not Reproduced among them.
+# The controller profiles: surface/profiles_gen.go from the evidence
+# register notes/parity/controller_profiles.md (script/profilegen). go
+# test ./script/profilegen/ fails when the generated file is stale or a
+# row breaks the register's rules — a remove row that is not Reproduced
+# among them.
 .PHONY: generate-profiles
 generate-profiles: ## regenerate surface/profiles_gen.go from notes/parity/controller_profiles.md
 	$(GO) run ./script/profilegen
@@ -841,16 +834,16 @@ ble-wifi-light-check: ## the examples/ble-wifi-light module: build (linux amd64,
 	cd $(BLEWIFI_DIR) && $(GO) mod tidy -diff
 	cd $(BLEWIFI_DIR) && $(GO) mod verify
 
-# The release shape of the nested modules (R2-P5-sup-01): each one built
-# with its replace of go-fabric dropped, against the versions its go.mod
-# requires — what a consumer's build resolves. Needs the tags (git fetch
-# --tags) and the module proxy. A release pull request runs it
-# (chiptool.yml, job nested-release), and so does the push of a nested
-# tag (release.yml). NESTED_MODULES narrows. NESTED_RELEASED names the
-# tags a nested release pull request makes at its merge
-# (NESTED_RELEASED="ble/bluez/v0.23.0 wifi/wpasupplicant/v0.23.0"): a
-# sibling's require of such a version builds against the sibling's checked
-# copy (owner decision 266; chiptool.yml derives them on the pull request).
+# The release shape of the nested modules: each one built with its replace
+# of go-fabric dropped, against the versions its go.mod requires — what a
+# consumer's build resolves. Needs the tags (git fetch --tags) and the
+# module proxy. A release pull request runs it (chiptool.yml, job
+# nested-release), and so does the push of a nested tag (release.yml).
+# NESTED_MODULES narrows. NESTED_RELEASED names the tags a nested release
+# pull request makes at its merge (NESTED_RELEASED="ble/bluez/v0.23.0
+# wifi/wpasupplicant/v0.23.0"): a sibling's require of such a version
+# builds against the sibling's checked copy (chiptool.yml derives them on
+# the pull request).
 NESTED_MODULES ?= ble/bluez ble/esphome wifi/wpasupplicant examples/ble-wifi-light
 NESTED_RELEASED ?=
 

@@ -1,6 +1,6 @@
 # ADR 0031 — BLE and Wi-Fi provisioning on the device side
 
-- **Status**: Accepted (owner, 2026-11-11; roadmap milestone 7, phase 28)
+- **Status**: Accepted (owner, 2026-11-11)
 - **Date**: 2026-11-11
 - **Supersedes**: decision 1 of
   [ADR 0024 — BLE commissioning in the controller role](./0024-ble-commissioning-in-the-controller.md)
@@ -8,14 +8,11 @@
 - **Related**: [ADR 0018 — device layer and node facade](./0018-device-layer-and-node-facade.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md),
   `docs/matterjs-comparison.md` (the BLE row and non-goal 2)
-- **Implementation**: waves 28a (the BLE transport and the BlueZ
-  peripheral), 28b (the Wi-Fi driver and the facade's Wi-Fi field) and 28c
-  (the proof); one release, `v0.22.0`
+- **Implementation**: the BLE transport and the BlueZ peripheral, the Wi-Fi driver and the facade's Wi-Fi field and the proof; one release, `v0.22.0`
 
 ## Context
 
-"No Bluetooth on the device side" was a scope boundary since concept v1,
-kept by ADR 0024 when the commissioner learned BLE: the module's first
+"No Bluetooth on the device side" was a scope boundary from the start, kept by ADR 0024 when the commissioner learned BLE: the module's first
 hosts are LAN-attached bridges, and a bridge that already has an address
 is found over DNS-SD. A node that is not a bridge — a light, a sensor, a
 plug on a Linux board without a cable — has no address when it is first

@@ -8,9 +8,9 @@
 # ghcr.io/thingfabric/go-fabric-chip:<that commit>.
 #
 # Manual only. After a run the digest the run's summary prints goes into
-# the Makefile's CHIP_TEST_IMAGE (phase 34): the suite then runs in this
-# image, which carries everything matter.js's does. The push moves the tag;
-# the image the Makefile names until then stays reachable by its digest.
+# the Makefile's CHIP_TEST_IMAGE: the suite then runs in this image, which
+# carries everything matter.js's does. The push moves the tag; the image
+# the Makefile names until then stays reachable by its digest.
 #
 # One job per part and one that assembles them. A part is a stage out-<part>
 # of the Dockerfile, uploaded as an OCI layout; the assembling job names each

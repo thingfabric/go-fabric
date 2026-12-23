@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Copyright (C) 2026 The go-fabric Authors.
 --
--- Migration v11 (review II, decisions 148 and 134): the GroupKeyMap keeps
+-- Migration v11: the GroupKeyMap keeps
 -- the order it was written in, and a resumption record its write sequence.
 -- position is the entry's place in the fabric's
 -- map: store.ReplaceGroupKeyMappings writes the list's index, a new entry

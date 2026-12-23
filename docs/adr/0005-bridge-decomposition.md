@@ -7,7 +7,7 @@
 
 
 - **Status**: accepted (defer with plan); amended 2026-12-11 — the
-  decomposition is decided (owner decision E4 of the architecture review),
+  decomposition is decided (owner decision of the architecture review),
   see the amendment below; the original decision stays as history
 - **Date**: 2026-06-15
 - **Related**:
@@ -18,9 +18,7 @@
 
 ## Amendment of 2026-12-11 — the decomposition is decided
 
-Owner decision E4 of the architecture review
-([`notes/review/architecture-review.md`](../../notes/review/architecture-review.md),
-finding 61), review wave C, charge 5. The deferral below rested on three
+The deferral below rested on three
 premises; two of them no longer hold, and the step plan's mechanics are
 replaced.
 

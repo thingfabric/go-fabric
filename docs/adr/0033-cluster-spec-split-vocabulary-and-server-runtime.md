@@ -10,8 +10,7 @@
   deprecated identifier removed, pre-1.0 policy) and
   [#683](https://github.com/thingfabric/go-fabric/issues/683) (the move)
 
-The measurements below come from the decision brief
-`notes/briefs/678-cluster-spec-split.md`, read at go-fabric `45d819500` and
+The measurements below come from the tree, read at go-fabric `45d819500` and
 matter.js `db91886cb` (parity/schema.json:7 at 45d819500). Consumers were read at
 openccu-loom `299ca47b` (main), go-ha2fabric `c6a2ad7` (branch
 `lift/go-hamapping-v0.11.2`), go-fabric-ui `0eb60f8` (main) and
@@ -408,7 +407,7 @@ measures the migration; it decides nothing.
 
 ## Amendment of 2026-12-07 — the keep step is public API
 
-Owner decision (wizard of 2026-12-07, wave v0.36.0 B8): the step "stored,
+Owner decision: the step "stored,
 then the server's own copy, then the listeners" is public API of
 `cluster/specserver` — `Server.SetAttributesKept(origin, patch, keep)` and
 `Tx.SetAttributesKept(origin, patch, keep)`, beside `SetAttributes`,
@@ -419,7 +418,7 @@ and before any listener is told — an open controller write's commit, which
 a Set joins and tells from its own goroutine, included; a refused Set runs
 nothing; `keep` must not call the server or block. This reverses the
 seam's earlier rule that a store callback is no affordance of the public
-server (decision 682). Reason: a third party's server that keeps its own
+server. Reason: a third party's server that keeps its own
 copy of a stored attribute has the camera's need, and a step only the
 module's own servers can reach makes a two-class API. The Tx form is
 needed because "store through a Tx, keep the copy, commit" does not hold
@@ -429,7 +428,7 @@ there by measurement (`kept_window_test.go`).
 
 ## Amendment of 2026-12-07 — the transaction and the store reaction are public API
 
-Wave v0.36.0, PR B (B4) and W8c (decision A78). Two more steps of the
+Two more steps of the
 runtime leave `internal/`:
 
 - **The host set as a transaction.** `(*specserver.Server).Begin() *Tx`

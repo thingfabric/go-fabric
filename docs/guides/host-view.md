@@ -95,8 +95,8 @@ func newNode(ctx context.Context, cfg node.Config, b *bridge) (*node.Node, error
 }
 
 // randomSalt is a SPAKE2+ salt drawn at random at each start, never a
-// constant every copy of this example shares (R2-P6-sec-2615): the salt
-// reaches a commissioner inside PASE only, so nothing needs it kept.
+// constant every copy of this example shares: the salt reaches a
+// commissioner inside PASE only, so nothing needs it kept.
 func randomSalt() []byte {
 	salt := make([]byte, node.PBKDFSaltMax)
 	_, _ = rand.Read(salt) // crypto/rand.Read does not fail

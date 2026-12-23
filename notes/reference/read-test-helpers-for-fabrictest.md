@@ -1,6 +1,6 @@
-# Read map: test helpers, clocks and timers for phase 15 (`fabrictest`)
+# Read map: test helpers, clocks and timers for `fabrictest`
 
-Map only, no recommendations. go-fabric HEAD ed4fdbe (checkout branch release/v0.7.1); matter.js read at 862ad75f via `git show`. A Sonnet read: spot-check before citing.
+Map only, no recommendations. go-fabric HEAD ed4fdbe (checkout branch release/v0.7.1); matter.js read at 862ad75f via `git show`. Spot-check before citing.
 
 ## 1. Clocks and timers
 

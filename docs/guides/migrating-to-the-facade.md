@@ -19,7 +19,7 @@ still held there. Each row names the facade route, or the section of
 | `bridge` | `Snapshotter` (`daemon_matter.go:915`), `TCPConfig` (`daemon_matter.go:56`) | `node.Snapshotter`, `node.TCPConfig` |
 | `bridge` | `*CommissioningWindow` (`matter_status_adapter.go:33`, `matter_window_adapter.go:71`) | `Node.Window()` to read it, `Node.OpenOwnWindow`, `Node.OpenBasicWindow`, `Node.CloseWindow`, `Node.SetCommissioningBlocked` to act on it |
 | `bridge` | `LocalAddr` (`daemon_matter.go:562`, `matter_status_adapter.go:47`) | `Node.LocalAddr` |
-| `bridge` | `*Bridge` with `Topology` (`daemon_matter.go:1315`, `matter_window_adapter.go:98`), `NotifyDeviceReachable` (`daemon_matter.go:974`), `ControllerRTT` (`daemon_matter.go:584`) | stays: [`bridge`](advanced-seams.md#bridge) through `Node.Bridge`; `NotifyDeviceReachable` is removed since PR D — `SetReachable` on each endpoint of `Topology.Device(key)`, or `device.Device.SetReachable` in the facade |
+| `bridge` | `*Bridge` with `Topology` (`daemon_matter.go:1315`, `matter_window_adapter.go:98`), `NotifyDeviceReachable` (`daemon_matter.go:974`), `ControllerRTT` (`daemon_matter.go:584`) | stays: [`bridge`](advanced-seams.md#bridge) through `Node.Bridge`; `NotifyDeviceReachable` is removed — `SetReachable` on each endpoint of `Topology.Device(key)`, or `device.Device.SetReachable` in the facade |
 | `store` | `New`, `*Store` (`daemon_matter.go:373`, `:137`) | `node.StorePath` for a file the node opens; a shared handle stays [`store`](advanced-seams.md#store) (`node.StoreDB.Credentials`, `node.StorePorts`) |
 | `store` | `FabricRecord` (`internal/north/rest/handlers/matter.go:231`) | `Node.FabricInfos`: `FabricInfo` carries index, fabric and node id, root public key, compressed fabric id, `VendorID` and `Label` |
 | `store` | `SettingUniqueID` (`daemon_matter.go:520`, a comment) | `Node.UniqueID` |
@@ -221,8 +221,8 @@ the hooks such a host copied.
 
 ## Changed in v0.24.0: the update queue's phases and the NOC rotation
 
-`controller/softwareupdate.Manager` follows matter.js's update phases
-(decision 292). No signature changed; what a host observes did:
+`controller/softwareupdate.Manager` follows matter.js's update
+phases. No signature changed; what a host observes did:
 
 | Call | Before | Now |
 | --- | --- | --- |
@@ -267,10 +267,9 @@ calls nothing.
 
 ## Removed in v0.22.0: `fabrictest.UseWiFiCommissioning`
 
-Wi-Fi commissioning is part of the facade since milestone 7 (wave 28b):
-`node.Network.WiFi` is the node's Wi-Fi interface, and its `Driver`
-mounts NetworkCommissioning with the Wi-Fi feature in place of the
-Ethernet one.
+Wi-Fi commissioning is part of the facade: `node.Network.WiFi` is the
+node's Wi-Fi interface, and its `Driver` mounts NetworkCommissioning
+with the Wi-Fi feature in place of the Ethernet one.
 
 | Symbol | Route |
 | --- | --- |
@@ -295,7 +294,7 @@ request came from.
 
 ## Removed in v0.18.0: the controller's own node
 
-Phase 37 (issue 410) serves the OTA provider, the group sender and the
+The release (issue 410) serves the OTA provider, the group sender and the
 camera controller's requestor from the controller's one operational
 identity. What a host changes:
 
@@ -313,8 +312,8 @@ next start.
 
 ## Removed or changed in v0.16.0: the facade review
 
-The review of 2026-11 (`notes/review/2026-11/wave-5-api.md`) made the
-facade one shape. Each row names what a host writes now.
+The review of 2026-11 made the facade one shape. Each row names what
+a host writes now.
 
 | Symbol | Route |
 | --- | --- |
@@ -327,7 +326,7 @@ facade one shape. Each row names what a host writes now.
 | `device.WithServer`, `device.Option`, `device.TypeByID` | `device.HostServer(srv)`; `device.Declaration`; `device.Lookup(uint32(id))` |
 | `Node.PairingCodes`, `Aggregator.IncreaseConfigurationVersion`, `WindowCredentials.Iterations`, `Commissioning.PBKDFIterations int` | `Node.SetupPayload()` (`.QR`, `.Manual`); `Aggregator.IncreaseConfigurationVersions(ctx, keys...)` (`node.ErrNotStarted` before `Start`); `WindowCredentials.PBKDFIterations`; `Commissioning.PBKDFIterations uint32` |
 | `node.Client` (`Enabled`), `Config.DisableTimeSynchronization`, `Config.TimeSynchronization *TimeSynchronizationConfig`, `Network.ReannounceInterval`, `Network.DisableReannounce`, `MDNS.Disabled`, `Config.Health Health`, `Network.WiFi WiFi` | `Config.Client *ClientConfig` (nil off); `Config.TimeSynchronization{Off, Config}`; drop the re-announce settings (`Network.Reannounce` is gone too, [the mDNS responder](#removed-or-changed-in-v0170-the-mdns-responder)); `MDNS.Off`; `Config.Health *Health` (nil off); `Network.WiFi *WiFi` (nil off) |
-| `node.OTAConfig.Harness`, `node.Network.WiFiCommissioning`, `node.WiFiCommissioning`, `node.Config.BootID`, `node.BootID` | `node.OTAConfig.CanConsent` and `node.OTAConfig.AnnouncedUpdateQueryDelay` (the harness mode is gone since v0.36.0); `node.Network.WiFi.Driver` since milestone 7 ([above](#removed-in-v0220-fabrictestusewificommissioning)); `bootid.EnableRotation()` before `node.New` |
+| `node.OTAConfig.Harness`, `node.Network.WiFiCommissioning`, `node.WiFiCommissioning`, `node.Config.BootID`, `node.BootID` | `node.OTAConfig.CanConsent` and `node.OTAConfig.AnnouncedUpdateQueryDelay` (the harness mode is gone since v0.36.0); `node.Network.WiFi.Driver` ([above](#removed-in-v0220-fabrictestusewificommissioning)); `bootid.EnableRotation()` before `node.New` |
 | `contract.InitialDataVersion`, `contract.SetMeasurementMaterializer` | none: unexported; a host kind is `contract.RegisterMeasurementKind` |
 | `device.AheadRows` | `node.AheadRows()` (the root's and the devices' rows) |
 | `contract.DeviceTypeName` | `schema.DeviceTypeName(datatype.DeviceTypeID(id))`; operator labels are the host's |
@@ -373,8 +372,7 @@ over its client stack where the declaration names none.
 
 The per-fabric cap of 16 resumption records counts only the CASE
 responder's records; the records the CASE client writes have a per-fabric
-bound of their own, 1024, and each role evicts only its own (review II,
-R2-P7-sec-01, owner decisions 270, 273).
+bound of their own, 1024, and each role evicts only its own.
 
 | Before | Now |
 | --- | --- |
@@ -415,7 +413,7 @@ guide lists every `Host`.
 
 | Symbol | Route |
 | --- | --- |
-| `controller/thread` (every identifier: `DecodeDataset`, `DecodeDatasetHex`, `OperationalDataset`, `WalkTLVs`, `EncodeTLVs`, `TLV`, `TLVType` and its constants, `SecurityPolicy`, `DecodeSecurityPolicy`, `ErrThreadTLV`, `ErrThreadDataset`, `ErrInvalidTLV`) | the same identifiers in `thingfabric.dev/go-fabric/thread`: change the import path, nothing else (ADR 0027 decision 2; removed at once in wave 26a) |
+| `controller/thread` (every identifier: `DecodeDataset`, `DecodeDatasetHex`, `OperationalDataset`, `WalkTLVs`, `EncodeTLVs`, `TLV`, `TLVType` and its constants, `SecurityPolicy`, `DecodeSecurityPolicy`, `ErrThreadTLV`, `ErrThreadDataset`, `ErrInvalidTLV`) | the same identifiers in `thingfabric.dev/go-fabric/thread`: change the import path, nothing else (ADR 0027 decision 2; removed at once) |
 
 ## Changed in v0.13.4: the WebRTC transport structs
 
@@ -503,7 +501,7 @@ stops importing `client/interaction`, `im` and `tlv` this way:
 
 | Before | Route |
 | --- | --- |
-| `interaction.ReadRequest`, `SubscribeRequest`, `WriteRequest`, `WriteOptions`, `InvokeOptions`, `Report`, `AttributeData`, `EventData`, `Subscription`, `Result`, `StatusError` | `client.ReadRequest` and `client.SubscribeRequest` (each one type with `IncludeKnownVersions` since review wave C), … — the same names in `controller/client`; in a test the same names in `fabrictest` (`fabrictest.ReadWith` takes a `client.ReadRequest`) |
+| `interaction.ReadRequest`, `SubscribeRequest`, `WriteRequest`, `WriteOptions`, `InvokeOptions`, `Report`, `AttributeData`, `EventData`, `Subscription`, `Result`, `StatusError` | `client.ReadRequest` and `client.SubscribeRequest` (each one type with `IncludeKnownVersions`), … — the same names in `controller/client`; in a test the same names in `fabrictest` (`fabrictest.ReadWith` takes a `client.ReadRequest`) |
 | `im.ConcreteAttributePath{…, HasEndpoint: true, HasCluster: true, HasAttribute: true}`, `im.ConcreteCommandPath`, `im.ConcreteEventPath` | `client.AttributeAt(ep, cluster, attr)`, `client.ClusterAt(ep, cluster)`, `client.EventAt`; the types are `client.AttributePath`, `EventPath`; a command is the endpoint and its generated request (`n.Invoke(ctx, ep, onoffdef.ToggleRequest{}, opts)`) |
 | `handshake.PeerAddress`, `discovery.Device`, `discovery.SupportedTransports`, `peer.Timing`, `sessionparams.Parameters` | `client.PeerAddress`, `client.Device`, `client.SupportedTransports`, `client.Timing`, `client.SessionParameters` |
 | a hand-written `spec.Encodable` over `tlv.Encoder` for a scalar write | `spec.Uint8(20)`, `spec.Int16(2250)`, `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.String("x")`, `spec.NullOf[uint16]()` |
@@ -516,7 +514,7 @@ One value changed: `Cluster.Decoded` of a nullable struct attribute
 returns the generated struct now, as it does for a non-nullable one,
 where it returned a `map[uint32]any` by field id.
 
-## Changed in v0.23.0: the facade review (wave A2)
+## Changed in v0.23.0: the facade review
 
 New fields and ports replace older ones; every older one keeps its
 behaviour until its removal, permissible in `v0.25.0`. The behaviour
@@ -528,7 +526,7 @@ changes are the rows marked *changed*.
 | `mdns.CommissionableServiceConfig.PairingHint`, `bridge.CommissioningAdvertisement.PairingHint` (16 bits) | `Hints` (`mdns.PairingHints`, every bit of the bitmap); both set is `mdns.ErrInvalidService`, and so is a bit above 22. A commissioner built on connectedhomeip reads a hint with any of bits 16 to 22 set as no hint at all. On the facade: `Commissioning.PairingHints`, `Commissioning.PairingInstruction` |
 | *changed:* `Node.OpenOwnWindow`, `OpenBasicWindow`, `CloseWindow` before `Start` | return `node.ErrNotStarted` and open nothing; call them after `Start` |
 | *changed:* `Config.Advertiser` beside a `Network.MDNS` with `Off`, `HostName` or `Interfaces` | `Config.Validate` refuses the pair: `Network.MDNS` configures the node's own advertiser only — leave it zero beside a host advertiser |
-| *changed:* an advertised device name (`ProductDescription.Name`, else `BasicInformation.NodeLabel`) over 32 bytes | `Config.Validate` refuses it (decision 26); shorten it |
+| *changed:* an advertised device name (`ProductDescription.Name`, else `BasicInformation.NodeLabel`) over 32 bytes | `Config.Validate` refuses it; shorten it |
 | `Config.SupportedFabrics`, `Config.MaxPathsPerInvoke` | `Config.Limits.SupportedFabrics`, `Config.Limits.MaxPathsPerInvoke`; both set and different is `ErrInvalidConfig` |
 | `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` | none: no method returns them, and `bridge.CommissioningWindowOpener`, which did, is removed (`Node.OpenBasicWindow`) |
 | `store.ErrScrubIncomplete`, `store.ErrFabricNotFound`, `dcl.ErrOTAImageTooLarge`, `dcl.DefaultMaxImageSize` compared from a node host | `node.ErrScrubIncomplete`, `node.ErrFabricNotFound`, `node.ErrOTAImageTooLarge`, `node.DCLDefaultMaxImageSize` (the same values) |
@@ -549,7 +547,7 @@ changes are the rows marked *changed*.
 | `device.NewRootNode` | none: the root endpoint is the node's (`Node.Root`); `device.RootNodeType` stays for `device.Lookup` |
 | *changed:* the `*device.Type` of `<Name>Type()`, `device.Lookup`, `device.Types`, `Device.Type` was the registry's own value | each is a copy, and `device.New` copies the `Type` it is given: compare types by `ID`, not by pointer |
 | a composite (FloodlightCamera, VideoDoorbell) or a composed device only in code | `device.Spec.Parts`: `FromSpec` builds the parts; a composite missing a mandatory component is refused with the constructor's `ErrComposition` |
-| *breaking:* a device whose kit server lists an attribute without a value — 21 types built bare: AirPurifier, AirQualitySensor, BasicVideoPlayer, Camera, CastingVideoPlayer, Chime, ContentApp, Dishwasher, EnergyEvse, ExtractorHood, Fan, Intercom, JointFabricAdministrator, LaundryDryer, LaundryWasher, ModeSelect, NetworkInfrastructureManager, RoboticVacuumCleaner, SoilSensor, ThreadBorderRouter, WaterHeater; the composites FloodlightCamera and VideoDoorbell through their Camera; and with a feature selection AudioDoorbell, Closure, ClosurePanel, DeviceEnergyManagement, ElectricalMeter, ElectricalSensor, MicrowaveOven, Pump, SecondaryNetworkInterface, PowerSource (Rechargeable, Replaceable) | `device.New` refuses it with `ErrConfiguration` naming the cluster, the attribute and the `<cluster>def.Declare{Initial: <cluster>def.Patch{<Field>: …}}` that states it, as matter.js refuses the server at initialisation (decision 17, confirmed as built by decision 203: 21 types built bare, 36 attributes; `TestRequiredInitialSetIsPinned` holds the count). `(*device.Type).RequiredInitial()` lists them before a build |
+| *breaking:* a device whose kit server lists an attribute without a value — 21 types built bare: AirPurifier, AirQualitySensor, BasicVideoPlayer, Camera, CastingVideoPlayer, Chime, ContentApp, Dishwasher, EnergyEvse, ExtractorHood, Fan, Intercom, JointFabricAdministrator, LaundryDryer, LaundryWasher, ModeSelect, NetworkInfrastructureManager, RoboticVacuumCleaner, SoilSensor, ThreadBorderRouter, WaterHeater; the composites FloodlightCamera and VideoDoorbell through their Camera; and with a feature selection AudioDoorbell, Closure, ClosurePanel, DeviceEnergyManagement, ElectricalMeter, ElectricalSensor, MicrowaveOven, Pump, SecondaryNetworkInterface, PowerSource (Rechargeable, Replaceable) | `device.New` refuses it with `ErrConfiguration` naming the cluster, the attribute and the `<cluster>def.Declare{Initial: <cluster>def.Patch{<Field>: …}}` that states it, as matter.js refuses the server at initialisation (confirmed as built: 21 types built bare, 36 attributes; `TestRequiredInitialSetIsPinned` holds the count). `(*device.Type).RequiredInitial()` lists them before a build |
 | `ThermostatServer.SetLocalTemperature` for a sensor's reading | `SetMeasuredTemperature`, which applies `LocalTemperatureCalibration`; `SetLocalTemperature` stays the uncalibrated setter |
 | `im.FabricFilterFromContext` / `im.LookupFabricFilter` in a host's server | `contract.SubjectOf(ctx)` (`.Fabric`, `.FabricFiltered`, `.IsInternal()`) |
 | a host switch source's `WireMatterSwitchHandler` / `WireMatterSwitchPositions` matched by name | `contract.SwitchGestureSource`, `contract.SwitchPositionSource` |
@@ -557,11 +555,11 @@ changes are the rows marked *changed*.
 
 ## Changed in v0.23.0: the store port and the endpoint state
 
-The persistence port grows by six methods (review II, decision 107), which
-a host's own backend adds; `store.Store` and `store/memstore` implement
-them and `store/storetest` holds each. A host that only uses those two
-changes nothing in its code; one that carries the schema in its own
-migrations applies step `v9`.
+The persistence port grows by six methods, which a host's own backend
+adds; `store.Store` and `store/memstore` implement them and
+`store/storetest` holds each. A host that only uses those two changes
+nothing in its code; one that carries the schema in its own migrations
+applies step `v9`.
 
 | Before | Now |
 | --- | --- |
@@ -605,8 +603,8 @@ not in the context.
 
 | Before | Now |
 | --- | --- |
-| `endpoint.WithWriteChanges(ctx, changes)` around `im.HandleWriteRequest` (removed in review #69), then `changes.Unchanged(path)`, `Changed`, `ChangedAttributes()` | `out := im.HandleWrite(ctx, d, req)`; `out.Response` is the WriteResponse, each of `out.Results` carries `Commit` (`im.WriteCommit`): the ids of the attributes the write changed, empty for none, nil when the dispatcher gave no verdict |
-| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | name the attributes that changed (`contract.ChangeNamingWriter`'s `MatterWriteCommit` then; since wave v0.36.0 `MatterWrite` returns them); only those are reported. `spec.Server` names its own |
+| `endpoint.WithWriteChanges(ctx, changes)` around `im.HandleWriteRequest` (removed), then `changes.Unchanged(path)`, `Changed`, `ChangedAttributes()` | `out := im.HandleWrite(ctx, d, req)`; `out.Response` is the WriteResponse, each of `out.Results` carries `Commit` (`im.WriteCommit`): the ids of the attributes the write changed, empty for none, nil when the dispatcher gave no verdict |
+| a server whose write moves another attribute answering `MatterWriteChanged` true for the cluster (the written attribute is reported too) | name the attributes that changed (`contract.ChangeNamingWriter`'s `MatterWriteCommit` then; `MatterWrite` returns them); only those are reported. `spec.Server` names its own |
 
 ## Changed in v0.23.0: fabric-scoped reads
 
@@ -623,9 +621,9 @@ request, whatever the server returns ([ports](ports.md)).
 
 ## Changed in v0.23.0: store sealing, the RI and the core security servers
 
-Review II, phase 6a. Every deprecated identifier keeps its behaviour until
-its removal, permissible in `v0.25.0`; the behaviour changes are the
-rows marked *changed* or *breaking*.
+Every deprecated identifier keeps its behaviour until its removal,
+permissible in `v0.25.0`; the behaviour changes are the rows marked
+*changed* or *breaking*.
 
 | Before | Now |
 | --- | --- |
@@ -644,28 +642,28 @@ rows marked *changed* or *breaking*.
 
 ## Changed in v0.23.0: the session stake, self-held servers and the wire ids
 
-Review II, phase 6a, second wave. Every deprecated identifier keeps its
-behaviour until its removal, permissible in `v0.25.0`.
+Every deprecated identifier keeps its behaviour until its
+removal, permissible in `v0.25.0`.
 
 | Before | Now |
 | --- | --- |
-| `id, _ := m.AllocateID(); m.OpenFromSigmaWithID(id, …)` (and `OpenFromSigmaAsInitiatorWithID`) | `s, _ := m.AllocateStake(); e, _ := m.OpenEstablishing(s, …)`, then `m.CompleteEstablishment(e)` once the handshake completed (`m.OpenFromSigmaAsInitiator(s, …)` for an initiator; the names since review wave B), `ReleaseStake(s)` on abort; handle `operational.ErrStakeLost` as a failed handshake |
+| `id, _ := m.AllocateID(); m.OpenFromSigmaWithID(id, …)` (and `OpenFromSigmaAsInitiatorWithID`) | `s, _ := m.AllocateStake(); e, _ := m.OpenEstablishing(s, …)`, then `m.CompleteEstablishment(e)` once the handshake completed (`m.OpenFromSigmaAsInitiator(s, …)` for an initiator; the names), `ReleaseStake(s)` on abort; handle `operational.ErrStakeLost` as a failed handshake |
 | `id, _ := m.AllocateID(); m.OpenFromPaseWithID(id, …)` | `s, _ := m.AllocateStake(); m.OpenFromPase(s, …)`; `s.ID` where the id is announced |
 | a self-held server on `spec.Hooks` | a `spec.Server` over the server's state — `ServerConfig.Source` answering its reads, a handler per request command — with MatterInvoke routed through `spec.InvokeHeld` over `spec.NewSelfHeld`; events through `spec.Events`, the veto through `spec.WriteVeto` |
-| `closure.ControlServer.Hooks.Handle`, `.Emit`, `.EmitEvent`, `.SetBeforeWrite` | the same methods on `ControlServer`. The field keeps its behaviour until it is removed: `Handle` and `SetBeforeWrite` are mirrored into it, and a handler registered on the field answers its command when `Handle` registered none (decision 177) |
-| `modebase.Server.Hooks`, `Init`, `Invoke`, `CheckWrite` | `Server.Handle` (host handler), `Server.MatterInvoke` (the checked command path); the server needs no `Init`. A handler registered on the field answers ChangeToMode through `MatterInvoke` when `Handle` registered none (decision 177) |
+| `closure.ControlServer.Hooks.Handle`, `.Emit`, `.EmitEvent`, `.SetBeforeWrite` | the same methods on `ControlServer`. The field keeps its behaviour until it is removed: `Handle` and `SetBeforeWrite` are mirrored into it, and a handler registered on the field answers its command when `Handle` registered none |
+| `modebase.Server.Hooks`, `Init`, `Invoke`, `CheckWrite` | `Server.Handle` (host handler), `Server.MatterInvoke` (the checked command path); the server needs no `Init`. A handler registered on the field answers ChangeToMode through `MatterInvoke` when `Handle` registered none |
 | a `cluster/wire` id that duplicates a generated one (`wire.ColorCtrlCmdMoveToHue`, `wire.WindowCoveringClusterID`, …) | the constant of `cluster/spec/<cluster>` (`colorcontrol.CmdMoveToHue`, `windowcovering.ClusterID`, …) |
 
-One change needs wiring rather than a rename: a host that assembles endpoints
-with `bridge/` and `endpoint/` but without the node sets `endpoint.Config.Fabrics`
-to its fabric store. A Binding without that source refuses every write, where it
-used to store an entry for any fabric index (decision 158). The node sets it.
+One change needs wiring rather than a rename: a host that assembles endpoints with
+`bridge/` and `endpoint/` but without the node sets `endpoint.Config.Fabrics` to
+its fabric store. A Binding without that source refuses every write, where it used
+to store an entry for any fabric index. The node sets it.
 
 ## Changed in v0.23.0: subscription reports, access and the wire
 
-Review II, phase 6a, third wave. Every deprecated identifier keeps its
-behaviour until its removal, permissible in `v0.25.0`; the behaviour
-changes are the rows marked *changed*.
+Every deprecated identifier keeps its behaviour until its
+removal, permissible in `v0.25.0`; the behaviour changes are the rows
+marked *changed*.
 
 | Before | Now |
 | --- | --- |
@@ -680,9 +678,9 @@ changes are the rows marked *changed*.
 
 ## Changed in v0.23.0: the controller, the client stack and the radio kits
 
-Review II, phase 6b, first wave. Every deprecated identifier keeps its
-behaviour until its removal, permissible in `v0.25.0`; the behaviour
-changes are the rows marked *changed* or *breaking*.
+Every deprecated identifier keeps its behaviour until its
+removal, permissible in `v0.25.0`; the behaviour changes are the rows
+marked *changed* or *breaking*.
 
 | Before | Now |
 | --- | --- |
@@ -692,9 +690,9 @@ changes are the rows marked *changed* or *breaking*.
 
 ## Changed in v0.23.0: the node, the device and the controller
 
-Review II, phase 6b, second wave. Every deprecated identifier keeps its
-behaviour until its removal, permissible in `v0.25.0`; the behaviour
-changes are the rows marked *changed* or *breaking*.
+Every deprecated identifier keeps its behaviour until its
+removal, permissible in `v0.25.0`; the behaviour changes are the rows
+marked *changed* or *breaking*.
 
 | Before | Now |
 | --- | --- |
@@ -909,9 +907,9 @@ deprecated, while loom is the only consumer.
 
 ## Changed in v0.10.0: one shape (gate 2)
 
-Gate 2 (`notes/briefs/reports/G2.md`) found one hook with three
-signatures, an option beside the facade's own route and a device type id
-without a type; each has one form now.
+Gate 2 found one hook with three signatures, an option beside the
+facade's own route and a device type id without a type; each has one
+form now.
 
 | Removed or changed | Route |
 | --- | --- |
@@ -949,18 +947,18 @@ A module that requires both paths at once builds two copies of the stack, with t
 
 ## Removed in v0.10.0: the deprecated surface
 
-Owner decision 2026-10-21: while loom is the only consumer and migrates in
-one step, a replaced identifier is removed in the next minor release; this
-section is the condition — each removed identifier has its line here. The
-groups follow the deprecation table the README carried until `v0.9.x`.
+While loom is the only consumer and migrates in one step, a replaced
+identifier is removed in the next minor release; this section is the
+condition — each removed identifier has its line here. The groups follow
+the deprecation table the README carried until `v0.9.x`.
 
-### `controller/…` forwarding packages (brief BX4)
+### `controller/…` forwarding packages
 
 | Removed | Route |
 | --- | --- |
 | `controller/discovery`, `controller/exchange`, `controller/handshake`, `controller/interaction`, `controller/peer` | the same identifiers in `thingfabric.dev/go-fabric/client/<name>`: change the import path, nothing else |
 
-### `cluster/wire` request types (brief BX1) and the switch wrapper (brief BK)
+### `cluster/wire` request types and the switch wrapper
 
 | Removed | Route |
 | --- | --- |
@@ -981,7 +979,7 @@ groups follow the deprecation table the README carried until `v0.9.x`.
 | `cluster/core.OtaClock`, `core.OTARequestorConfig.Clock` | `core.OTARequestorConfig.TimeSource` |
 | `core.OTAProviderConfig.Now`, `core.CommissionerControlConfig.Now`, `closure.DimensionConfig.Now`, `energy.CommodityTariffConfig.Now`, `energy.DeviceEnergyConfig.Now`, `energy.EvseConfig.Now`, `controller/ca.Config.Now` | the `Clock` field beside each; a host with its own reading wraps it: `type nowClock struct{ clock.System; now func() time.Time }` with `Now()` returning `c.now()` (`examples/reference-bridge/fleet_energy_market.go`) |
 | `cluster.Quieter.Now`, `cluster.Quieter.AfterFunc` | `cluster.Quieter.Clock` |
-| `secure/mattercert.SystemTime` | `clock.System` (since PR D the verifier reads no clock: `mattercert.TimeSource`, `FixedTime` and the constructors' clock parameter are removed too, see `CHANGELOG.md`) |
+| `secure/mattercert.SystemTime` | `clock.System` (the verifier reads no clock: `mattercert.TimeSource`, `FixedTime` and the constructors' clock parameter are removed too, see `CHANGELOG.md`) |
 
 ### Session parameters
 
@@ -998,7 +996,7 @@ groups follow the deprecation table the README carried until `v0.9.x`.
 | --- | --- |
 | `node.Node.Fabrics` (`[]store.FabricRecord`) | `Node.FabricInfos` (`[]node.FabricInfo`; the compressed fabric id is `CompressedFabricID`) |
 | `controller/ble.ErrScannerClosed` | none needed: a discovery on a closed scanner returns the stored devices without an error, so nothing returned it |
-| `store.SettingUniqueIDRotated` and the node's one-time migration of a flagged unique id (issue #122) | none: the migration ended (owner, 2026-10-21). A store that never booted on v0.5.0 or later serves its salted unique id after this release; `Config.BasicInformation.UniqueID` pins another, `bootid.EnableRotation()` (once, before `node.New`) still rotates per boot |
+| `store.SettingUniqueIDRotated` and the node's one-time migration of a flagged unique id (issue #122) | none: the migration ended. A store that never booted on v0.5.0 or later serves its salted unique id after this release; `Config.BasicInformation.UniqueID` pins another, `bootid.EnableRotation()` (once, before `node.New`) still rotates per boot |
 | `store.DiagnosticsRecord`, `Store.LoadDiagnostics`, `Store.SaveDiagnostics` | the node facade keeps RebootCount and the operational hours in the settings table; the `matter_diagnostics` table stays, created and seeded, read by nothing |
 | `transport/mrp.Retransmitter`, `NewRetransmitter`, `SendFunc`, `TickResult` | none in `mrp`: reliability is the bridge's per-session tracker (`bridge/outbound_reliable.go`); `mrp.BackoffDuration` and `MaxRetransmissions` give the schedule |
 | `cluster/modeselect.ModeOptionFieldLabel`, `ModeOptionFieldMode`, `ModeOptionFieldSemanticTags`, `SemanticTagFieldMfgCode`, `SemanticTagFieldValue` | the generated codec, `msdef.ModeOptionStruct.EncodeTLV` / `msdef.SemanticTagStruct.EncodeTLV` in `cluster/spec/modeselect`, carries the field ids |

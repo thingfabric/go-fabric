@@ -73,13 +73,12 @@ jobs:
         run: make build-32bit
 
   # The build leg above only compiles and vets; no test of it ran where an
-  # int is 32 bits (review II, R2-P1-req-02 / R2-P5-sup-02). This leg runs
-  # the tests of the wire-parsing packages as linux/386 binaries
-  # (TEST_32BIT_PKGS in the Makefile). They are static (CGO_ENABLED=0) and
-  # run directly on the amd64 runner, whose kernel executes 386 ELF without
-  # an emulator. Its own job, not a step of `build (32-bit)`: it entered
-  # the branch protection after its first green run (decision 106,
-  # script/requiredchecks/required.txt).
+  # int is 32 bits. This leg runs the tests of the wire-parsing packages as
+  # linux/386 binaries (TEST_32BIT_PKGS in the Makefile). They are static
+  # (CGO_ENABLED=0) and run directly on the amd64 runner, whose kernel
+  # executes 386 ELF without an emulator. Its own job, not a step of `build
+  # (32-bit)`: it entered the branch protection after its first green run
+  # (script/requiredchecks/required.txt).
   test-32bit:
     name: test (linux/386)
     runs-on: ubuntu-latest
@@ -298,8 +297,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      # script/citecheck (concept v4 §A.2) checks every `<file>.ts:<line>`
-      # the Go code cites against matter.js at the pin, parity/schema.json →
+      # script/citecheck checks every `<file>.ts:<line>` the Go code cites
+      # against matter.js at the pin, parity/schema.json →
       # matter.sourceCommit, and fails on a hard error (a file that does not
       # resolve, a line beyond its end) and on a drift list that moved off the
       # committed script/citecheck/drift.json.
@@ -323,10 +322,10 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/matter-js/matter.js.git "$MATTERJS_DIR"
           git -C "$MATTERJS_DIR" sparse-checkout set examples packages support
           git -C "$MATTERJS_DIR" -c advice.detachedHead=false checkout -q "$PIN"
-      # The second tree (brief M9-module §1): a sentence naming matterjs-server
-      # is checked against it at its own `at <sha>` (controller/topology cites
-      # 0bd06f22). The same blob-filtered sparse clone, on the two packages
-      # cited; the sha is the one the Go code names.
+      # The second tree: a sentence naming matterjs-server is checked against
+      # it at its own `at <sha>` (controller/topology cites 0bd06f22). The same
+      # blob-filtered sparse clone, on the two packages cited; the sha is the
+      # one the Go code names.
       - name: clone matterjs-server
         env:
           MATTERJS_SERVER_DIR: ${{ runner.temp }}/matterjs-server
@@ -334,7 +333,7 @@ jobs:
           git clone -q --filter=blob:none --no-checkout https://github.com/matter-js/matterjs-server.git "$MATTERJS_SERVER_DIR"
           git -C "$MATTERJS_SERVER_DIR" sparse-checkout set packages/ws-controller packages/ws-client
           git -C "$MATTERJS_SERVER_DIR" -c advice.detachedHead=false checkout -q 0bd06f22
-      # The third tree (certification wave F1): connectedhomeip at the
+      # The third tree: connectedhomeip at the
       # harness commit, the Makefile's CHIP_TEST_IMAGE_COMMIT, where every
       # chip citation is resolved and, with a line part, checked; its hard
       # errors and drift are counted in chip.json and held by ratchets. The
@@ -475,14 +474,12 @@ jobs:
       - name: lint
         run: make lint
 
-  # The workflows themselves (review II, R2-P5-sup-15): actionlint reads
-  # the workflow model (expressions, contexts, the job graph), zizmor the
-  # supply-chain and injection rules (unpinned actions, permissions,
-  # template injection, persisted credentials, dangerous triggers). Both
-  # pinned, like the lint tools above, and the same versions as the
-  # Makefile's. A required check since its first green run (decision 106,
-  # script/requiredchecks/required.txt). script/requiredchecks holds the one rule that needs no tool: no
-  # ${{ }} expression inside a run script.
+  # The workflows themselves: actionlint reads the workflow model (expressions, contexts, the job
+  # graph), zizmor the supply-chain and injection rules (unpinned actions, permissions, template
+  # injection, persisted credentials, dangerous triggers). Both pinned, like the lint tools above, and
+  # the same versions as the Makefile's. A required check since its first green run
+  # (script/requiredchecks/required.txt). script/requiredchecks holds the one rule that needs no tool:
+  # no ${{ }} expression inside a run script.
   workflow-lint:
     name: workflow lint
     runs-on: ubuntu-latest

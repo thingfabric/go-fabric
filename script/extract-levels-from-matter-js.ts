@@ -1,6 +1,6 @@
 // Emits one specification level — the ids matter.js's model carries at one
 // tagged release — as JSON on stdout, for parity/levels/<level>.json
-// (concept v11 §C.5, ADR 0030 decision 5, brief S3 part 1).
+// (ADR 0030 decision 5).
 //
 // Deliberately slim: it imports only what @matter/model exports at every
 // tag from v0.13.0 on (Matter, ClusterModel, DeviceTypeModel,
@@ -10,14 +10,14 @@
 // conformance makes unconditionally mandatory at the tag's cluster
 // revision: conformance text "M", or "Rev >= vN" with N at most the
 // cluster's ClusterRevision (BasicInformation.ConfigurationVersion at
-// revision 6, concept v11 §C.9).
+// revision 6).
 //
 // Command ids are written by direction — requestCommands and
 // responseCommands, and the same split under mandatory — from each
 // command's effectiveDirection at the tag: an id can name a request at one
 // tag and a response at another (Thermostat 2: a request at v0.13.0, a
 // response at the pin), so a merged list would admit the other direction
-// at the level (review II R2-P6-par-2713, owner decision 227). A command
+// at the level. A command
 // without a direction at the tag ends the run, naming it.
 //
 // Run inside a matter.js checkout at the tag (make generate-level TAG=…
@@ -36,7 +36,7 @@ function isMandatory(m: any, revision: number): boolean {
 
 // The provenance is required: a level without its tag and commit names a
 // release it cannot prove it was extracted from, so a failed git call ends
-// the run (review II S-11) instead of writing tag and sourceCommit
+// the run instead of writing tag and sourceCommit
 // undefined.
 let sourceCommit: string;
 let tag: string;

@@ -1,6 +1,6 @@
 # ADR 0024 — BLE commissioning in the controller role
 
-- **Status**: Accepted (2026-10-16; concept v3, decision 0.1); the second
+- **Status**: Accepted (2026-10-16); the second
   half of decision 1 ("the device role stays without Bluetooth") is
   superseded by [ADR 0031](./0031-ble-and-wifi-provisioning-on-the-device-side.md)
   (2026-11-11)
@@ -9,12 +9,11 @@
   [ADR 0020 — the commissioner and controller role](./0020-commissioner-and-controller-role.md)
   ("On-network only")
 - **Related**: [ADR 0020 — the commissioner and controller role](./0020-commissioner-and-controller-role.md),
-  [concept v3](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v3-commissioner-in-the-field.md) §A.1,
   `docs/matterjs-comparison.md` (the BLE row and non-goal 2)
 
 ## Context
 
-"No Bluetooth" has been a scope boundary since concept v1: a LAN-attached
+"No Bluetooth" has been a scope boundary from the start: a LAN-attached
 bridge has no need to get network credentials onto a device that has none,
 and BLE pulls a platform radio stack into a library whose only other OS
 dependency is a UDP socket. Since ADR 0020 the module is also a
@@ -48,7 +47,7 @@ BSD-2-Clause); CoreBluetooth and WinRT need cgo or COM.
    `thingfabric.dev/go-fabric/ble/bluez`, with its own `go.mod`: BlueZ
    over D-Bus, Linux only, no cgo. The main module keeps its five direct
    dependencies; a host without BLE never pulls `godbus`.
-   *Amended 2026-10-27 (owner decision, brief BP1): a second platform
+   *Amended 2026-10-27 (owner decision): a second platform
    module, `thingfabric.dev/go-fabric/ble/esphome`, reaches BLE through
    ESPHome Bluetooth proxies (`bluetooth_proxy: active: true`) over the
    ESPHome native API on TCP — plaintext, or
@@ -74,7 +73,7 @@ BSD-2-Clause); CoreBluetooth and WinRT need cgo or COM.
    with a simulated Wi-Fi driver (TESTING ONLY); end to end over virtual
    HCI controllers (`btvirt`) with connectedhomeip's all-clusters app in a
    manually started CI job; a real device in the manual test plan.
-   *Amended 2026-10-18 (owner decision, phase 13 report BB §3): the
+   *Amended 2026-10-18 (owner decision): the
    pinned CHIP image's apps carry no CHIPoBLE — `--ble-controller` exists
    only under `CHIP_DEVICE_CONFIG_ENABLE_CHIPOBLE`
    (`examples/platform/linux/Options.cpp:170-172` at `6170af84`) — so the

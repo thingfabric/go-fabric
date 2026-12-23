@@ -37,7 +37,7 @@ jobs:
         run: make fuzz FUZZTIME=2000000x FUZZ_TIMEOUT=600s
       # A crasher's input is written under the target's testdata/fuzz/ on
       # the runner; keep it, so the failing input can be committed as a
-      # regression seed (W6-test-11).
+      # regression seed.
       - name: keep the fuzz corpus of a failing run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,11 +48,11 @@ jobs:
           retention-days: 30
 
   flakes:
-    # The tests the flake sweep fixed at their root (brief CG), each under
-    # the race detector in eight processes at once, fifty times
-    # (STRESS_FLAKES in the Makefile). A red run is a timing defect that
-    # came back, read in its stress log; it is not a gate. The job flags
-    # are the defaults: the fix is in the code, not in the runner.
+    # The tests the flake sweep fixed at their root, each under the race
+    # detector in eight processes at once, fifty times (STRESS_FLAKES in
+    # the Makefile). A red run is a timing defect that came back, read in
+    # its stress log; it is not a gate. The job flags are the defaults:
+    # the fix is in the code, not in the runner.
     name: flakes (stress, race)
     runs-on: ubuntu-latest
     timeout-minutes: 120

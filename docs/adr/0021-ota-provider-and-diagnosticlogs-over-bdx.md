@@ -1,7 +1,6 @@
 # ADR 0021 — The OTA Software Update Provider and DiagnosticLogs over BDX enter the scope
 
-- **Status**: Accepted (2026-10-14; concept v2 phase 8,
-  [`../concept-v2-scope-extension.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v2-scope-extension.md) §B.2, decision 0.3)
+- **Status**: Accepted (2026-10-14)
 - **Date**: 2026-10-14
 - **Related**:
   [ADR 0019 — TCP, BDX and the OTA Software Update Requestor](./0019-tcp-bdx-and-the-ota-requestor.md)
@@ -17,7 +16,7 @@
 
 ADR 0019 brought BDX and the OTA *requestor* into the module and left the
 provider out ("another product") and DiagnosticLogs without BDX ("matter.js
-has none"). Concept v2 (2026-10-12, decision 0.3) reverses both for
+has none"). The decision of 2026-10-12 reverses both for
 `v1.0.0`: a bridge that updates its bridged devices' firmware needs to
 serve images, and a bridge in a certification lab must hand its logs over
 BDX. The first read at the pin (`0ceb202d`, 2026-10-14) measured:
@@ -31,8 +30,7 @@ BDX. The first read at the pin (`0ceb202d`, 2026-10-14) measured:
   Discontinue (`:248`, `:434-435`), NotifyUpdateApplied. The BDX
   **sender** side exists in `packages/protocol/src/bdx/` (`OutboundFlow`,
   `DrivenSendingFlow`, `FollowingReceivingFlow` — the receiver-driven
-  transfer a requestor's `ReceiveInit` + `BlockQuery` opens; concept v2
-  B.2 named `FollowingSendingFlow`, which is the receiver's flow `bdx/`
+  transfer a requestor's `ReceiveInit` + `BlockQuery` opens; `FollowingSendingFlow` is the receiver's flow `bdx/`
   already ports). The URI is `bdx://<root node id, 16 hex>/ota/<file>`,
   which `bdx.FileDesignator.BdxURI` already produces. The generated
   definition `cluster/spec/otasoftwareupdateprovider` and the device type
@@ -84,14 +82,13 @@ BDX. The first read at the pin (`0ceb202d`, 2026-10-14) measured:
    and a DiagnosticLogs transfer is received by a BDX receiver on the
    controller side. The SU provider cases of chip (SU-3.x) are manual
    YAML; nothing built on this is described as certified (ADR 0011).
-4. **Order:** one wave (brief AQ): the BDX sender roles first, then the
+4. **Order:** in one step: the BDX sender roles first, then the
    provider, then DiagnosticLogs; the reference daemon's provider endpoint
    last. Phase 9 (media) and ADR 0020 stage 6 are unaffected.
 
 ## Consequences
 
-- `docs/matterjs-comparison.md` (the OTA and DiagnosticLogs rows),
-  concept v1 §B.2's "provider out" line, ADR 0019's two points and
+- `docs/matterjs-comparison.md` (the OTA and DiagnosticLogs rows), ADR 0019's two points and
   `docs/certifiability.md` (the SU and DLOG families' notes) are updated
   by the wave's docs PR; `CLAUDE.md`'s scope boundaries name neither and
   do not change.

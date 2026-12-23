@@ -1,7 +1,6 @@
 # ADR 0019 — TCP, BDX and the OTA Software Update Requestor enter the scope; DiagnosticLogs stays without BDX
 
-- **Status**: Accepted (2026-10-11; wave 5 of
-  [`../concept-matter-1.6.1-and-device-layer.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-matter-1.6.1-and-device-layer.md), phase 3)
+- **Status**: Accepted (2026-10-11)
 - **Date**: 2026-10-11
 - **Superseded in part** by [ADR 0021](./0021-ota-provider-and-diagnosticlogs-over-bdx.md) (2026-10-14): the OTA provider enters the scope and DiagnosticLogs serves BDX; the rest stands.
 - **Superseded in part** by [ADR 0032](./0032-the-device-sides-peer-path.md) (2026-11-15): Consequences bullet 1 — the requestor reaches its provider over the node's peer path (a live session of either stack, else one the client stack establishes), no longer through the ADR 0008 initiator; the rest stands.
@@ -15,7 +14,7 @@
 
 ## Context
 
-The concept's phase 3 planned TCP (matter.js `protocol/src/transport/tcp`) and
+The plan was TCP (matter.js `protocol/src/transport/tcp`) and
 BDX (`protocol/src/bdx`, 2 127 lines) "as a responder for
 DiagnosticLogs.RetrieveLogsRequest", and asked for the scope to be
 re-confirmed before the phase starts because, without OTA, the transfer
@@ -43,9 +42,9 @@ HEAD and the harness pin 6170af84:
 
 ## Decision
 
-Wizard of 2026-10-11 (owner):
+Owner, 2026-10-11:
 
-1. **Wave 5 ports TCP, BDX and the complete OTA Software Update Requestor.**
+1. **The module ports TCP, BDX and the complete OTA Software Update Requestor.**
    The requestor is the consumer that makes BDX a matter.js-mirrored path:
    QueryImage, BDX download, ApplyUpdateRequest / NotifyUpdateApplied,
    AnnounceOTAProvider, fabric-scoped persistent DefaultOTAProviders, with
@@ -77,8 +76,7 @@ Wizard of 2026-10-11 (owner):
   to one Invoke and one BDX transfer. The controller-role boundary is
   unchanged: the requestor talks to a provider the commissioner named, as
   matter.js's does.
-- `secure/`, `commissioning/` and the session-parameter paths stay owner
-  (Fable) work per `CLAUDE.md`; the briefs M, N, O leave them out.
+- `secure/`, `commissioning/` and the session-parameter paths are changed with particular care (`CLAUDE.md`).
 - Certifiability: SU and BDX become declared families; DLOG stays (c).
 - Scope statements updated: concept §0 sentence 1, F.1 (TCP row), F.4 (OTA
   row), `docs/matterjs-comparison.md` rows for TCP/BDX and the OTA
@@ -86,7 +84,7 @@ Wizard of 2026-10-11 (owner):
 
 ## Amendment of 2026-12-07 — no default applier
 
-Wave v0.36.0, review finding E19, owner decision C-O8. The node has no
+The node has no
 installing default for decision 3's port: `node.OTAConfig.Applier` is
 mandatory, and `node.New` fails with `node.ErrOTAApplierRequired` (wrapped
 in `ErrInvalidConfig`) for an OTA requestor without it, rather than mount

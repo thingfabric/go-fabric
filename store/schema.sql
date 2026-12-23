@@ -338,7 +338,7 @@ CREATE INDEX IF NOT EXISTS matter_server_subscriptions_fabric
 -- DefaultOTAProviders: a fabric-scoped list, nonvolatile as matter.js keeps
 -- it (ota-software-update-requestor.element.ts, quality "N"). position keeps
 -- the order a controller wrote; a removed fabric takes its entries along.
--- New in brief N (ADR 0019); `IF NOT EXISTS` is its migration, as for every
+-- After ADR 0019; `IF NOT EXISTS` is its migration, as for every
 -- table this file adds.
 CREATE TABLE IF NOT EXISTS matter_ota_default_providers (
     fabric_index        INTEGER  NOT NULL,
@@ -356,7 +356,7 @@ CREATE TABLE IF NOT EXISTS matter_ota_default_providers (
 -- endpoint_key names the endpoint as the host does (its StableKey); presets
 -- is the TLV encoding of the Presets list (thermo.EncodePresets), so the
 -- stored value is the attribute's own; active_preset_handle is NULL for no
--- active preset. New in brief BL; `IF NOT EXISTS` is its migration (v5).
+-- active preset. `IF NOT EXISTS` is its migration (v5).
 CREATE TABLE IF NOT EXISTS matter_thermostat_presets (
     endpoint_key            TEXT       PRIMARY KEY,
     presets                 BLOB       NOT NULL,
@@ -432,7 +432,7 @@ CREATE TABLE IF NOT EXISTS matter_doorlock_schedules (
 -- RegisteredClients (quality "N") and matter.js's nonvolatile icdKeys beside
 -- it (IcdManagementServer.ts State :787-791). position keeps the order the
 -- clients first registered; a removed fabric takes its registrations along.
--- New in brief CH (migration v7).
+-- New in migration v7.
 CREATE TABLE IF NOT EXISTS matter_icd_registrations (
     fabric_index        INTEGER  NOT NULL,
     position            INTEGER  NOT NULL,
@@ -451,7 +451,7 @@ CREATE TABLE IF NOT EXISTS matter_icd_registrations (
 -- a reverted one (an uncommitted UpdateNOC) — with the fabric's identity as
 -- the row held it before the rollback, and the node removes it once the
 -- hook ran (AckOwedFabricEvent). No foreign key: the fabric of a kind-1
--- event is gone. New in review II, decision 109 (migration v9).
+-- event is gone. New in migration v9.
 CREATE TABLE IF NOT EXISTS matter_owed_fabric_events (
     id                  INTEGER  PRIMARY KEY AUTOINCREMENT,
     kind                INTEGER  NOT NULL CHECK(kind BETWEEN 1 AND 2),

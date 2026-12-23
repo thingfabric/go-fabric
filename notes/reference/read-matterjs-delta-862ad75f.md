@@ -1,6 +1,6 @@
 # matter.js delta 0ceb202d..862ad75f (57 commits) - reading map
 
-Source: `git -C ../matter.js show <commit>:<path>`; `path:line` = line in the new version of the file (hunk header `+N` of `git show -U0 <commit>`). Sonnet map, not citation: verify before use. Order: oldest first.
+Source: `git -C ../matter.js show <commit>:<path>`; `path:line` = line in the new version of the file (hunk header `+N` of `git show -U0 <commit>`). A map, not a citation: verify before use. Order: oldest first.
 go-fabric greps ran while HEAD moved from 0300bb4 to 08b0986 ("pin lift: matter.js 862ad75f": snapshot, generated schema/cluster/device definitions already committed, incl. BridgedNode composition full-family). Hits under `schema/` therefore show the post-lift state; Go behaviour code outside `schema/` was not changed by that commit.
 
 ## Model-element changes in the whole range (packages/model/src/standard/elements/)

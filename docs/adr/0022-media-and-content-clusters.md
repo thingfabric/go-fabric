@@ -1,25 +1,23 @@
 # ADR 0022 — The media and content clusters and the three media device types enter the scope
 
-- **Status**: Accepted (2026-10-14; concept v2 phase 9,
-  [`../concept-v2-scope-extension.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v2-scope-extension.md) §B.3, decision 0.2)
+- **Status**: Accepted (2026-10-14)
 - **Date**: 2026-10-14
 - **Related**:
   [ADR 0013 — generated cluster definitions](./0013-generated-cluster-definitions.md),
   [ADR 0017 — the standard server](./0017-generated-default-cluster-server.md) (the mechanism that carries a generated definition with no logic),
   [ADR 0018 — device layer](./0018-device-layer-and-node-facade.md),
-  [ADR 0011 — certifiability is a goal](./0011-certifiability-is-a-goal.md),
-  concept v1 Appendix F.2 (the media family's exclusion, now lifted)
+  [ADR 0011 — certifiability is a goal](./0011-certifiability-is-a-goal.md) (the media family's exclusion, now lifted)
 
 ## Context
 
-Concept v1 kept the media family out: fifteen clusters and three device
-types with no consumer in a bridge. Concept v2 (decision 0.2) takes them
+The first scope kept the media family out: fifteen clusters and three device
+types with no consumer in a bridge. The owner takes them
 in before `v1.0.0`, generated, with the proof over chip's families and
 the module's own controller, because a bridge host may front a player or
 a content app and the parity count moves by fifteen clusters. The first
 read at the pin (`0ceb202d`, 2026-10-14) measured:
 
-- **The fifteen** (concept v1 Appendix F.2): MediaPlayback (0x0506),
+- **The fifteen**: MediaPlayback (0x0506),
   KeypadInput (0x0509), ContentLauncher (0x050A), ApplicationLauncher
   (0x050C), ApplicationBasic (0x050D), AccountLogin (0x050E), AudioOutput
   (0x050B), Channel (0x0504), TargetNavigator (0x0505), MediaInput
@@ -50,7 +48,7 @@ read at the pin (`0ceb202d`, 2026-10-14) measured:
   (0x0023), ContentApp (0x0024), all revision 2, generated with no logic;
   the conditions `PhysicalInputs`, `ContentAppPlatform` and
   `ObserverClient` gate MediaInput, ApplicationLauncher and the
-  ContentAppObserver client (wave 24 measured: on CastingVideoPlayer
+  ContentAppObserver client (measured: on CastingVideoPlayer
   `ContentAppPlatform` gates the whole ApplicationLauncher cluster with
   the AP feature mandatory inside it; on ContentApp AP is disallowed). CastingVideoClient stayed out until the 27-C follow-up of 2026-10-29, which generates it (ADR 0018 addendum) (the
   client role).
@@ -86,23 +84,21 @@ read at the pin (`0ceb202d`, 2026-10-14) measured:
    where a case needs a state change; the chip media families join the
    harness table, the PICS and the golden. The two Python cases that
    need PICS past the pin are recorded as not applicable.
-4. **The ecosystem proof waits for phase 5** (Apple Home, Alexa with
+4. **The ecosystem proof comes later** (Apple Home, Alexa with
    the owner at the device); nothing built on this is described as
    certified (ADR 0011). The parity count moves to 116 clusters and 77
-   device types, as concept v2's phase table says (measured after wave
-   24, #111: 118 served clusters — 115 generated definitions plus the
+   device types (measured after #111: 118 served clusters — 115 generated definitions plus the
    three hand-written — and 79 generated device types, the OtaProvider
-   and the 11 controller types of waves 21–23 included).
+   and the 11 controller types included).
 
 ## Consequences
 
 - `docs/matterjs-comparison.md` (the media row of the excluded families
-  and the cluster count), concept v1 Appendix F.2 and
+  and the cluster count) and
   `docs/certifiability.md` (the media families) are updated by the
   wave's docs PR; `CLAUDE.md`'s scope boundaries name no media
   exclusion and do not change.
 - The host's obligation grows by the media ports; a host that wires none
   has no media endpoint, as before.
-- The concept's "all fifteen are stubs" is corrected to fourteen in the
-  docs PR; `defaultValue`'s missing list defaults are recorded in the
+- Fourteen of the fifteen are stubs, not all; `defaultValue`'s missing list defaults are recorded in the
   findings register if the wave leaves them.

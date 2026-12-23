@@ -1,6 +1,6 @@
 # ADR 0032 — The device side's peer path: established on `client/`, reused where the session lives, composed in `node`
 
-- **Status**: Accepted (owner, 2026-11-15; Review II decision 115, wave B of phase 5b)
+- **Status**: Accepted (owner, 2026-11-15)
 - **Date**: 2026-11-15
 - **Supersedes in part**: [ADR 0019](./0019-tcp-bdx-and-the-ota-requestor.md),
   Consequences bullet 1 — the OTA requestor no longer "initiates CASE to a
@@ -117,8 +117,7 @@ a gap recorded in the findings register, not a deliberate divergence.
 
 **The direction.** The end state is one session layer and one exchange
 layer for both roles, as matter.js has: "the peer's sessions" one set, the
-re-establishment on the one path, `bridge/case_initiator.go` gone. It is
-decided after Review II under its own ADR; the next step towards it is the
+re-establishment on the one path, `bridge/case_initiator.go` gone. It is decided later under its own ADR; the next step towards it is the
 client manager on the bridge's socket with one session-id space (design
 note `peer`, Shape 2).
 
@@ -186,7 +185,7 @@ note `peer`, Shape 2).
 
 ## Amendment of 2026-12-07 — the request facts are one subject
 
-Wave v0.36.0, review finding E10, [ADR 0036](./0036-the-server-contract.md)
+[ADR 0036](./0036-the-server-contract.md)
 decision 5. The request facts this ADR found in the context — the
 accessing fabric, the fabric filter, timed, the Large Message session —
 are fields of one value, `contract.Subject`, an explicit parameter of
@@ -199,7 +198,7 @@ The two stacks of decision 1 state the same subject.
 
 ## Amendment of 2026-12-09 — `ConnectPeer` and `ConnectOtaProvider` are removed
 
-PR D, review K8. The Context and the decision describe
+The Context and the decision describe
 `bridge.Bridge.ConnectPeer` and `ConnectOtaProvider` as deprecated and
 working until their removal. Both were removed in `v0.34.0` by the cleanup
 wave of issue 682 (`CHANGELOG.md` [0.34.0], `### Removed`): a node reaches

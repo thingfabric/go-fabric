@@ -83,7 +83,7 @@ the bridge's reporting rules.
 
 ## Amendment of 2026-12-07 — decision 4's capabilities are the description and the lifecycle
 
-Wave v0.36.0, review finding E11 and [ADR 0036](./0036-the-server-contract.md).
+[ADR 0036](./0036-the-server-contract.md).
 The two optional contract capabilities decision 4 names are gone. The
 attributes a server reports by itself are a field of its description,
 `contract.ClusterDescription.SelfReported`, which the bridge reads to

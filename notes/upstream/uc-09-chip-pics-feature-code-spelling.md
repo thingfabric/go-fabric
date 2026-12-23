@@ -10,7 +10,7 @@ is written `X.S.Fnn` (600 occurrences against these 2).
 - **Observed:** the EGC case is skipped with our PICS file in the `X.S.F00` spelling (`internal/chiptool/families_table_test.go:970-981`); for SEPR inferred from the golden.
 - **Not verified:** the official PICS definition (CSA test plan XML, not in the tree).
 - **Duplicates:** none; nearest PR #38893, PR #73498 (touched SEPR's function and kept the code), issue #39937.
-- **Source spots:** `internal/chiptool/families_table_test.go:970-981`; `notes/briefs/reports/O.md:38-43`, `:167-170`.
+- **Source spots:** `internal/chiptool/families_table_test.go:970-981`, `:167-170`.
 
 ## Raw data: links at the commits read
 

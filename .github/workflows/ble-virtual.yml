@@ -5,12 +5,11 @@
 # @matter/nodejs-ble (script/ble-virtual/peripheral.mjs, bleno over the HCI
 # user channel) advertises on the second; `pair --ble` commissions it with
 # Wi-Fi credentials, then a read runs over the operational session. The
-# second direction (wave 28c): examples/ble-wifi-light as the peripheral
-# through BlueZ, commissioned by pair --ble and by matter.js's controller,
-# its Wi-Fi a real wpa_supplicant on mac80211_hwsim when the kernel has it.
+# second direction: examples/ble-wifi-light as the peripheral through BlueZ,
+# commissioned by pair --ble and by matter.js's controller, its Wi-Fi a real
+# wpa_supplicant on mac80211_hwsim when the kernel has it.
 #
-# Manual and weekly (owner decision 2026-10-18; the weekly run since
-# W6-test-12, so a regression does not wait for someone to dispatch):
+# Manual and weekly (the weekly run so a regression does not wait for someone to dispatch):
 # btvirt needs root and the kernel's vhci module, and a GitHub-hosted runner
 # is the one place both are at hand. Not a required check. The steps are script/ble-virtual-test.sh, the same as
 # `make ble-virtual-test` locally.

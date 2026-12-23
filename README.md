@@ -120,7 +120,6 @@ The site (rendered from `docs/`) is at
 | [`docs/matter-parity-contract.md`](./docs/matter-parity-contract.md) | What parity means and which standing guards enforce it. Read before your first change. |
 | [`docs/matter-ecosystem-observations.md`](./docs/matter-ecosystem-observations.md) | What is known of how Apple Home, Google Home, Alexa and others behave: observed here, inherited from matter.js or reported, each with its evidence. |
 | [`docs/adr/`](./docs/adr) | Architecture decision records. |
-| [`docs/history/`](./docs/history) | Earlier planning concepts (German), kept for their reasoning. |
 | [`notes/parity/by_design.md`](./notes/parity/by_design.md) | The catalogue of intentional divergences from matter.js. |
 | [`notes/parity/matter_behaviour_findings.md`](./notes/parity/matter_behaviour_findings.md) | Known behaviour gaps that are *not* intentional, as scoped fix packages. |
 
@@ -210,15 +209,14 @@ An identifier on its way out is marked, kept working, and only then removed.
    release in which their code still compiles and the warning is already
    visible.
 
-**Suspended until `v1.0.0`** (owner, 2026-12-04). The module is pre-1.0 and
-its known consumers are migrated with it, so an old name is not carried
-forward: a replaced identifier is removed in the release that replaces it,
-with no deprecated alias in between. The break is announced under
-`### Removed` or `### Changed` with its migration, and the four known
-consumers are migrated in the same wave. A cleanup wave removes every
-identifier still marked `Deprecated:`. The window above applies again from
-`v1.0.0`. History: suspended from 2026-10-21 while the reference consumer
-was the only one, in force from 2026-11-18 (owner decision 259 of review II).
+**Suspended until `v1.0.0`**. The module is pre-1.0 and its known consumers
+are migrated with it, so an old name is not carried forward: a replaced
+identifier is removed in the release that replaces it, with no deprecated
+alias in between. The break is announced under `### Removed` or `### Changed`
+with its migration, and the four known consumers are migrated in the same
+wave. A cleanup wave removes every identifier still marked `Deprecated:`. The
+window above applies again from `v1.0.0`. History: suspended from 2026-10-21
+while the reference consumer was the only one, in force from 2026-11-18.
 
 Currently deprecated: nothing. The cleanup wave of issue 682 removed every
 identifier that was marked `Deprecated:`, each listed with its migration
@@ -242,10 +240,10 @@ tracked a pseudo-version. `main` is still consumable the same way — see
 `CONTRIBUTING.md` — but a tagged version is what a consumer should pin.
 
 SemVer permits a `v0` module to break on any minor bump, and until `v1.0.0`
-this module uses that permission (owner, 2026-12-04): a breaking change is a
-minor bump, never a patch, and lands without a deprecated alias, announced
-in the changelog with its migration. The API is cleaned before it is frozen
-at `v1.0.0`, from which the window above applies.
+this module uses that permission: a breaking change is a minor bump, never a
+patch, and lands without a deprecated alias, announced in the changelog with
+its migration. The API is cleaned before it is frozen at `v1.0.0`, from
+which the window above applies.
 
 `v0.3.0` is the first release to act on the window: it removes the
 identifiers `v0.2.0` marked for removal in it, each listed with its

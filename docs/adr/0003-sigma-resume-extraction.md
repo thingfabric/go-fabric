@@ -10,8 +10,7 @@
 - **Date**: 2026-06-15
 - **Related**:
   `secure/sigma/protocol.go`
-  (`ProcessSigma1`, `tryResume`, `processSigma1Locked`; the entry point
-  was named ProcessSigma1WithResume until review finding #73),
+  (`ProcessSigma1`, `tryResume`, `processSigma1Locked`; the entry point was once named ProcessSigma1WithResume),
   `secure/sigma/resume_test.go`,
   the analysis items Area 7 [W6]/[P3] in
   [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom)

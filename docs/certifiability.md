@@ -80,9 +80,8 @@ kernel modules and stay weekly, outside that gate.
   (`project-chip/certification-tool`) would orchestrate the same YAML and
   Python cases with its own PICS handling, manual prompt steps, a web UI and
   the report format of a submission. It is deliberately no part of the
-  guards (owner, 2026-10-21); one spot-check run of its backend against the
-  reference daemon, with the report kept under `notes/`, is planned for
-  milestone 6 as evidence that the results hold as the harness sees them.
+  guards; one spot-check run of its backend against the reference daemon is
+  planned, as evidence that the results hold as the harness sees them.
 - **Families** run in full, the way matter.js declares its own
   (`support/chip-testing/test/core`, `test/app-*`). A case that is not run is
   a gap of exactly one class, or not ported yet (below):
@@ -97,7 +96,7 @@ kernel modules and stay weekly, outside that gate.
   A case matter.js passes and this module fails is class (a) by definition.
 
   A case can also be **not ported yet**, a fifth status beside passed and the
-  four classes (owner decision 82): a certification case matter.js automates
+  four classes: a certification case matter.js automates
   at the snapshot's pin that this module could run and has no port for, or a
   case whose fix is in the tree and whose certification run is pending. The
   module is unmeasured against it; the row says what the port or the run
@@ -163,7 +162,7 @@ kernel modules and stay weekly, outside that gate.
   BIND cases run the daemon with `--light-switch`. A step matter.js marks
   long-running (minutes of real time each) runs with
   `GOFABRIC_GOCERT_LONG=1`; the counts below are the default run's.
-- **The Go controller as DUT** (the same leg, roadmap phase 29b): the TS files
+- **The Go controller as DUT** (the same leg): the TS files
   in matter.js's own direction. The module's controller is the DUT and the
   reference daemon the TH device the TS file names, with the flags and app-pipe
   commands matter.js's TH apps have. Such a case's PICS are the controller's
@@ -587,7 +586,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | OPCREDS/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | OPCREDS/3.9 | (b) not supported | not applicable: the case's PICS `OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
 | PAVST/2.15 | (b) not supported | TC-PAVST-2.15 drives UpdateMotionZoneOptions (command 0x08), which the matter.js snapshot does not carry (push-av-stream-transport.element.ts at effbe2151 lists commands 0x00-0x07); the module's server answers UNSUPPORTED_COMMAND |
-| PAVST/2.8 | (c) harness | TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message ("L") command, push-av-stream-transport.element.ts:130 at effbe2151 — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, pavst_testbase.py:352-367, matter_testing.py:3185 at 043d5633); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:282-284). chip's engine carries the same gate (InteractionModelEngine.cpp:1886-1895), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:67; zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:80-84): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1768, :1802-1810) only because that gate is inert. Kept by owner decision 183, notes/parity/by_design.md BD-chip-LargeMessageGateEnforced (runs, and fails as recorded) |
+| PAVST/2.8 | (c) harness | TC-PAVST-2.8 step 4 has TH2, a second controller on a fresh fabric commissioned on-network, send FindTransport — a Large Message ("L") command, push-av-stream-transport.element.ts:130 at effbe2151 — with MRP_PAYLOAD and expects NOT_FOUND (TC_PAVST_2_8.py:179-189, pavst_testbase.py:352-367, matter_testing.py:3185 at 043d5633); the module answers INVALID_TRANSPORT_TYPE (0xD1) on a UDP session, as matter.js does (CommandInvokeResponse.ts:282-284). chip's engine carries the same gate (InteractionModelEngine.cpp:1886-1895), inert for its code-driven clusters because its generator drops kLargeMessage (sdk_generator.py:67; zzz_generated/app-common/clusters/PushAvStreamTransport/Metadata.h:80-84): chip's camera-app answers NOT_FOUND there (PushAVStreamTransportLogic.cpp:1768, :1802-1810) only because that gate is inert. Kept: notes/parity/by_design.md BD-chip-LargeMessageGateEnforced (runs, and fails as recorded) |
 | PS/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | PS/2.3 | (b) not supported | not applicable: the case's PICS `PWRTL.S` is false for the reference DUT |
 | PSCFG/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -862,7 +861,7 @@ whose family is not in that list is "not yet run", not "not supported".
 | --- | --- | --- |
 | CONCON | the module serves ContentControl (`cluster/media`), but chip has no case of the family at the harness pin | (c) no case |
 | SC_TC (PASE over Thread MeshCoP, `TC_SC_TC_*.py`), the Thread cases of DD and SC | the device side has no Thread radio | (d) out of scope |
-| commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi since milestone 7 (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
+| commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
 | AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `effbe2151` (re-measured 2026-12-21: no element of any of the eleven names in `parity/schema.json`): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
 | WEBRTC | `TC_WEBRTC_1_1` to `1_8` establish a WebRTC media session with the camera (`TC_WEBRTC_1_1.py`:77, "Verify the WebRTC session has been successfully established"); the module carries no media stack (`cluster/camera`: the host runs the peer connection), and the harness image's descriptor lists none of the cases | (c) harness |
@@ -885,31 +884,30 @@ daemon with `--wifi-sim`: NetworkCommissioning with the Wi-Fi feature
 (`CNET.S.F00=1`) over a simulated driver (TESTING ONLY), with PICS generated
 from that daemon (`internal/chiptool/testdata/pics-wifi-sim/`). Its
 commissioned snapshots carry the Wi-Fi network a test harness commissioning
-over BLE-Wi-Fi would have configured; since phase 30 the daemon keeps that
-committed network in its database and rejoins it when it starts, as chip's
-Linux driver does, so TC-CNET-4.1, 4.4 and 4.9 run on the restarted daemon,
-and the simulated driver knows only the `--wifi-sim-ssid` networks. Cases
-that need a real driver, a second access point, a BLE-commissioning TH or
-per-device credentials stay classified in the table above. TC-EEVSE-2.3
-runs too: its eleventh ChargingTarget is the server's RESOURCE_EXHAUSTED,
-as chip answers (`BD-chip-EVSE-TargetsServerHeld`). TC-TLSCERT-2.2 and
-2.9 run without an exclusion since the certification wave of 2026-12: a
-peer's read of ProvisionedRootCertificates and ProvisionedClientCertificates
-omits the certificate fields over a session without Large Messages, as both
-cases expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR
-0037, a *Spec over matter.js* instance that reverses the owner decision of
-2026-10-28); both passed with no step skipped in the family run of
-2026-12-21. TC-SU-2.2 and 2.5 run without an exclusion as well: by the
-owner's decisions of that wave the requestor holds the BDX idle timeout of
-Core §11.20.3.5 (ADR 0037) and, after a failed ApplyUpdateRequest, does not
-apply the image and downloads anew, as connectedhomeip's requestor does.
-What was measured of the two is below. TC-PAVST-2.3, 2.4, 2.6,
-2.11 and TC-WASHERCTRL-2.2 pass since the family run of 2026-11-15: the
-servers answer as connectedhomeip does since owner decision 69 —
+over BLE-Wi-Fi would have configured; the daemon keeps that committed
+network in its database and rejoins it when it starts, as chip's Linux
+driver does, so TC-CNET-4.1, 4.4 and 4.9 run on the restarted daemon, and
+the simulated driver knows only the `--wifi-sim-ssid` networks. Cases that
+need a real driver, a second access point, a BLE-commissioning TH or
+per-device credentials stay classified in the table above. TC-EEVSE-2.3 runs
+too: its eleventh ChargingTarget is the server's RESOURCE_EXHAUSTED, as chip
+answers (`BD-chip-EVSE-TargetsServerHeld`). TC-TLSCERT-2.2 and 2.9 run
+without an exclusion since the certification wave of 2026-12: a peer's read
+of ProvisionedRootCertificates and ProvisionedClientCertificates omits the
+certificate fields over a session without Large Messages, as both cases
+expect (`BD-Spec-TlsCertificateManagement-LargeMessageFields`, ADR 0037, a
+*Spec over matter.js* instance; until
+2026-12-21 they were served in full); both passed with no step skipped in the family run of
+2026-12-21. TC-SU-2.2 and 2.5 run without an exclusion as well: the
+requestor holds the BDX idle timeout of Core §11.20.3.5 (ADR 0037) and,
+after a failed ApplyUpdateRequest, does not apply the image and downloads
+anew, as connectedhomeip's requestor does. What was measured of the two is
+below. TC-PAVST-2.3, 2.4, 2.6, 2.11 and TC-WASHERCTRL-2.2 pass since the
+family run of 2026-11-15: the servers answer as connectedhomeip does —
 PushAvStreamTransport and LaundryWasherControls judge the fields concerned
 themselves (`script/clustergen/relaxed.go`) — and the five cases, which
-stood as not ported yet with their run pending until that run, are cases
-of the table above with their step counts.
+stood as not ported yet with their run pending until that run, are cases of
+the table above with their step counts.
 
 The harness commit is connectedhomeip `043d5633` (`CHIP_TEST_IMAGE_COMMIT`,
 lifted from `6170af84` with the CHIP image of matter.js `effbe2151`); the
@@ -928,11 +926,11 @@ stays. A `.provisional` id is chip's case file name with the suffix
 classifies it like any other case, without a class of its own; matter.js
 leaves its one out (`test/core/CNET.test.ts:13`).
 
-CGEN runs twice as well (phase 38). The `CGEN` row is the default
-composition, which serves no terms and conditions, so TC-CGEN-2.5 to 2.11
-are not applicable there. The `CGENTC` row runs the same cases against the
-daemon with `--tc-required`: GeneralCommissioning's TermsAndConditions
-feature (`CGEN.S.F00=1`, register row
+CGEN runs twice as well. The `CGEN` row is the default composition, which
+serves no terms and conditions, so TC-CGEN-2.5 to 2.11 are not applicable
+there. The `CGENTC` row runs the same cases against the daemon with
+`--tc-required`: GeneralCommissioning's TermsAndConditions feature
+(`CGEN.S.F00=1`, register row
 `BD-chip-GeneralCommissioning-TermsAndConditions`), version 1 with
 acknowledgement bit 1 required, the values connectedhomeip's CI starts its
 terms-and-conditions app with, with PICS generated from that daemon
@@ -942,23 +940,23 @@ does; TC-CGEN-2.5 to 2.11 commission the factory-fresh daemon themselves
 with the PIXITs from their CI arguments. TC-CGEN-2.8 and 2.9 stop at their
 factory-reset prompt, as in chip's CI.
 
-The second compositions (phase 34) run the same way, each family against
-the daemon variant that serves its clusters, with PICS generated from that
-daemon (`internal/chiptool/testdata/pics-<variant>/`): `--tls-sim` for
-TLSCERT and TLSCLIENT; `--camera-sim` with `--tls-sim` (a Camera and a Chime
-after chip's camera-app) for WEBRTCP, AVSM, AVSUM, ZONEMGMT, PAVST, PAVSTI
-and CHIME, a case whose CI starts the camera-app with
-`--camera-deferred-offer` or `--camera-test-videosrc` starting the daemon
-with the same switch; `--jointfabric-sim` for JFADMIN and JFDS;
-`--fabric-sync-sim` for ECOINFO, CCTRL and MCORE_FS; and `--otbr`
-against a virtual OTBR agent for TBRM, DGTHREAD and THNETDIR, which run on
-dispatch and weekly in `.github/workflows/otbr-virtual.yml`, never on a pull
-request. The PAVST cases start chip's Push AV server and the JF cases chip's
-JF apps; matter.js's image carries neither, so they run in go-fabric's own
-image (`internal/chiptool/image`, built by `.github/workflows/chip-image.yml`).
-`TestUnfamiliedPrefixes` holds the rest of chip's case prefixes to this
-page: every prefix with three cases or more at the harness commit is a
-family row or a row of the table above.
+The second compositions run the same way, each family against the daemon
+variant that serves its clusters, with PICS generated from that daemon
+(`internal/chiptool/testdata/pics-<variant>/`): `--tls-sim` for TLSCERT and
+TLSCLIENT; `--camera-sim` with `--tls-sim` (a Camera and a Chime after chip's
+camera-app) for WEBRTCP, AVSM, AVSUM, ZONEMGMT, PAVST, PAVSTI and CHIME, a case
+whose CI starts the camera-app with `--camera-deferred-offer` or
+`--camera-test-videosrc` starting the daemon with the same switch;
+`--jointfabric-sim` for JFADMIN and JFDS; `--fabric-sync-sim` for ECOINFO,
+CCTRL and MCORE_FS; and `--otbr` against a virtual OTBR agent for TBRM,
+DGTHREAD and THNETDIR, which run on dispatch and weekly in
+`.github/workflows/otbr-virtual.yml`, never on a pull request. The PAVST cases
+start chip's Push AV server and the JF cases chip's JF apps; matter.js's image
+carries neither, so they run in go-fabric's own image
+(`internal/chiptool/image`, built by `.github/workflows/chip-image.yml`).
+`TestUnfamiliedPrefixes` holds the rest of chip's case prefixes to this page:
+every prefix with three cases or more at the harness commit is a family row or
+a row of the table above.
 
 The default daemon is no ICD, so its root mounts no IcdManagement
 (`node/root.go` buildRoot); the ICDM and ICDB families run against the
@@ -986,8 +984,8 @@ the BIND cases and the SU YAML cases as manual. The status block records
 BIND/2.2 as class (c); DLOG/2.1 is a Python case since `043d5633` and runs
 in the DLOG family; BIND/2.1, BIND/2.3 and the SU cases run in the Go-TH leg with the module's controller as TH (the table
 above). On substance BIND tests the binding client (`BIND.C`, a
-controller-side role, proven in-repo since wave 21), and the SU provider
-cases an OTA provider (built in wave 23, ADR 0021; the in-repo proof is the
+controller-side role, proven in-repo), and the SU provider
+cases an OTA provider (built, ADR 0021; the in-repo proof is the
 module's requestor downloading from the module's provider). BDX shipped with the OTA requestor in `v0.3.0` (ADR 0019) as the
 receiving side; the sending side came with ADR 0021 in `v0.4.0`, and a
 RetrieveLogsRequest that asks for BDX with a `TransferFileDesignator` is
@@ -1003,9 +1001,8 @@ had received (Core
 gives up after three immediate attempts with Failure. TC-SU-2.5 waits for a
 new download after a failed ApplyUpdateRequest: the requestor drops the
 image and starts over, and applies an image only after the provider's
-Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`, an owner decision
-on a security path; Core §11.20.3.6 only recommends it, so it
-is no ADR 0037 instance). TC-SU-2.2 step 6 lets a query go unanswered and
+Proceed (`BD-Matter-OTARequestor-NoApplyWithoutProceed`; Core §11.20.3.6 only recommends it, so it is no
+ADR 0037 instance). TC-SU-2.2 step 6 lets a query go unanswered and
 wants the return to Idle with reason Failure; matter.js reports Success
 (Core §11.20.7, ADR 0037, `BD-Spec-OTARequestor-QueryFailureReason`).
 TC-SU-2.5 step 3 looks for the image at `/tmp/test.bin`, the default

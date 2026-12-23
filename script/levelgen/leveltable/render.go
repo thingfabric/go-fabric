@@ -61,9 +61,9 @@ func Doc(files []File, pin Pin, internal map[string][]Internal) []byte {
 		writeAbsent(&b, &files[i], last, pin)
 	}
 
-	b.WriteString("## The hand exception (concept v11 D.9)\n\n")
+	b.WriteString("## The hand exception\n\n")
 	b.WriteString("| Cluster | Element | Rule |\n| --- | --- | --- |\n")
-	fmt.Fprintf(&b, "| %s `0x%04X` | attribute ConfigurationVersion `0x%04X` | never removed by the level: reason `surface-change-signal` (\"kept: surface-change signal (concept v11 D.9)\") |\n\n",
+	fmt.Fprintf(&b, "| %s `0x%04X` | attribute ConfigurationVersion `0x%04X` | never removed by the level: reason `surface-change-signal` (\"kept: surface-change signal\") |\n\n",
 		pin.ClusterNames[D9Cluster], D9Cluster, D9Attribute)
 
 	b.WriteString("## Server-internal elements the level does not control\n\n")

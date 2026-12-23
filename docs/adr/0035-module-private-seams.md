@@ -1,7 +1,6 @@
 # ADR 0035 — Module-private seams: one form, four groups public
 
-- **Status**: Accepted (owner, 2026-12-05 and 2026-12-07; wave v0.36.0,
-  PR B — the seams verdict, the four groups of its migration sketch step 5,
+- **Status**: Accepted (owner, 2026-12-05 and 2026-12-07; the seams verdict, the four groups of its migration sketch step 5,
   and the owner's decision on the stored order of 2026-12-07)
 - **Date**: 2026-12-07
 - **Related**: [ADR 0002](./0002-im-opcode-dispatch-seam.md) (rejects a
@@ -14,11 +13,11 @@
   step public), [ADR 0036](./0036-the-server-contract.md) (the same wave's
   contract half)
 
-The measurements come from `notes/review/seams-verdict.md`, read at
+The measurements were taken at
 `cb0801c49` (main, 2026-12-05); the state after the wave is read at
 `a76c59c1f`. Nothing in this ADR is a statement about matter.js or
 connectedhomeip: a seam is the Go module's own answer to Go's visibility
-levels (`notes/review/plan-pr-b.md` §1.6).
+levels.
 
 ## Context
 
@@ -84,7 +83,7 @@ compiler did not check.
      `OnFabricLeaving`; the facade's own subscriber runs first and cannot
      be replaced. The local ACL write becomes one narrow, idempotent
      operation, `(*core.AccessControl).EnsureEntry(ctx, entry) (added
-     bool, err error)` (owner decision B-O7): no callback runs under the
+     bool, err error)` (owner decision): no callback runs under the
      AccessControl lock.
    - **Socket.** `udpseam` and the node's listener hooks give way to a
      factory, `bridge.Config.OpenListener` and `node.ClientConfig.OpenListener`,
@@ -99,19 +98,17 @@ compiler did not check.
      (`SetAttributes(origin, Patch)`, `MarkChanged`, `MarkQuietChanged`,
      `Commit`), the keep step `Server.SetAttributesKept` /
      `Tx.SetAttributesKept` (owner, 2026-12-07; ADR 0033 amendment) and
-     the reaction around every store, `specserver.Config.AroundStore`
-     (A78). `internal/specseam` is removed.
+     the reaction around every store, `specserver.Config.AroundStore`. `internal/specseam` is removed.
 4. **The uncontentious (b) readers are plain methods.**
    `(*bridge.Bridge).CaseHandshakeLifetime()`,
-   `(*bridge.Bridge).OperationalResolverAttached()` (owner decision
-   B-O6), `(*bridge.CommissioningWindow).Snapshot()`,
+   `(*bridge.Bridge).OperationalResolverAttached()` (owner decision), `(*bridge.CommissioningWindow).Snapshot()`,
    `(*operational.Manager).CloseEntry(*Entry) bool`,
    `exchange.SendOptions.OnTransmitted`.
 5. **The one real cycle and the leaf helpers leave the seams.**
    `internal/sessionturn` (the session turn `cluster/camera` leaves) and
    `internal/dclguard` (the response-body bound and the "destination
    refused" sentinel) are shared internals, not seams; `internal/specbase`
-   carries the module-internal map form of a patch (A69).
+   carries the module-internal map form of a patch.
 
 ## Compared with the others and with before, the right cut
 
@@ -149,9 +146,8 @@ compiler did not check.
   `specseam` or `udpseam`; `script/docscheck` holds the list to the tree,
   `script/archcheck/layers.json` the layers.
 - The public additions and removals are breaks or additions in
-  `CHANGELOG.md` (wave v0.36.0), each with its migration.
-- `notes/review/2026-11-13/phase-6a-register.md` decision 160
-  (`CloseEntry` inside the seam) is reversed by decision 4.
+  `CHANGELOG.md` (v0.36.0), each with its migration.
+- An earlier decision (`CloseEntry` inside the seam) is reversed by decision 4.
 - A new seam is reviewed against decision 1 first: a production reader
   that an embedder would need makes it public API instead.
 - Remaining (c) seams carry their form in their package doc; a form

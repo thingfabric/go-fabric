@@ -79,8 +79,8 @@ var normalizationRules = map[string]string{
 // so they are not compared; Result.NotCompared counts the elements stating one.
 var notCarried = map[string]string{
 	"cluster provisional status":                   "The snapshot does not record that a cluster is provisional; the clusters CHIP marks are listed below.",
-	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L) since brief CP.",
-	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality since brief CP.",
+	"command quality":                              "Commands CHIP gives a quality the snapshot records none for; the snapshot records the effective command quality (largeMessage, L).",
+	"event quality":                                "Events CHIP gives a quality the snapshot records none for; the snapshot records the effective event quality.",
 	"semantic namespaces":                          "The snapshot carries no semantic namespaces.",
 	"global commands":                              "AtomicRequest / AtomicResponse: in matter.js they belong to clusters (load-data-model.ts globalCommands).",
 	"definitions outside the snapshot":             "CHIP global types matter.js defines in a shared definitions scope (WebRtcTransportDefinitions) that the extractor does not emit.",

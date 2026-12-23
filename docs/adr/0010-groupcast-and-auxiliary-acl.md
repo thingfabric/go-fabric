@@ -1,8 +1,8 @@
 # ADR 0010 — Groupcast and the AccessControl Auxiliary ACL on the root, as matter.js installs them
 
-- **Status**: Accepted. Note (2026-11-18, review II, R2-P6-doc-3079): Sender
+- **Status**: Accepted. Note (2026-11-18): Sender
   was added by [ADR 0020](./0020-commissioner-and-controller-role.md)
-  stage 5 (wave 20, brief AN): the root's Groupcast advertises Listener,
+  stage 5: the root's Groupcast advertises Listener,
   Sender and PerGroup (`cluster/core/groupcast.go`, `Groupcast`) and keeps
   sender-only memberships, and the module sends group messages
   (`groups/sender.go`, `Sender`). The FeatureMap `0x05` and "minus

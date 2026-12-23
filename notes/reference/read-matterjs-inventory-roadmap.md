@@ -1,6 +1,6 @@
 # read: matter.js inventory for the roadmap (2026-10-17)
 
-Sonnet first read of `../matter.js`, **at the checkout's HEAD `82b00bd6`
+First read of `../matter.js`, **at the checkout's HEAD `82b00bd6`
 (2026-10-17), 52 commits past the module's pin `0ceb202d`** — a map, not a
 citation. Load-bearing numbers spot-checked by the owner-side agent with
 `wc -l` / `find` on 2026-10-17 (marked ✓). Paths relative to the matter.js

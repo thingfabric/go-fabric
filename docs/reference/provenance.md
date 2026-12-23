@@ -172,10 +172,8 @@ commit `script/testparity` follows (matterjs-server), and fails when the lines
 do not show what the sentence names. A pin lift moves the citations of the code,
 the tests, `docs/` and the parity registers.
 
-Not moved are the records of a day: the briefs, reads, reports and reviews
-under `notes/`, `notes/parity/pin-lifts.md`,
-`notes/parity/matter_behaviour_findings_closed.md` and `docs/history/`. Their
-line numbers hold at the commit they name; where they name none, at the pin of
+Not moved are the records of a day: `notes/reference/`, `notes/parity/pin-lifts.md` and
+`notes/parity/matter_behaviour_findings_closed.md`. Their line numbers hold at the commit they name; where they name none, at the pin of
 their date.
 
 ## Limits

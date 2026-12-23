@@ -9,7 +9,7 @@ conformant; it is used by five WebRtcTransportProvider fields
 (`web-rtc-transport-provider.element.ts:84`, `:85`, `:99`, `:104`, `:112`).
 
 - **Verdict:** still present (unchanged pin → HEAD). The run-time effect in matter.js is not traced.
-- **Evidence kind:** code reading; matter.js-only repro possible ([fact note](../reads/2026-12-21-upstream-candidates-fact.md)), which would give a real log.
+- **Evidence kind:** code reading; matter.js-only repro possible, which would give a real log.
 - **Duplicates:** none (nearest #4194, PR #3179).
 - **Source spot:** `notes/parity/matter_behaviour_findings.md:427`.
 

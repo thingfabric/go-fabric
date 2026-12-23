@@ -1,7 +1,7 @@
 # Controller profiles — register
 
 What a specific controller ecosystem tolerates of a node's surface, with
-the evidence for every row. Concept v11 §C.6 and ADR 0030 decision 8: a
+the evidence for every row. ADR 0030 decision 8: a
 profile is the device-side twin of `eligibility.Compat` (which records the
 device types a controller silently drops, `eligibility/compat.go`). The
 confidence levels are those of
@@ -13,11 +13,10 @@ confidence levels are those of
 | **Inherited** | Taken from matter.js, which encodes it after their own interop testing. Not independently reproduced here. |
 | **Reported** | Third-party report we act on but have not reproduced. |
 
-**Only a Reproduced row removes an element in a shipped profile** (owner
-decision 2026-10-30, E.5). Reported and Inherited rows stand here and
-appear in the surface report as warnings. A row never states a mechanism
-it has not observed; when the mechanism is unknown, it records the
-observation and stops.
+**Only a Reproduced row removes an element in a shipped profile** (E.5).
+Reported and Inherited rows stand here and appear in the surface report
+as warnings. A row never states a mechanism it has not observed; when
+the mechanism is unknown, it records the observation and stops.
 
 **The table is machine-read** by `script/profilegen`, which generates
 `surface/profiles_gen.go` and whose test holds the generated file to this

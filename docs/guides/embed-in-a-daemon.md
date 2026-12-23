@@ -399,8 +399,7 @@ A controller shows this as a battery level and a power reading on one
 accessory. The bridge carries the CSA test vendor and go-fabric's test
 attestation chain, so a controller may warn that it is uncertified. The
 proof that this works is the daemon pull request's tests together with a
-real pairing against a unit on the LAN. That pairing is the owner's manual
-step, and this page does not claim it.
+real pairing against a unit on the LAN. That pairing is a manual step, and this page does not claim it.
 
 *Source: the daemon pull request
 [SukramJ/go-zendure2mqtt#64](https://github.com/SukramJ/go-zendure2mqtt/pull/64);

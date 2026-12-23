@@ -1,4 +1,4 @@
-# The paths the `long` family group exercises (owner, 2026-12-15).
+# The paths the `long` family group exercises.
 #
 # A release pull request that changes documentation only takes `long`'s
 # verdict from a nightly or dispatched chiptool.yml run (job long-on-base).

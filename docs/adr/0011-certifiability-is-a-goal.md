@@ -1,6 +1,6 @@
 # ADR 0011 — Certifiability is a goal; certification is not pursued
 
-- **Status**: Accepted. Note (2026-11-18, review II, R2-P6-doc-3080): the last
+- **Status**: Accepted. Note (2026-11-18): the last
   Consequences bullet's scope boundaries are superseded in part — the
   controller and commissioner role by
   [ADR 0020](./0020-commissioner-and-controller-role.md), Bluetooth by
@@ -113,7 +113,7 @@ exclusion written down and justified (`../matter.js/support/chip-testing/`,
 
 ## Amendment of 2026-11-14 — a fifth status, "not ported yet"
 
-Review II, phase 4 (owner decision 82): **beside passed and the four
+**beside passed and the four
 classes of decision 3, a case can be *not ported yet*.** That is a
 certification case matter.js automates at the snapshot's pin
 (`support/chip-testing/test/cert/TC-*.test.ts`) that this module could run

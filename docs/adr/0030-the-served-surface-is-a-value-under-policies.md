@@ -3,8 +3,7 @@
 - **Status**: Accepted (owner, 2026-10-30)
 - **Date**: 2026-10-30
 - **Related**:
-  [`../history/concept-v11-surface.md`](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v11-surface.md)
-  (the concept, German working paper; issues #331 and #332),
+  issues #331 and #332,
   [ADR 0015 — the CHIP data model is read at test time](./0015-chip-data-model-read-at-run-time.md),
   [ADR 0018 — device layer and node facade](./0018-device-layer-and-node-facade.md),
   [ADR 0026 — architecture principles](./0026-architecture-principles.md)

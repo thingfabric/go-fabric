@@ -26,8 +26,8 @@
 -- The CHECK on endpoint_id admits 1, one wider than the range a stored
 -- number may take: allocation starts at 2 (matter_endpoint_allocation
 -- below) and endpoint.Assembler refuses a stored number outside
--- [2, 65534], because 0 is the RootNode and 1 the Aggregator
--- (R2-P6-store-0448). The bound is not tightened here: that is a table
+-- [2, 65534], because 0 is the RootNode and 1 the Aggregator.
+-- The bound is not tightened here: that is a table
 -- rebuild, a new migration step every host would have to run, and the
 -- assembler already fences the range. The next migration that is needed
 -- for another reason raises the lower bound to 2. This note sits above

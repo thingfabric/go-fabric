@@ -1,7 +1,6 @@
 # DCL data: may the production PAA and CD-signer certificates be embedded? (read 2026-10-17)
 
-Owner question from concept v3 §A.2 ("Zu klären vor dem Commit"). Read by
-the owner-side agent (Fable); sources fetched 2026-10-17.
+Sources fetched 2026-10-17.
 
 ## What the CSA documents say
 

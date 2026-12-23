@@ -14,14 +14,14 @@
 #   - /src/tools/push_av_server, chip's Push AV TH server (the PAVST and
 #     PAVSTI cases' ${PUSH_AV_SERVER}, tests.yaml:1199), with its Python
 #     requirements and the hypercorn patch its README.md:19-25 applies;
-#   - /bin/chip-tool-ble and /bin/all-clusters-app-ble, chip-tool and
-#     the all-clusters app with BLE and Wi-Fi (milestone 7, wave 28c): the
-#     base image builds every binary without them (matter.js
-#     support/chip/support/build-one:23, :60-63), so the BLE-Wi-Fi
-#     commissioning leg and its control get their own builds, the base
-#     image's binaries unchanged; with them bluezoo==1.0.2, chip's BlueZ
-#     mock (connectedhomeip scripts/setup/constraints.txt:25 at the pin),
-#     which chip's matter.testing.linux.BluetoothMock starts.
+#   - /bin/chip-tool-ble and /bin/all-clusters-app-ble, chip-tool and the
+#     all-clusters app with BLE and Wi-Fi: the base image builds every
+#     binary without them (matter.js support/chip/support/build-one:23,
+#     :60-63), so the BLE-Wi-Fi commissioning leg and its control get
+#     their own builds, the base image's binaries unchanged; with them
+#     bluezoo==1.0.2, chip's BlueZ mock (connectedhomeip
+#     scripts/setup/constraints.txt:25 at the pin), which chip's
+#     matter.testing.linux.BluetoothMock starts.
 #   - /opt/matter-ble, a second Python controller built with BLE (a venv
 #     of the CHIP wheels over the base image's site-packages): the base
 #     image's controller is built without BLE (matter.js
@@ -33,9 +33,9 @@
 #     WebRTC bindings (matter.webrtc), and /lib/test-descriptor-webrtc.json,
 #     the base image's generate-test-descriptor run with it: the base
 #     image's controller has no matter.webrtc, so its descriptor skips the
-#     case files that import it (review II, decisions 642, 644, 647). The
-#     family runner runs a case only that descriptor files with
-#     /opt/matter-webrtc/bin/python3, every other case as before.
+#     case files that import it. The family runner runs a case only that
+#     descriptor files with /opt/matter-webrtc/bin/python3, every other case
+#     as before.
 #   - /bin/all-devices-app, /bin/fabric-admin, /bin/fabric-bridge-app and
 #     /bin/chip-lighting-data-model-no-unique-id-app: the TH apps of the
 #     CCTRL, ECOINFO and MCORE_FS cases (${ALL_DEVICES_APP},
@@ -55,14 +55,13 @@
 # The CHIP source and build stages are matter.js's own (support/chip/
 # Dockerfile at matter.js 862ad75f, stages base, build and source; its
 # clone-chip, bootstrap-chip and build-one scripts are fetched at that
-# commit), so the apps are built the way the image's other apps were.
-# Two inputs differ from matter.js's stages, both pins of what that
-# Dockerfile takes floating (review II, R2-P5-sup-07): ubuntu:24.04 by its
-# digest of 2026-11-15 (Dependabot's docker entry proposes newer ones), and
-# crudini at the commit its default branch pointed to on 2026-11-15
-# (a6b83377, committed 2025-06-03) rather than at whatever HEAD is when
-# the image is rebuilt.
-# Build it with .github/workflows/chip-image.yml or, locally:
+# commit), so the apps are built the way the image's other apps were. Two
+# inputs differ from matter.js's stages, both pins of what that Dockerfile
+# takes floating: ubuntu:24.04 by its digest of 2026-11-15 (Dependabot's
+# docker entry proposes newer ones), and crudini at the commit its default
+# branch pointed to on 2026-11-15 (a6b83377, committed 2025-06-03) rather
+# than at whatever HEAD is when the image is rebuilt. Build it with
+# .github/workflows/chip-image.yml or, locally:
 #
 #   docker buildx build --load -t go-fabric-chip:local internal/chiptool/image
 

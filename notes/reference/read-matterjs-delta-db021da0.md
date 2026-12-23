@@ -1,6 +1,6 @@
 # matter.js delta 862ad75f..db021da0 (63 commits) - reading map
 
-Source: `git -C ../matter.js log --reverse --oneline 862ad75f..db021da0`, `git -C ../matter.js show --stat <commit>` and `git -C ../matter.js show -U0 <commit> -- <src file>`; `path:line` = line in the new version of the file (hunk header `+N`). Sonnet map, not citation: verify before use. Order: oldest first. The matter.js clone was never checked out.
+Source: `git -C ../matter.js log --reverse --oneline 862ad75f..db021da0`, `git -C ../matter.js show --stat <commit>` and `git -C ../matter.js show -U0 <commit> -- <src file>`; `path:line` = line in the new version of the file (hunk header `+N`). A map, not a citation: verify before use. Order: oldest first. The matter.js clone was never checked out.
 go-fabric greps ran on main 9a85e067 (the pin is still 862ad75f there, so no Go code reflects this range). "Same rule present / absent" notes are grep observations, not verdicts.
 Counts: 63 commits = 46 classified + 17 skipped. Commits with a **[security]** tag: 1c1df051, 7e63d076, 7e212184, 7f6457d6, f47f1f10, be965f98 (comment-only), 7a6ca146 (resumption storage).
 

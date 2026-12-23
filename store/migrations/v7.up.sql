@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Copyright (C) 2026 The go-fabric Authors.
 --
--- Migration v7 (brief CH, milestone 5 phase 23): the ICD Management
+-- Migration v7: the ICD Management
 -- server's registered Check-In clients with their ICDToken keys, nonvolatile
 -- as matter.js keeps them (IcdManagementServer.ts State :787-791,
 -- RegisteredClients quality "N"). The statement is store/schema.sql's.

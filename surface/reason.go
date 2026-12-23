@@ -104,7 +104,7 @@ func (r Reason) String() string {
 	case ReasonFeatureSetInvalid:
 		return "kept: feature selection invalid at pin without it"
 	case ReasonSurfaceChangeSignal:
-		return "kept: surface-change signal (concept v11 D.9)"
+		return "kept: surface-change signal"
 	case ReasonServerInternal:
 		return "kept: server-internal, not level-controlled"
 	case ReasonProfileRemove:

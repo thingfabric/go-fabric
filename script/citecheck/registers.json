@@ -49,58 +49,58 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1321,
+    "line": 1287,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1352,
+    "line": 1318,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1353,
+    "line": 1319,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1534,
+    "line": 1495,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3119,
+    "line": 3052,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 5094,
+    "line": 4943,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 87,
+    "line": 63,
     "citation": "ValueValidator.ts:392-467",
     "at": "862ad75f",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 87,
+    "line": 63,
     "citation": "conformance.ts:19-60",
     "at": "862ad75f",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 527,
+    "line": 483,
     "citation": "ValueValidatorTest.ts:478-480",
     "error": "ambiguous"
   }

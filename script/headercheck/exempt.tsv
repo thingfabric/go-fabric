@@ -1,7 +1,4 @@
 # path	source	source file	hash of the words	reason
-CHANGELOG.md	connectedhomeip	examples/camera-app/linux/src/clusters/push-av-stream-transport/push-av-stream-manager.cpp	af130d427846d0ae	an error text of that release, quoted
-CHANGELOG.md	matter.js	packages/node/src/node/ClientNode.ts	18e3220888ed9ccd	an error text of that release, quoted
-CHANGELOG.md	matter.js	support/chip-testing/src/cert/ChipToolControllerAdapter.ts	2c0ca1108d5ee336	the numbers of certification cases
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/all-clusters-app/nxp/common/main/AppTask.cpp	8d2874c98977c977	a copyright notice, reproduced as its licence asks
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
 THIRD-PARTY-NOTICES.md	connectedhomeip	examples/tv-app/linux/README.md	1cbe2d9cdedef856	the path of a source file

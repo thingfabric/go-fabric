@@ -17,10 +17,10 @@
 #
 # A merge that changes documentation only starts nothing: long-on-base walks
 # past documentation-only commits to the last commit that changed code
-# (issue 651), and further back past commits that change no path the
-# `long` group exercises (internal/chiptool/long-exercised-paths.txt, owner
-# 2026-12-15). docs_only is chiptool.yml's pattern, and
-# TestChiptoolOnMergeSharesDocsOnly holds the two equal.
+# (issue 651), and further back past commits that change no path the `long`
+# group exercises (internal/chiptool/long-exercised-paths.txt). docs_only is
+# chiptool.yml's pattern, and TestChiptoolOnMergeSharesDocsOnly holds the
+# two equal.
 
 name: chip-tool on merge
 

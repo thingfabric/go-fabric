@@ -1,7 +1,6 @@
 # path	hash, annotated:<number>, names a test, or wording:<hash>	first words, or source	what was read, and why it is no portion
 AGENTS.md	wording:ab6770156cff8595	a hit is no veto on a better	AGENTS.md:297: the shape is this module's
 CHANGELOG.md	wording:d6bbe437a648a2b0	ble bluez the central forgets a device object	CHANGELOG.md:2824: this module's central forgets the device object
-CHANGELOG.md	wording:f2277d105c9f5e71	transportconn send remote reliable is the connection a	CHANGELOG.md:5949: the name of the UDP adapter: no retransmission
 Makefile	1703b2f1aa49cc1c	copy chip tool out of the pinned chip	Makefile:422-440 read (user: internal/chiptool/controller_test.go:209-209): the target copies the chip-tool binary out of an image; a tool is copied, no source code
 Makefile	7df62ea64530b7a4	chipcertbinsimage is only the host fallback make chiptool	Makefile:384-386 and :422-440 read (user: internal/chiptool/controller_test.go:111-111): describes the same binary copy by make chiptool-extract; no source text taken
 binding/doc.go	16555124c536d06c	the manager never closes a case session when	read against packages/node/src/behaviors/binding/BindingManager.ts:640-661 at effbe2151: the reference counts named there have no Go counterpart; nothing taken

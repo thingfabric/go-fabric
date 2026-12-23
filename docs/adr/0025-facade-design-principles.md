@@ -1,11 +1,10 @@
 # ADR 0025 — Design principles of the facade
 
-- **Status**: Accepted (2026-10-20; concept v6, owner decisions of the same day)
+- **Status**: Accepted (2026-10-20)
 - **Date**: 2026-10-20
 - **Related**: [ADR 0018 — the device layer and the node facade](./0018-device-layer-and-node-facade.md),
   [ADR 0016 — device type validation](./0016-device-type-validation.md),
   [ADR 0014 — transitions optional per endpoint](./0014-transitions-optional-per-endpoint.md),
-  [concept v6](https://github.com/thingfabric/go-fabric/blob/main/docs/history/concept-v6-embedding-layer.md),
   `README.md` §API stability, `docs/guides/concurrency.md`,
   `notes/parity/by_design.md` (`BD-Matter-Node-ObserversSynchronous`)
 
@@ -29,7 +28,7 @@ owner set the standard it is built to on 2026-10-20:
 
 This ADR writes that standard down as principles a review can check, so
 that a wave is judged against them before it merges, and an architecture
-review at the two gates of phase 20 (after the facade and typed-layer
+review at two gates (after the facade and typed-layer
 waves, before the declaration; and before `v0.10.0`) has a list to judge
 by. matter.js is not the reference here: its host surface is behaviors,
 agents and transactions, which this module deliberately does not ask of a
@@ -41,8 +40,7 @@ the comparison record the idiom translation).
 The facade is `node/`, `device/`, `contract/`, the generated typed cluster
 packages under `cluster/spec/<cluster>/` as reached through `device/`, and
 on the controller side `controller/` (every public surface a host program
-reaches; the controller's is reviewed against this ADR in milestone 5, the
-second gate of phase 20 already includes it). Twelve principles, each
+reaches; the controller's is reviewed against this ADR, the second gate already includes it). Twelve principles, each
 checkable:
 
 1. **The facade is the product.** A facade change is judged as API design,
@@ -108,8 +106,7 @@ checkable:
 
 **How the principles are enforced.** Every pull request that touches a
 facade package names, in its report's Decisions section, which principle
-a non-obvious choice follows. The architecture review at a gate is a
-report under `notes/briefs/reports/` with one section per principle and a
+a non-obvious choice follows. The architecture review at a gate is a report with one section per principle and a
 finding per violation; findings are fixed in their own wave before the
 next facade wave starts. One of the gate's readers is an agent without
 prior context that receives only `go doc` of the facade and the docs and
@@ -121,16 +118,13 @@ principle 1 or 5.
 - A review has a list; "well, it works" stops being an argument for a
   facade shape, and "it was simpler" stops being one for an internal one.
 - The generated typed layer is held to one hull over every server
-  (principle 2), which costs a generalisation of the generator in phase 20
-  rather than a special case per self-held server.
+  (principle 2), which costs a generalisation of the generator rather than a special case per self-held server.
 - The seams page becomes part of the public documentation, and apidiff
   watches the seams as it watches the facade (principle 4, 9).
 - A principle that proves wrong is changed here, with the date and the
   reason, not worked around in a wave.
 
 ## Amendment of 2026-12-07 — principle 3 is a checked rule, principle 8 holds below the facade
-
-Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
 
 - **Principle 3, sharpened.** An exported alias of another package's type
   exists only in the four packages that own a role's vocabulary — `node`,
@@ -163,7 +157,7 @@ Wave v0.36.0, review findings E1 and E20, owner decision C-O3.
 
 ## Amendment of 2026-12-09 — the deprecation window is suspended until `v1.0.0`
 
-PR D, review K8. Principles 4 and 9 name the deprecation window as if it
+Principles 4 and 9 name the deprecation window as if it
 were in force: the advanced seams are public API "under the same
 deprecation window as the facade", and "the deprecation window of
 `README.md` applies as written". Since the owner's decision of 2026-12-04

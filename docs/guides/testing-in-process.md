@@ -117,23 +117,20 @@ subscribed.
 | `Subscribe` | a `client.SubscribeRequest` | the `Subscription`, once the device answered |
 | `Send` | one IM message as it stands (opcode, TLV payload) — a request the controller refuses to formulate | nothing; for a request the device answers with nothing |
 
-Three helpers shape the pair the requests go over. `Pair.Grant(ctx,
-privilege)` replaces the device's access control list on the pair's fabric
-with one CASE entry for the controller at that privilege — a View or
-Operate subject, as matter.js's `MockServerNode.online({ accessLevel })`.
-`Controller.PASE(ctx, device)` opens a PASE session to a device in its
-commissioning window and returns a `Pair` whose wire helpers speak over
-it — the session without fabric of a commissioner before AddNOC. The
-pair's transport itself (its peer, interaction and PASE session, and the
-raw `Exchange` that reads the device's answer) is the module's internal
-seam, not the harness's API (review 2026-11 W5-ex-12). `Device.OpenWindow(ctx, timeout)` opens
-a basic commissioning window with the device's own passcode, so a second
-controller commissions it onto another fabric.
+Three helpers shape the pair the requests go over. `Pair.Grant(ctx, privilege)` replaces the
+device's access control list on the pair's fabric with one CASE entry for the controller at
+that privilege — a View or Operate subject, as matter.js's `MockServerNode.online({
+accessLevel })`. `Controller.PASE(ctx, device)` opens a PASE session to a device in its
+commissioning window and returns a `Pair` whose wire helpers speak over it — the session
+without fabric of a commissioner before AddNOC. The pair's transport itself (its peer,
+interaction and PASE session, and the raw `Exchange` that reads the device's answer) is the
+module's internal seam, not the harness's API. `Device.OpenWindow(ctx, timeout)` opens a basic
+commissioning window with the device's own passcode, so a second controller commissions it
+onto another fabric.
 
 The helpers' types are the controller role's own, in `controller/client`
 (`client.AttributePath`, `ReadRequest`, `SubscribeRequest`, `Report`,
-`Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them since
-wave v0.36.0 — so a test names no package below the facade;
+`Result`, `StatusError`, …) — `fabrictest` keeps no aliases of them — so a test names no package below the facade;
 paths are built with `client.AttributeAt` and `client.ClusterAt`, a
 command is invoked with its endpoint and its generated request (`onoffdef.ToggleRequest{}`), a scalar to write with `spec.Uint8(20)`,
 `spec.Int16(2250)` or `spec.NullOf[uint16]()`. The typed read of a cluster

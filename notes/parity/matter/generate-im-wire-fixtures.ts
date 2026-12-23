@@ -29,8 +29,8 @@
 // it: matter.js's sender starts the array undefined, creates it with its
 // first entry and deletes it after a chunk
 // (packages/protocol/src/interaction/InteractionMessenger.ts:490-491,
-// :512-513, :764-767 at db021da0), and Go omits an empty array the same way
-// since review II (W2-wire-09). An explicit `[]` is a shape neither sender
+// :512-513, :764-767 at db021da0), and Go omits an empty array the same way.
+// An explicit `[]` is a shape neither sender
 // produces.
 
 // Resolve @matter/types from the matter.js checkout. The script may be
