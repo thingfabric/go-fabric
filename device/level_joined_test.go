@@ -34,6 +34,8 @@ type joinedDimmer struct {
 	echo   bool // the device reports a ramp at once, from inside it
 	refuse error
 	notify []func(ctx context.Context)
+	// during runs inside the host's call, SetOnOff and Ramp.
+	during func(ctx context.Context) error
 }
 
 func (d *joinedDimmer) note(format string, args ...any) error {
@@ -43,8 +45,18 @@ func (d *joinedDimmer) note(format string, args ...any) error {
 	return d.refuse
 }
 
-func (d *joinedDimmer) SetOnOff(_ context.Context, on bool) error { return d.note("SetOnOff %v", on) }
-func (d *joinedDimmer) Stop(context.Context) error                { return d.note("Stop") }
+func (d *joinedDimmer) SetOnOff(ctx context.Context, on bool) error {
+	return errors.Join(d.note("SetOnOff %v", on), d.inside(ctx))
+}
+
+func (d *joinedDimmer) inside(ctx context.Context) error {
+	if d.during == nil {
+		return nil
+	}
+	return d.during(ctx)
+}
+
+func (d *joinedDimmer) Stop(context.Context) error { return d.note("Stop") }
 
 func (d *joinedDimmer) Level(context.Context) (uint8, bool) {
 	d.mu.Lock()
@@ -53,7 +65,7 @@ func (d *joinedDimmer) Level(context.Context) (uint8, bool) {
 }
 
 func (d *joinedDimmer) Ramp(ctx context.Context, level uint8, over time.Duration, withOnOff bool) error {
-	if err := d.note("Ramp %d %v %v", level, over, withOnOff); err != nil {
+	if err := errors.Join(d.note("Ramp %d %v %v", level, over, withOnOff), d.inside(ctx)); err != nil {
 		return err
 	}
 	if d.echo {
@@ -244,6 +256,35 @@ func TestLevelWithOnOffRefused(t *testing.T) {
 	}
 }
 
+// TestCommandFromInsideTheHostsCall: a command to the OnOff server from inside
+// the host's call that switches the device — the Sink's, or the ramp in its
+// place — is refused, as it would wait for the command it runs in. Outside
+// one, and under the same context once the call returned, it runs.
+func TestCommandFromInsideTheHostsCall(t *testing.T) {
+	t.Parallel()
+	dev := &joinedDimmer{level: 1}
+	l := newJoinedLight(t, dev, false)
+	var kept context.Context
+	var sent error
+	dev.during = func(ctx context.Context) error {
+		kept, dev.during = ctx, nil
+		_, sent = l.server(t, onoffdef.ClusterID).MatterInvoke(ctx, onoffdef.CmdOff, nil)
+		return nil
+	}
+	if err := l.invoke(t, lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 200}); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(sent, onoff.ErrInCommand) {
+		t.Errorf("a command from inside Ramp: %v, want ErrInCommand", sent)
+	}
+	if got := dev.take(); !slices.Equal(got, []string{"Ramp 200 0s true"}) || !l.OnOff().Get(t.Context()).OnOff {
+		t.Errorf("the host got %q, OnOff %v", got, l.OnOff().Get(t.Context()).OnOff)
+	}
+	if _, err := l.server(t, onoffdef.ClusterID).MatterInvoke(kept, onoffdef.CmdOff, nil); err != nil {
+		t.Errorf("a command under the context of a call that returned: %v", err)
+	}
+}
+
 // TestSceneRecallSwitchesOnAtItsLevel: a scene that switches a device on at a
 // level, at once, is the one Ramp as well, through RecallScene and through
 // OnWithRecallGlobalScene. A device that is on, and a recall over time, whose
@@ -313,6 +354,22 @@ func TestSceneRecallSwitchesOnAtItsLevel(t *testing.T) {
 		dev.take()
 		call(lights, onoffdef.CmdOnWithRecallGlobalScene, nil)
 		expect("the global scene", "Ramp 200 0s true")
+
+		// A command from inside the ramp, the recall's own mark on its context.
+		call(lights, onoffdef.CmdOffWithEffect, onoffdef.OffWithEffectRequest{})
+		dev.arrive(ctx, 30)
+		dev.take()
+		var sent error
+		dev.during = func(ctx context.Context) error {
+			dev.during = nil
+			_, sent = lights.MatterInvoke(ctx, onoffdef.CmdOff, nil)
+			return nil
+		}
+		call(lights, onoffdef.CmdOnWithRecallGlobalScene, nil)
+		expect("the global scene, a command inside", "Ramp 200 0s true")
+		if !errors.Is(sent, onoff.ErrInCommand) {
+			t.Errorf("a command from inside the recall's Ramp: %v, want ErrInCommand", sent)
+		}
 
 		off()
 		dev.refuse = errors.New("no answer")

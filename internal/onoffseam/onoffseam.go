@@ -44,7 +44,9 @@ type deviceKey struct{}
 func (deviceKey) ModuleRequestKey() {}
 
 // Device is the call in the Sink's place.
-type Device struct{ Call func(ctx context.Context) error }
+type Device struct {
+	Call func(ctx context.Context) error
+}
 
 // With is ctx for one switch of an OnOff server that asks device instead of
 // the host's Sink.

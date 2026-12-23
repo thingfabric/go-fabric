@@ -714,12 +714,12 @@ cluster/jointfabric/icac.go	73c8113a6ce2	mirrors behaviour	connectedhomeip	src/a
 cluster/jointfabric/read_access_test.go	46fad80bfce8	own	-	-	whole	-
 cluster/jointfabric/set_one_commit_test.go	04ab80e48476	own	-	-	whole	-
 cluster/levelcontrol/held.go	48e3978fb19b	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	an implementation of the level port; two short rules have the behaviour
-cluster/levelcontrol/host_notify_ctx_test.go	d482a5cab5ee	own	-	-	whole	-
-cluster/levelcontrol/levelcontrol_server.go	25d90a56b863	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
+cluster/levelcontrol/host_notify_ctx_test.go	09202a134ade	own	-	-	whole	-
+cluster/levelcontrol/levelcontrol_server.go	16b2ad243d1c	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	-
 cluster/levelcontrol/levelcontrol_server_test.go	c88fc1b63787	mirrors behaviour	-	-	whole	-
 cluster/levelcontrol/levelcontrol_transitions_parity_matterjs_test.go	329953f745f4	ported test	matter.js	packages/node/test/behaviors/level-control/OnOffCouplingTest.ts	passages	-
 cluster/levelcontrol/must_server_internal_test.go	e7495cc434eb	own	-	-	whole	-
-cluster/levelcontrol/native.go	5cb21431743d	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
+cluster/levelcontrol/native.go	ccaa3cbf84af	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/levelcontrol/newserver_onoff_feature_parity_matterjs_test.go	00a9f1e643ea	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/levelcontrol/onoffcoupling_parity_matterjs_test.go	9ee74a6c6c42	ported test	matter.js	packages/node/test/behaviors/level-control/OnOffCouplingTest.ts	passages	-
 cluster/levelcontrol/origin_test.go	320fc7a098c4	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
@@ -827,9 +827,10 @@ cluster/netinfra/wifimgmt_chip_test.go	f2b7c7271348	ported test	connectedhomeip	
 cluster/netinfra/wifimgmt_internal_test.go	d5fcf0060e02	own	-	-	whole	-
 cluster/netinfra/wifimgmt_lock_test.go	3c25ea6466a7	own	-	-	whole	-
 cluster/onoff/export_test.go	7c76395f3608	own	-	-	passages	-
+cluster/onoff/in_command_test.go	60e92b79fc01	own	-	-	whole	-
 cluster/onoff/onoff.go	47a88acd114a	own	-	-	whole	-
 cluster/onoff/onoff_lock_test.go	c5bdf4390a1d	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	passages	-
-cluster/onoff/server.go	1523b13e85bf	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	whole	the domain divides it so: one function per command, with the effects the cluster states; hold value and delayed scene follow the source
+cluster/onoff/server.go	ca3be9606f80	mirrors behaviour	matter.js	packages/node/src/behaviors/on-off/OnOffServer.ts	whole	the domain divides it so: one function per command, with the effects the cluster states; hold value and delayed scene follow the source
 cluster/onoff/switch_test.go	a35712329e13	mirrors behaviour	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	-
 cluster/onoff/timer_context_test.go	b438b028a3c5	own	-	-	whole	-
 cluster/opstate/countdown_internal_test.go	83bd6b2a0c72	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
@@ -1410,7 +1411,7 @@ device/identify.go	c2f0deef7540	mirrors behaviour	matter.js	packages/node/src/be
 device/initial.go	ff20fbdd88e3	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	whole	-
 device/initial_snapshot_internal_test.go	954633864e10	mirrors behaviour	matter.js	packages/model/src/logic/DefaultValue.ts	whole	-
 device/initial_values_test.go	81ca8bd24350	ported test	matter.js	packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts	passages	-
-device/level_joined_test.go	3929f64bb5fe	own	-	-	whole	-
+device/level_joined_test.go	6f7742f3a0ac	own	-	-	whole	-
 device/lifecycle.go	e7fe83cf860b	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	whole	-
 device/lifecycle_internal_test.go	61ca2880f50d	own	-	-	whole	-
 device/measurement.go	f722be04cc84	own	-	-	whole	-
@@ -2133,7 +2134,7 @@ script/citecheck/registers.go	db258a9a52d9	own	-	-	whole	-
 script/closecheck/testdata/fixture/fixture.go	1c281c52876f	own	-	-	whole	-
 script/clustergen/clusters.go	dbdb0a37c9f3	own	-	-	whole	-
 script/clustergen/ctx_rule_test.go	4a8a8326344c	own	-	-	whole	-
-script/clustergen/declare.go	62d3ba37b591	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/ValidatedElements.ts	whole	-
+script/clustergen/declare.go	1a0719686fe0	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/ValidatedElements.ts	whole	-
 script/clustergen/default_value_parity_matterjs_test.go	11481dd52e03	ported test	matter.js	packages/model/test/logic/DefaultValueTest.ts	passages	-
 script/clustergen/format.go	b515f9f09424	own	-	-	whole	-
 script/clustergen/gen.go	a6bb03afd903	mirrors behaviour	matter.js	packages/model/src/logic/EncodedConstraint.ts	whole	-
