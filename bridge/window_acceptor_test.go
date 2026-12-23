@@ -45,9 +45,9 @@ func accepting(WindowOpening) (PaseAcceptor, error) {
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at effbe2151).
 func TestWindowOpenNotVisibleBeforeItsAcceptor(t *testing.T) {
 	t.Parallel()
-	for name, open := range map[string]func(w *CommissioningWindow, t *testing.T) error{
-		"own": func(w *CommissioningWindow, t *testing.T) error { t.Helper(); return w.OpenOwnWindow(t.Context(), 0) },
-		"administrator's": func(w *CommissioningWindow, t *testing.T) error {
+	for name, open := range map[string]func(t *testing.T, w *CommissioningWindow) error{
+		"own": func(t *testing.T, w *CommissioningWindow) error { t.Helper(); return w.OpenOwnWindow(t.Context(), 0) },
+		"administrator's": func(t *testing.T, w *CommissioningWindow) error {
 			t.Helper()
 			return w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, PAKEPasscodeVerifier: kindVerifier})
 		},
@@ -80,7 +80,7 @@ func TestWindowOpenNotVisibleBeforeItsAcceptor(t *testing.T) {
 						p.recv(mrp.SCOpcodePBKDFParamResponse, "a request in the open's callback")
 					}
 				})
-				if err := open(w, t); err != nil {
+				if err := open(t, w); err != nil {
 					t.Fatal(err)
 				}
 				w.CloseFor(WindowClosedTimeout)

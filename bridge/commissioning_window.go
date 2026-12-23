@@ -358,32 +358,6 @@ func (w *CommissioningWindow) SetBlocked(ctx context.Context, err error) {
 	}
 }
 
-// openRefusedEarly is the refusal an open answers before it calls out —
-// the fabric counter, the fail-safe check: [ErrStopped] when the bridge
-// stopped, before [ErrCommissioningBlocked] while commissioning is
-// blocked, the order [CommissioningWindow.adminOpenRefusedLocked] applies
-// under the lock (stopped > blocked > busy, decision 688); nil otherwise.
-func (w *CommissioningWindow) openRefusedEarly() error {
-	w.mu.RLock()
-	defer w.mu.RUnlock()
-	if w.stopped {
-		return ErrStopped
-	}
-	return w.blockedLocked()
-}
-
-// blockedLocked is the refusal while commissioning is blocked, nil
-// otherwise, for a caller that holds w.mu: the open paths read it again in
-// the critical section that sets open, so a block set while they called
-// out — the fabric counter, the fail-safe check — still refuses them
-// (review II, R2-P6-fsm-0305).
-func (w *CommissioningWindow) blockedLocked() error {
-	if w.blocked == nil {
-		return nil
-	}
-	return fmt.Errorf("%w: %w", ErrCommissioningBlocked, w.blocked)
-}
-
 // OpenOwnWindow opens the node's own commissioning window — the window an
 // uncommissioned node opens at start, or one the application opens — for
 // timeout, or, when timeout is 0, for 48 h while the node has no fabric and
@@ -487,7 +461,7 @@ func (w *CommissioningWindow) OpenWindow(_ context.Context, params core.OpenWind
 	if checker == nil || checker.FailSafeArmed() {
 		return core.ErrAdmCommBusy
 	}
-	if longest := adminWindowTimeoutMax(params.IsUncommissioned); next.timeout < adminWindowTimeoutMin || next.timeout > longest {
+	if longest := adminWindowTimeoutMax(params.IsUncommissioned); next.timeout < adminWindowShortest || next.timeout > longest {
 		return ErrCommissioningWindowDurationInvalid
 	}
 	var opening WindowOpening
@@ -844,7 +818,7 @@ func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 
 // The time an administrator may ask for (Matter §11.19.8.1).
 const (
-	adminWindowTimeoutMin = 180 * time.Second
+	adminWindowShortest = 180 * time.Second
 	// adminWindowTimeoutMaxCommissioned bounds it on a node with a fabric.
 	adminWindowTimeoutMaxCommissioned = 900 * time.Second
 	// adminWindowTimeoutMaxUncommissioned bounds it on one without.

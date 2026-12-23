@@ -576,7 +576,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	// --- sessions, PASE, CASE (main.go:323-328 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec, err = wireSecurity(n.life, n.br, n.st, n.root, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	n.sec, err = wireSecurity(n.life, n.br, n.st, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents) //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 	if err != nil {
 		return nil, err
 	}

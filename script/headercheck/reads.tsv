@@ -110,7 +110,7 @@ bridge/commissioning_attempts.go	29f62c3fa5b6	mirrors behaviour	matter.js	packag
 bridge/commissioning_gate.go	432bc65f1be0	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/commissioning_gate_access_test.go	0d236e65029f	own	-	-	whole	-
 bridge/commissioning_pairing_hint_test.go	4a9e0e24bbae	mirrors behaviour	matter.js	packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts	passages	-
-bridge/commissioning_window.go	45c809c0dc15	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
+bridge/commissioning_window.go	6f26eedf62f7	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 bridge/commissioning_window_blocked_test.go	3ade16b7ba21	own	-	-	whole	-
 bridge/commissioning_window_ephemeral_test.go	7ae485a86e09	own	-	-	whole	-
 bridge/configuration_version_test.go	1855918ce75e	mirrors behaviour	matter.js	packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts	whole	-
@@ -2029,7 +2029,7 @@ node/root.go	9235ea169c66	mirrors behaviour	matter.js	packages/node/src/node/Ser
 node/rotating_id_test.go	c3510b43484d	own	-	-	whole	-
 node/routes.go	ba0b678d56b4	own	-	-	whole	-
 node/seam.go	d4c300c05021	own	-	-	whole	-
-node/security.go	53d7c6e252a4	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
+node/security.go	e9b5d0c43502	mirrors behaviour	matter.js	packages/protocol/src/session/case/CaseServer.ts	passages	-
 node/security_established_r5_internal_test.go	ebb35287bdd0	own	-	-	whole	-
 node/served.go	62dc92eb4640	mirrors behaviour	matter.js	packages/protocol/src/action/server/AccessControl.ts	whole	-
 node/server_node_attestation_parity_matterjs_test.go	5c63e6798dca	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-

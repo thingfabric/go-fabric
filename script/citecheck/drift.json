@@ -1195,7 +1195,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1206,
+    "line": 1205,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",

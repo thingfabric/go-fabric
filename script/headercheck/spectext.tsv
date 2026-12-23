@@ -269,7 +269,7 @@ bridge/commissioning_gate_access_test.go	c5297e71816c	0
 bridge/commissioning_gate_test.go	a39c9d72a5da	0
 bridge/commissioning_pairing_hint_test.go	05ea9f128947	0
 bridge/commissioning_session_scope_test.go	6dbd8a98041c	0
-bridge/commissioning_window.go	255664c7e32a	0
+bridge/commissioning_window.go	b6e496e5cf70	0
 bridge/commissioning_window_armfailsafe_test.go	728203d25aba	0
 bridge/commissioning_window_blocked_test.go	aaa0d0a533d9	0
 bridge/commissioning_window_ephemeral_test.go	e16da1c45598	0
@@ -4130,7 +4130,7 @@ examples/reference-bridge/surface_test.go	242101626ce3	0
 examples/reference-bridge/tcp.go	213d3a14e5d0	0
 examples/reference-bridge/tcp_test.go	9f26ffee4a72	0
 examples/reference-bridge/terms_test.go	804b5ab7297f	0
-examples/reference-bridge/testdata/value-writer-cases.json	839810a79042	0
+examples/reference-bridge/testdata/value-writer-cases.json	5bdacfa2e0be	0
 examples/reference-bridge/thermostat_schedules_test.go	896ff659368d	0
 examples/reference-bridge/thermostat_suggestions_test.go	10e521b03849	0
 examples/reference-bridge/timed_commands_test.go	ff62125203b7	0
@@ -5045,7 +5045,7 @@ node/must_new_internal_test.go	29ad2f578850	0
 node/must_new_test.go	29ad2f578850	0
 node/must_server_test.go	e71fda5bb1b2	0
 node/new_goroutines_test.go	cb408b9764f1	0
-node/node.go	d267b3b05a63	0
+node/node.go	4a763b768986	0
 node/node_label.go	88c41974364d	0
 node/node_label_parity_matterjs_test.go	7114d161159e	0
 node/node_test.go	a5272b919cf5	0
@@ -5113,7 +5113,7 @@ node/rotating_id_test.go	48a01d7db6c7	0
 node/routes.go	50484a4573fe	0
 node/routes_test.go	6844e30badc9	0
 node/seam.go	3f1ce4f32a33	0
-node/security.go	a883b5841e3c	0
+node/security.go	e2d598e92e97	0
 node/security_established_r5_internal_test.go	b4e12a0e4e56	0
 node/served.go	a770bb7171b7	0
 node/served_local_read_test.go	4b35773663ec	0
@@ -5962,7 +5962,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	a119e6ec805c	0
+script/headercheck/reads.tsv	4025e334eb6c	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0

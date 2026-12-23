@@ -654,7 +654,6 @@ func wireSecurity(
 	life context.Context,
 	br *Bridge,
 	st StorePort,
-	root *RootClusters,
 	ids *caseIdentities,
 	responderParams *sessionparams.Parameters,
 	limits Limits,
@@ -713,7 +712,7 @@ func wireSecurity(
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
 	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
-	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs))
+	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs)) //nolint:contextcheck // a report runs under the subscription's own lifetime
 	// Three close observers, run in the order they are registered: the
 	// session's subscriptions fall with it; then the bridge forgets its
 	// route — closing a TCP connection whose last session it was — which
