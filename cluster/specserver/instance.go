@@ -26,6 +26,9 @@ var (
 	// ErrDisallowed: a declared element whose conformance disallows it for
 	// the feature selection.
 	ErrDisallowed = errors.New("specserver: element disallowed by its conformance")
+	// ErrIllegalBound: a constraint whose bound is an expression no value can
+	// be held to — a node without an operation, or with the wrong operands.
+	ErrIllegalBound = errors.New("specserver: illegal bound expression")
 )
 
 // Selection is what the host declares beyond the definition.
@@ -65,12 +68,17 @@ type Elements struct {
 // the selection disallows, or one the cluster does not define, is an
 // error rather than a silent drop: the host asked to serve something the
 // server will not. A definition whose cluster, attribute, command or event
-// id is illegal is refused with every illegal id named ([spec.ErrIllegalID]).
+// id is illegal is refused with every illegal id named ([spec.ErrIllegalID]),
+// and one with a bound that is no expression with [ErrIllegalBound]: such a
+// bound has no number and would admit every value.
 func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 	if def == nil {
 		return nil, ErrNoDefinition
 	}
 	if err := checkElementIDs(def); err != nil {
+		return nil, err
+	}
+	if err := checkBounds(def); err != nil {
 		return nil, err
 	}
 	if err := spec.CheckFeatures(def, opts.Features); err != nil {

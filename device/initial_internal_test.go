@@ -84,7 +84,7 @@ func TestExcludesZero(t *testing.T) {
 		{"max -1", spec.Constraint{Max: b(-1)}, true},
 		{"max 5", spec.Constraint{Max: b(5)}, false},
 		{"min by reference", spec.Constraint{Min: &spec.Bound{Ref: "MinLevel"}}, false},
-		{"value by expression", spec.Constraint{Value: &spec.Bound{Expr: &spec.BoundExpr{}}}, false},
+		{"value by expression", spec.Constraint{Value: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundUnresolved}}}, false},
 		{"parts all exclude", spec.Constraint{Parts: []spec.Constraint{{Value: b(1)}, {Min: b(3)}}}, true},
 		{"one part admits", spec.Constraint{Parts: []spec.Constraint{{Value: b(0)}, {Min: b(3)}}}, false},
 	} {

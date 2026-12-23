@@ -136,7 +136,8 @@ type Quality struct {
 }
 
 // Bound is one side of a constraint, in one of three forms: a number
-// (Int, also the zero value), the value of a sibling element (Ref, named
+// (Int, also the zero value, and exact over the whole range of an int64,
+// where a number inside an expression is a float64), the value of a sibling element (Ref, named
 // as the constraint names it: "minMeasuredValue", or a member of its value,
 // "holdTimeLimits.holdTimeMin"), or an expression over such values (Expr).
 // A bound without a number — one that names what does not resolve —
@@ -156,8 +157,9 @@ type BoundOp uint8
 // The nodes of a bound's expression.
 const (
 	// BoundUnresolved has no number: a value stated in a unit the element's
-	// type does not scale.
-	BoundUnresolved BoundOp = iota
+	// type does not scale. The zero BoundOp is no node, and a definition with
+	// one is refused.
+	BoundUnresolved BoundOp = iota + 1
 	// BoundNumber is Num.
 	BoundNumber
 	// BoundRef is the value Ref names, as [Bound.Ref].

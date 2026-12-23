@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"fmt"
 	"math"
 	"math/big"
 
@@ -184,4 +185,92 @@ func ratOf(v any) (*big.Rat, bool) {
 		return new(big.Rat).SetFloat64(f), true
 	}
 	return nil, false
+}
+
+// checkBounds refuses a definition with a bound expression that cannot be
+// computed whatever the siblings hold ([ErrIllegalBound]), in an attribute's
+// constraint, a field's or a list entry's.
+func checkBounds(def *spec.Cluster) error {
+	c := boundCheck{seen: map[*spec.Struct]bool{}}
+	for n := range def.Attributes {
+		a := &def.Attributes[n]
+		c.element(def.Name+"."+a.Name, a.Type, a.Constraint)
+	}
+	for n := range def.Commands {
+		c.fields(def.Name+"."+def.Commands[n].Name, def.Commands[n].Fields)
+	}
+	for n := range def.Events {
+		c.fields(def.Name+"."+def.Events[n].Name, def.Events[n].Fields)
+	}
+	return c.err
+}
+
+// boundCheck walks a definition and keeps the first illegal bound; each
+// struct is entered once.
+type boundCheck struct {
+	seen map[*spec.Struct]bool
+	err  error
+}
+
+func (c *boundCheck) fields(where string, fields []spec.Field) {
+	for n := range fields {
+		c.element(where+"."+fields[n].Name, fields[n].Type, fields[n].Constraint)
+	}
+}
+
+func (c *boundCheck) element(where string, t spec.Type, constraint spec.Constraint) {
+	c.constraint(where, &constraint)
+	if t.Entry != nil {
+		c.element(where+"[]", t.Entry.Type, t.Entry.Constraint)
+	}
+	if t.Struct != nil && !c.seen[t.Struct] {
+		c.seen[t.Struct] = true
+		c.fields(where, t.Struct.Fields)
+	}
+}
+
+func (c *boundCheck) constraint(where string, k *spec.Constraint) {
+	for _, b := range []*spec.Bound{k.Value, k.Min, k.Max} {
+		if b == nil || b.Expr == nil || c.err != nil {
+			continue
+		}
+		if why := illegalExpr(b.Expr); why != "" {
+			c.err = fmt.Errorf("%w: %s, constraint %q: %s", ErrIllegalBound, where, k.Text, why)
+		}
+	}
+	if k.Entry != nil {
+		c.constraint(where+"[]", k.Entry)
+	}
+	for n := range k.Parts {
+		c.constraint(where, &k.Parts[n])
+	}
+}
+
+// illegalExpr says why e is no expression, "" when it is one.
+func illegalExpr(e *spec.BoundExpr) string {
+	switch n := len(e.Args); e.Op {
+	case spec.BoundUnresolved, spec.BoundNumber, spec.BoundRef:
+		if n != 0 {
+			return fmt.Sprintf("a leaf with %d operands", n)
+		}
+		if e.Op == spec.BoundRef && e.Ref == "" {
+			return "a reference without a name"
+		}
+	case spec.BoundAdd, spec.BoundSub, spec.BoundMul, spec.BoundDiv, spec.BoundPow:
+		if n != 2 {
+			return fmt.Sprintf("an operator with %d operands, not 2", n)
+		}
+	case spec.BoundMax, spec.BoundMin:
+		if n == 0 {
+			return "a choice among no operands"
+		}
+	default:
+		return fmt.Sprintf("no operation %d", e.Op)
+	}
+	for n := range e.Args {
+		if why := illegalExpr(&e.Args[n]); why != "" {
+			return why
+		}
+	}
+	return ""
 }
