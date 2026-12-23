@@ -123,8 +123,8 @@ Every Go-changing commit carries its regenerated reachability inventory
 - `reportPeerLoss` (in `ota_provider_link.go` next to the initiated case):
   peer loss only when the counter is a live report's (still in
   `reportCounterOwner`) **and** the first message of its exchange — matter.js
-  reports loss on a failed send only "if we never heard from it on this
-  exchange" (`MessageExchange.ts:616-621`, `#reportsPeerLoss` `:630-633`,
+  reports loss on a failed send only while
+  the exchange has received nothing (`MessageExchange.ts:616-621`, `#reportsPeerLoss` `:630-633`,
   `#messageReceivedCounter === 0`); a later chunk is sent only after the
   peer's StatusResponse to the previous one. The exchange's creation time
   and first counter are recorded by `sendInitiatedReport` in

@@ -35,7 +35,7 @@
   Satz in matter.js.
 
 **chip (Quelle):** `OK.h:28-249` ist die Klasse `OperationalKeystore` (`:28` Deklaration, `:249` `};`) — bestätigt.
-Semantik: „Only one pending operational keypair is supported at a time" `:67`; ersetzt ein Pending derselben Fabric
+Semantik: höchstens ein Pending zugleich `:67`; ersetzt ein Pending derselben Fabric
 `:65`; signierbar erst nach Activate `:62-63`; Activate für AddNOC/UpdateNOC vor dem Commit `:87-88`; Commit bei
 CommissioningComplete `:105-109`; Revert kann nicht fehlschlagen `:184-186`, danach signiert der zuvor committete
 Schlüssel `:179-180`. Fehler: `INVALID_FABRIC_INDEX` `:75-76`, `INVALID_PUBLIC_KEY` `:97-98`, `INCORRECT_STATE`
@@ -242,8 +242,8 @@ per AuthStore value this decision introduced", `CreateSetting`). Offen nur Zeile
   State (`DLS.ts:153-164`, `:1574-1578`); ICD-Schlüssel als nonvolatile State-Feld im Klartext
   (`IcdManagementServer.ts:777-792`, `icdKeys` `:790-791`). „Kein Schutz/kein Siegel" ist Schluss aus diesen Zeilen
   (keine Verschlüsselung dort zu sehen), nicht Zitat.
-- Nonvolatile: Startwerte `{...defaults, ...storedValues}` (`DS.ts:746-749`; Optionen „override default properties
-  in the state class but not values persisted in the store", `:337-339`); gespeichert wird ein Feld, wenn es sich in
+- Nonvolatile: Startwerte `{...defaults, ...storedValues}` (`DS.ts:746-749`; Optionen schlagen Klassen-Defaults,
+  nicht Gespeichertes, `:337-339`); gespeichert wird ein Feld, wenn es sich in
   einer Transaktion ändert und in `storeFields` ist (`DS.ts:1662-1667`).
 - Übriges aus `BD-Matter-NonVolatile-ConfigurationOverStore`/`-RestoreChecked` (`by_design.md:10375`, `:10379`) nur
   mit deren [unverified]-Kennzeichnungen übernehmen; hier nicht erneut gelesen.
@@ -278,9 +278,9 @@ Ende), `ACS.ts` nur ab `:134` (revokeCommissioning), `Fabric.ts` und `SessionMan
 
 - `operational_credentials.go:2111-2114` zitiert schon `db91886c … :61 … :180-189 … :185` — erledigt, als Vorlage.
 - **`administrator_commissioning.go:223-227`** „matter.js serves it only through `AdministratorCommissioningServer
-  .with("Basic")`": am Pin steht an `:58-59` „This implementation includes all features of
-  AdministratorCommissioning.Cluster. You should use AdministratorCommissioningServer.with to specialize the class
-  for the features your implementation supports", und `openBasicCommissioningWindow` ist in der Basisklasse
+  .with("Basic")`": am Pin sagt `:58-59`, dass die Klasse alle Features
+  des Clusters enthält und `.with` sie
+  auf die unterstützten einschränkt, und `openBasicCommissioningWindow` ist in der Basisklasse
   definiert (`:116-127`, ohne `override`). Dass das Kommando ohne `.with("Basic")` nicht serviert wird, folgt aus
   der Feature-Konformität `BC` (`…element.ts:43`), nicht aus `ACS.ts:59-61`; das Wort `"Basic"` steht dort nicht.
   Vorschlag Wortlaut: „matter.js's server implements it for every feature set and expects `.with` to select the

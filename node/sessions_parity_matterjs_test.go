@@ -34,7 +34,7 @@ const (
 func TestSessionsBehaviorParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :27-37.
+	// SessionsBehaviorTest.ts:27-37.
 	t.Run("retains defaults for intervals left unset", func(t *testing.T) {
 		p := quietSite(t).CommissionedPair(fabrictest.PairOptions{})
 		got := fabrictestseam.PairOf(p).Peer().SessionParameters()

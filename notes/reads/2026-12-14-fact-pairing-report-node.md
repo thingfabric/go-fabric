@@ -215,8 +215,8 @@ the one field of that request the report may keep.
 | Response | on the C2 subscribe (`Bleno.ts:288-327`). | on the subscribe (`BEP:202-253`). |
 | Handshake timeout | 15 s from the request to the subscribe (`Bleno.ts:148`, `:413-416`; `BleConsts.ts:56`). | 15 s (`BEP:1047-1048`, `:1333-1341`; `BleConfig.h:215`). |
 
-matter.js tolerates a segment up to 3 bytes over the negotiated size with the source comment "Apple
-seems to interpret the ATT_MTU as the maximum size of a single ATT packet" (`BSH.ts:241-252`) — the
+matter.js tolerates a segment up to 3 bytes over the negotiated size with a source comment that ascribes
+it to Apple's reading of ATT_MTU (`BSH.ts:241-252`) — the
 only ecosystem-named BLE behaviour in either tree.
 
 Record: the request (versions, MTU, window), the link MTU, the response, time from connect to
@@ -260,8 +260,8 @@ chip has typed reasons (`ble/BleError.h:58-300`); matter.js has **one untyped `c
   (`protocol/src/protocol/DeviceAdvertiser.ts:152-161`).
 - The commissioner side that shapes what we see: matter.js re-arms the fail-safe every 25 s while on
   BLE (`CCF.ts:308`, `:951-960`) and, before ConnectNetwork, arms it to ConnectMaxTime + 5 min whenever
-  BLE is in play, "because some devices report concurrent support but behave non-concurrent in
-  practice" (`CCF.ts:1005-1024`, `:311`); chip arms once more before the enable step
+  BLE is in play, against devices that claim
+  concurrent connection and do not have it (`CCF.ts:1005-1024`, `:311`); chip arms once more before the enable step
   (`controller/AutoCommissioner.cpp:608-616`).
 - Record: time of ConnectNetwork, time the interface got its first usable IPv6 address, time
   operational advertising started, time BLE closed and why, time of the first Sigma1.

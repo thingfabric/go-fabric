@@ -21,9 +21,9 @@ OTCCM and TCTL certification families run.
   `packages/node/src/behaviors/<dir>/<Name>Server.ts` — transcribe, do not
   reinterpret:
   - `energy-evse-mode`: at least one mode with tag Manual whose tags include
-    neither TimeOfUse nor SolarCharging ("Provided supportedModes need to
-    include at least one Manual mode tag, but not together with TimeOfUse or
-    SolarCharging").
+    neither TimeOfUse nor SolarCharging;
+    a list without
+    such a mode is refused.
   - `water-heater-mode`: every one of Manual and Off occurs in some mode;
     and none of Off, Manual, Timed occurs in a mode that has more than one
     tag ("… at least one of Off or Manual and not have multiple instances of

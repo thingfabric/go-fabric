@@ -195,7 +195,7 @@ Total 5709.
 Aliases: `tdef`=spec/thermostat, `tc`=spec/temperaturecontrol, `tsuic`=spec/thermostatuserinterfaceconfiguration, `unitdef`=spec/unitlocalization.
 
 `Mirrors matter.js` comments (verbatim, joined across wrapped lines; paths are wrapped in the source where a space appears inside them):
-- thermo/atomic.go:34: maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT = Seconds(9): "SDK uses 3s for Presets and 9s for Schedules, so just use 9s in general") and
+- thermo/atomic.go:34: maxAtomicTimeout bounds the hold a BeginWrite asks for. Mirrors matter.js AtomicWriteState.ts:15-16 (MAXIMUM_ALLOWED_TIMEOUT = Seconds(9)) and
 - thermo/setpoints.go:16: Mirrors matter.js packages/node/src/behaviors/thermostat/ ThermostatServer.ts — #reconcileSetpoints and its helpers (#fixUserLimits, #fixLimitDeadband, #fixSetpointRange,
 - thermo/setpoints.go:276: hold. Mirrors matter.js packages/node/src/behaviors/thermostat/ ThermostatServer.ts:941-986 at 862ad75f (#setpointViolation, chip Setpoints::Valid()): per served mode, ordered absolute limits, user
 - thermo/setpoints.go:352: violation remains. Mirrors matter.js 0ceb202d packages/node/src/ behaviors/thermostat/ThermostatServer.ts:1015-1042 (#reconcileInitialSetpoints; the unoccupied setpoint of its set is not

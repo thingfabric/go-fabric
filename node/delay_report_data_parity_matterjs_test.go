@@ -14,8 +14,8 @@
 // it reaches the controller, which on the in-memory network without delay
 // is when the device sent it.
 //
-// matter.js's SEND_DELAY — the time a change takes to go out without a
-// deferral, 50 ms — is the subscription engine's tick in Go, 250 ms
+// matter.js's SEND_DELAY, 50 ms from a change to its report when nothing
+// holds the report off, is the subscription engine's tick in Go, 250 ms
 // (im/subscription Config.TickInterval; the shared ticker is
 // L10-D11 in notes/parity/by_design.md): every window that reads
 // "SEND_DELAY" in matter.js reads sendDelay here. The OnOffLight is a

@@ -104,7 +104,8 @@ const (
 	promptMarker = "========= USER PROMPT for Endpoint "
 	promptLead   = ">>> "
 	promptTail   = "(press enter to confirm)"
-	// promptEOF is printed when the script read the end of stdin (:3351).
+	// promptEOF is printed when the script read the end of stdin
+	// (matter_testing.py:3351).
 	promptEOF = "========= EOF on STDIN ========="
 	// appLogPrefix opens a line of the app a script runs
 	// (AppServerSubprocess, matter/testing/apps.py), which may fall between

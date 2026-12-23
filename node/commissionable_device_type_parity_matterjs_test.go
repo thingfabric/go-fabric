@@ -141,7 +141,8 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 		}
 	})
 
-	// A device type the host states is not replaced (:44-46).
+	// A device type the host states is not replaced
+	// (ProductDescriptionServer.ts:44-46).
 	t.Run("the host's type wins", func(t *testing.T) {
 		t.Parallel()
 		cfg := config(t)
@@ -153,7 +154,7 @@ func TestParityMatterJS_CommissionableDeviceType(t *testing.T) {
 	})
 
 	// Without an application endpoint matter.js infers nothing and tries
-	// again on the next change of the endpoints (:55-62); the inference
+	// again on the next change of the endpoints (ProductDescriptionServer.ts:55-62); the inference
 	// runs again when the node next advertises. Once found, the type stays
 	// (:44-46: the state is no longer unknown).
 	t.Run("a device added later is found, and the first type found stays", func(t *testing.T) {

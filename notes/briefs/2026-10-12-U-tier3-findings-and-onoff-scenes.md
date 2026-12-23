@@ -12,8 +12,8 @@ matter.js at `4633bfd7`, chip at the harness pin (see
 ## 1. Close a TCP connection when its last session goes
 - Module: `bridge/conn.go:160` `bindSessionRoute`, `:235` `evictConn`.
 - matter.js: `ExchangeManager.ts:665-672` `#closeTcpChannelIfLastSession`
-  ("Mimics CHIP SDK behavior: close TCP connection when last session is
-  removed"), scheduled from `:700-706` on session removal.
+  (connectedhomeip's behaviour:
+  no session left, no connection), scheduled from `:700-706` on session removal.
 - Must: per-connection session count; on every `SessionRegistry` close
   decrement and at zero close the `tcp.Conn`; test
   `TestTCPConnClosedWhenLastSessionGoes` with `bridge/tcp_test.go`'s

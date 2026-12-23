@@ -300,7 +300,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%v: seen %v", err, seen)
 			}
-			// NOCs carries the "changes omitted" quality, so its path stays silent.
+			// NOCs has the quality C: no report of a change names it.
 			if slices.Contains(seen, psAttrNOCs) {
 				t.Errorf("reported %v; NOCs reported", seen)
 			}
@@ -374,7 +374,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		// the model before the handler, every error collected
 		// (ProtocolService.ts:667-698).
 		t.Run("invoke", func(t *testing.T) {
-			// invokeOffWithEffect is :318-350: OnOff with Lighting, its
+			// invokeOffWithEffect is ProtocolServiceTest.ts:318-350: OnOff with Lighting, its
 			// OffWithEffect handler recording the request.
 			invokeOffWithEffect := func(t *testing.T, req onoffdef.OffWithEffectRequest) (*onoffdef.OffWithEffectRequest, error) {
 				t.Helper()
@@ -420,7 +420,8 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			})
 
 			t.Run("refuses an undefined enum value also when an earlier field has an error that only gets a warning", func(t *testing.T) {
-				// UpdateFlags carries a reserved bit, and Action is undefined.
+				// UpdateFlags 0x11 has a bit the bitmap does not define, which
+				// is only logged; Action 3 is none, which refuses the command.
 				var ran atomic.Bool
 				features := ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop
 				srv, err := specserver.New(ccdef.Definition, specserver.Selection{Features: uint32(features)}, specserver.Config{
@@ -466,7 +467,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			})
 
 			t.Run("with cluster-specific handling of invalid requests", func(t *testing.T) {
-				// invokeOnNode is :426-451, on the device's own servers.
+				// invokeOnNode is ProtocolServiceTest.ts:426-451, on the device's own servers.
 				root := func(t *testing.T) *fabrictest.Pair {
 					t.Helper()
 					return quietSite(t).CommissionedPair(fabrictest.PairOptions{})

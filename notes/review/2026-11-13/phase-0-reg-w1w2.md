@@ -62,8 +62,8 @@ hold, 2 strikes hold, 4 open items are no longer true, 31 are still true
 
 **W1-sec-04 — BY_DESIGN.** Claim: certificate validity periods are not
 enforced; the verifier's clock is dead. Evidence above. Pin: matter.js
-`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-104` ("notBefore
-date should be already reached, notAfter is not checked right now"; a future
+`packages/protocol/src/certificate/kinds/OperationalBase.ts:99-104` (notAfter is not looked
+at; a future
 `notBefore` is a `logger.warn`). Row text: *BD-Matter-CertValidityNotEnforced —
 `mattercert.Verifier` checks that NotBefore/NotAfter are representable and
 nothing else; matter.js `OperationalBase.ts:99-104` at db021da0 does not check

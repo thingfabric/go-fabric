@@ -188,8 +188,8 @@ Abkürzungen: `SUM.ts` = `packages/node/src/behavior/system/software-update/Soft
 
 **N3 — `client/peer/observer.go:125-129` (`OnSessionMigrated`): hält nicht für Go.**
 - matter.js gemessen: `PeerAddressMonitor.ts:243` setzt `session.channel.networkAddress`, `:244-245` ist der Kommentar
-  („Subscriptions still target the old address for device->client reports; close them so they re-establish and hand
-  the device our new socket."), `:246` `closeForPeer`; `ClientSubscriptions.ts:163-171` schließt jede Subscription des
+  (Berichte des Geräts gehen sonst weiter an die alte Adresse;
+  eine neue Subscription nennt ihm den neuen Socket), `:246` `closeForPeer`; `ClientSubscriptions.ts:163-171` schließt jede Subscription des
   Peers und setzt den Timer neu. Der Setter (`MessageChannel.ts:134-138`) ändert allein die Zieladresse des Kanals.
 - Lesart (aus dem Kommentar, nicht weiter gemessen): die „old address" ist die Adresse dieses Clients, wie das Gerät sie
   für seine Reports hält; der neue Subscribe-Austausch gibt ihm die aktuelle. Wo matter.js nach dem Wechsel einen

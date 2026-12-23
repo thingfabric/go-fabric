@@ -16,8 +16,8 @@ without a prefix are under `../matter.js/packages/`.
 - `MatterController.commission` (`matter.js/src/MatterController.ts:512-`) sets
   none either; it passes the caller's `abort` on (`:563`).
 - `CommissioningClient.commission` (`node/src/behavior/system/commissioning/CommissioningClient.ts:218-378`):
-  none. Its `timeout` option is the PASE budget only — "Overall wall-clock
-  budget for PASE establishment. Defaults to 30 seconds" (`:1299-1303`;
+  none. Its `timeout` option is the PASE budget only,
+  30 s by default (`:1299-1303`;
   `protocol/src/peer/ControllerCommissioner.ts:146-150`, default at `:282`,
   handed to `#establishPaseFromCandidates` at `:290-292`).
 - The only other bound is the operational reconnect:
@@ -53,8 +53,8 @@ go-fabric's citations of these (`controller/commissioner/flow.go:49-58`,
 - The start runs the initial read: `NetworkClient` reads a newly commissioned
   peer "before returning from startup" (`node/src/behavior/system/network/NetworkClient.ts:570-576`,
   `:144-153`); `#initializeState` takes no signal (`:304-317`).
-- Stated contract: "Once CommissioningComplete is being sent the commissioning
-  runs to its end" (`CommissioningClient.ts:1282`).
+- Stated contract: from the send of CommissioningComplete
+  on, a cancel has no effect (`CommissioningClient.ts:1282`).
 - An error of that read does surface from the commissioning call
   (`NetworkClient.ts:144-146`), with the node already commissioned — which
   `Registry.Commission`'s doc mirrors (`controller/client/fabricops.go:204-206`).

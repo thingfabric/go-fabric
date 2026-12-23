@@ -85,8 +85,8 @@ Befund:
 - Nur bei echter Änderung: ja. `$Changed` wird nur notiert, wenn `!(oldval === newval || isDeepEqual(newval, oldval))`
   (`DS.ts:1692-1697`), und nur wenn das Event beobachtet ist (`DS.ts:1702-1708`); die Benachrichtigung läuft nach dem
   Commit („Post-commit logic. Emit "changed" events", `DS.ts:1492`). Ein Setzen auf den gleichen Wert emittiert nichts.
-- Der Upstream-Kommentar selbst: „Per the specification. Not sure what this adds vs. subscribing to attribute
-  changes." (`BDBI.ts:97-99`).
+- Der Upstream-Kommentar selbst nennt die Spezifikation und
+  bezweifelt den Nutzen neben der Attribut-Subscription (`BDBI.ts:97-99`).
 - Ob beim Initialisieren mit `reachable: false` (Host-Wert statt Default) ein Event entsteht: **[U]**.
 
 ## 4. `increaseConfigurationVersion` / `nextConfigurationVersion`

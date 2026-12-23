@@ -962,10 +962,10 @@ func (n *Node) announceInstalled(ctx context.Context, fabricIndex datatype.Fabri
 }
 
 // announceFabric publishes the operational record of fabricIndex's
-// identity through the bridge. A publish the advertiser refuses is logged
-// and does not fail the caller: the fabric is committed, and DNS-SD is
-// repeated by the next announcement, a failed AddNOC is not (review #2,
-// decision WB-2).
+// identity through the bridge. It returns no error: when the advertiser
+// refuses, the log says so, the fabric stays committed and the next
+// announcement publishes it; a failed AddNOC would not be repeated (review
+// #2, decision WB-2).
 func (n *Node) announceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedID [8]byte, nodeID datatype.NodeID) {
 	if err := n.br.AnnounceFabric(ctx, fabricIndex, compressedID, nodeID); err != nil {
 		n.logger.WarnContext(ctx, "matter.mdns.fabric_publish_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))

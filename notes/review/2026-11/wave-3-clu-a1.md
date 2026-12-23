@@ -29,7 +29,7 @@
 - Severity: low
 - Go: `cluster/thermo/thermostat_server.go:667-674` (`SetLocalTemperature` stores whatever the host passes), `:836-840` (`readLocked` returns it); no LTNE check on either path (the only LTNE uses are `:76`, `:89`, `:653`).
 - Claim: with LTNE the attribute must stay null. matter.js nulls it at init and never writes a measured value into it while LTNE is set; go-fabric reports the host's value. Request: a LTNE thermostat whose host calls `SetLocalTemperature(&2150)`, then a controller reads LocalTemperature: matter.js reports null, go-fabric 2150.
-- matter.js: `packages/node/src/behaviors/thermostat/ThermostatServer.ts:456-464` (LTNE: `this.state.localTemperature = null`), `:516-519` ("When localTemperatureNotExposed feature is enabled, we do not update the attribute because it needs to stay null").
+- matter.js: `packages/node/src/behaviors/thermostat/ThermostatServer.ts:456-464` (LTNE: `this.state.localTemperature = null`), `:516-519` (LTNE: the measured value is not written).
 - Fix: with LTNE, store the value for internal use only (or ignore it) and read LocalTemperature as null.
 - Confidence: confirmed
 

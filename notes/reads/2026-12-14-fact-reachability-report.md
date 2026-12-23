@@ -143,8 +143,8 @@ the next use re-establishes. matter.js notes one full cycle as 33–45 s (`SS:28
 - **Goodbye.** matter.js on withdrawal and for records that left (`MdnsAdvertisement.ts:111-117`,
   `MSrv:36-43`); chip TTL 0 for all on shutdown or removal (`Adv:392-410`, `:921-928`).
 - **Address change.** matter.js observes interface changes, republishes at once and one second later,
-  with goodbyes for lost addresses (`MSrv:40-43`, `:298-300`). chip minimal mDNS: "we don't handle
-  updates to our set of interfaces right now", it relies on a restart of the server (`Adv:366-370`;
+  with goodbyes for lost addresses (`MSrv:40-43`, `:298-300`). chip minimal mDNS: takes the
+  interfaces once; it relies on a restart of the server (`Adv:366-370`;
   `app/server/Dnssd.cpp:55-66`).
 - **Subscriber side.** matter.js keeps discovered addresses with TTL grace and honours goodbyes
   (`general/src/net/dns-sd/DnssdNames.ts:132`, `:195-210`); it solicits actively only while

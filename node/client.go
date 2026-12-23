@@ -461,8 +461,8 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // one. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric) with the fabric's
 // sessions, which every role registers with it (NodeSession.ts:163-166);
-// the sessions are closed by the command itself, "close all sessions found
-// to the old fabric and just leave the one with this exchange open"
+// the sessions are closed by the command itself, all but the one its
+// response goes out on
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
 // at effbe2151; review II, R2-P6-doc-2910).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {

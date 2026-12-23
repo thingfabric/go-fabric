@@ -33,8 +33,8 @@ matter.js read at `4633bfd7` (HEAD).
 - **`CheckFeatures` is unchanged on purpose** (it wraps the context in
   `featuresOnly`, which hides the revision): matter.js's feature-selection
   judgement lets a revision gate nothing
-  (`IllegalFeatureCombinations.ts:441-443` "Revision gates presence on the
-  cluster revision rather than on features"; `:464-468` an optionalIf on a
+  (`IllegalFeatureCombinations.ts:441-443` a Revision node asks for the cluster
+  revision, not for a feature; `:464-468` an optionalIf on a
   revision disallows nothing). The brief cites `instance.go:187-188, :219`
   (`featureApplicability`, `featureEntry`). Changing them would make a
   "[Rev >= vN]" feature disallowed below N, which matter.js does not do.

@@ -70,8 +70,8 @@ production caller besides `BDBI:86`) **still holds at `db91886c`**.
 ### A.2 Endpoint numbers
 
 - matter.js: a number is stored per endpoint **id** and taken again when that endpoint returns
-  (`SES:117-123`); a new number is "the next free one after the last assigned, wrapping to 1 after
-  0xFFFE" (`SES:96-102`, `:169-184`); the high-water mark only grows (`SES:156-159`) and is
+  (`SES:117-123`); a new number is the lowest free one above
+  the last given out, and 1 follows 0xFFFE (`SES:96-102`, `:169-184`); the high-water mark only grows (`SES:156-159`) and is
   persisted (`SES:280-286`). Erasing an endpoint's storage releases its number (`SES:238-253`), but
   the allocator still starts at the high-water mark, so a released number is handed out again only
   after the wrap. A closed (not erased) endpoint keeps its reservation (`SEI:67-69`). A preset number

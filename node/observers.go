@@ -30,7 +30,7 @@ import (
 // observers attach to (packages/protocol/src/fabric/
 // FabricManager.ts:61-68 `#events`); a failing observer is logged and the
 // remaining observers still run (FabricManager.ts:434-440 `unhandled` at
-// effbe2151, "Log unhandled errors but do not abort deletion").
+// effbe2151, for the deletion of a fabric).
 //
 // They follow the node's one callback rule (ADR 0025 principle 8):
 // [Config].Observers and [Node.Observe] run on the goroutine of the event

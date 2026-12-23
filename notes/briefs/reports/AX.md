@@ -166,7 +166,7 @@ owner's paths.
 `ManualCode` the trivial passcodes (`PairingCodeSchema.ts:279-286,
 :429-430, :160-162`). The identity rule (`assertValidPayloadIdentity`) is
 **decode-only** in matter.js (`validateDecoded`, `:288-293`, `:456-459`:
-"bind a code being read but not one a caller may write"), so the encoder
+the check runs on what is read, not on what a caller hands over), so the encoder
 does not apply it — the brief named it among the encoder's refusals.
 `ManualCodeLong` writes the 21-digit form (`:440-454`). Tests
 `secure/setup/encode_parity_matterjs_test.go`. Not added: a decode mode

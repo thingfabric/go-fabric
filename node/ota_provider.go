@@ -46,10 +46,11 @@ type OTAProviderConfig struct {
 	// matter.js's default, Consent is asked. With a Manager it fails
 	// [New]: the manager decides the delegation.
 	DelegateConsentToRequestor bool
-	// ApplyDelay is how long a requestor allowed to apply an update waits
-	// before it applies, in whole seconds rounded up and at most a day
+	// ApplyDelay is the DelayedActionTime of an ApplyUpdateResponse that
+	// says Proceed: a part of a second counts as one, a longer time than a
+	// day as a day; zero is none
 	// (mattercore.OTAProviderConfig.ApplyDelay, matter.js
-	// State.applyDelay); zero applies at once.
+	// State.applyDelay).
 	ApplyDelay time.Duration
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers.

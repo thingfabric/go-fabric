@@ -145,7 +145,7 @@ type da13Run struct {
 	nonces   [2][]byte
 }
 
-// caseDA13 mirrors TC-DA-1.3 (certTest :101 at effbe2151): the DUT draws a
+// caseDA13 mirrors TC-DA-1.3 (certTest, TC-DA-1.3.test.ts:101 at effbe2151): the DUT draws a
 // new 32-byte AttestationNonce for every commissioning.
 func caseDA13() goCertCase {
 	r := &da13Run{}
@@ -274,8 +274,8 @@ var opcredsClientPICS = map[string]string{
 
 const (
 	rootPublicKeyLength = 65               // ROOT_PUBLIC_KEY_LENGTH, TC-OPCREDS-3.3.test.ts:61
-	maxLabelBytes       = 32               // MAX_LABEL_BYTES, :64
-	opcredsFabricLabel  = "go-fabric cert" // FABRIC_LABEL, :67
+	maxLabelBytes       = 32               // MAX_LABEL_BYTES, TC-OPCREDS-3.3.test.ts:64
+	opcredsFabricLabel  = "go-fabric cert" // FABRIC_LABEL, TC-OPCREDS-3.3.test.ts:67
 )
 
 type opcreds33Run struct {
@@ -305,8 +305,8 @@ func (r *opcreds33Run) sawCommand(command datatype.CommandID, name string) func(
 	}
 }
 
-// readsAttribute is readsAttribute (:406-425): the DUT reads an attribute of
-// the TH's cluster.
+// readsAttribute is readsAttribute (TC-OPCREDS-3.3.test.ts:406-425): the DUT
+// reads an attribute of the TH's cluster.
 func (r *opcreds33Run) readsAttribute(id datatype.AttributeID, name string) func(th *goTH) error {
 	return func(th *goTH) error {
 		n, err := r.node()
@@ -358,7 +358,7 @@ func csrPublicKey(elements []byte) ([]byte, error) {
 	return key.Bytes()
 }
 
-// caseOPCREDS33 mirrors TC-OPCREDS-3.3 (certTest :455 at effbe2151): the
+// caseOPCREDS33 mirrors TC-OPCREDS-3.3 (certTest, TC-OPCREDS-3.3.test.ts:455 at effbe2151): the
 // commands a commissioning sends OperationalCredentials, their fields against
 // each other and against the fabric the device then holds, and the DUT's later
 // use of the cluster.
