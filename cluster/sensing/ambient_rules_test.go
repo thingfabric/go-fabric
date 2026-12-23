@@ -49,7 +49,8 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 	}
 }
 
-// TestAmbientContextConfigValues: the sanitised limits (AmbientContextSensingCluster.cpp:463-469), a
+// TestAmbientContextConfigValues: the sanitised limits (newHoldTimeLimits,
+// AmbientContextSensingCluster.cpp:463-469), a
 // persisted HoldTime outside them falls back to their default (AmbientContextSensingCluster.cpp:74-85),
 // the configured limit and supported list are served.
 func TestAmbientContextConfigValues(t *testing.T) {

@@ -43,7 +43,7 @@ func markdownStartup(w writer, b *Startup) {
 		}
 		sends := make([]string, 0, len(m.Sends))
 		for _, s := range m.Sends {
-			sends = append(sends, s.Interface+"="+s.Reach)
+			sends = append(sends, s.Interface+"="+string(s.Reach))
 		}
 		if len(sends) > 0 {
 			w("  - announcements: %s\n", strings.Join(sends, ", "))

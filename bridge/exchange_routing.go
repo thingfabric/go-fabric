@@ -106,7 +106,7 @@ type exchangeRouting struct {
 	// chunk-streaming loop. matter.js's
 	// `InteractionMessenger.ts:sendDataReportMessage(_, waitForAck=true)`
 	// blocks on the peer's IM:StatusResponse between every chunk;
-	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:574`
+	// Apple's ReadClient (`connectedhomeip/src/app/ReadClient.cpp:568-626`
 	// → `OnMessageReceived`) emits one per inbound ReportData and
 	// expects the next chunk only after the round-trip closes. Without
 	// this synchronisation go-fabric burst-fires every chunk and
@@ -232,7 +232,7 @@ const writeTxTTL = time.Minute
 // maxChunkedWritesPerSession bounds the chunked writes one session may
 // have open at once: each keeps the hold of its last chunk's attribute
 // until its final chunk or [writeTxTTL] — a hold taken once the ACL grants
-// the write (matter.js takes it before, InteractionServer.ts:538-548 at
+// the write (matter.js takes it before, InteractionServer.ts:539-548 at
 // effbe2151; this module after, review II owner decision 52), so without
 // the bound a session could hold one attribute it may write per exchange
 // id (review II, R2-P1-req-03, owner decision 30; by_design

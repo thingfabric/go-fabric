@@ -125,7 +125,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			},
 			{
 				// SuppressResponseTest.ts:278-282: SuppressResponse and nothing
-				// else (ONLY_SUPPRESS_RESPONSE, :62-64).
+				// else (ONLY_SUPPRESS_RESPONSE, :55-57).
 				name: "invoke of SuppressResponse alone", opcode: im.OpcodeInvokeRequest,
 				payload: onlySuppressResponse,
 				status:  suppressedOnly,
@@ -170,7 +170,7 @@ const (
 )
 
 // onlySuppressResponse is a request of the SuppressResponse field alone —
-// ONLY_SUPPRESS_RESPONSE of SuppressResponseTest.ts:62-64 when suppress.
+// ONLY_SUPPRESS_RESPONSE of SuppressResponseTest.ts:55-57 when suppress.
 func onlySuppressResponse(suppress bool) []byte {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -181,7 +181,7 @@ func onlySuppressResponse(suppress bool) []byte {
 }
 
 // unreadableSuppressResponse is UNREADABLE_SUPPRESS_RESPONSE
-// (SuppressResponseTest.ts:66-68): tag 0 an unsigned integer.
+// (SuppressResponseTest.ts:59-61): tag 0 an unsigned integer.
 func unreadableSuppressResponse() []byte {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())

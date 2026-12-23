@@ -86,7 +86,7 @@ func TestPeerConnectionFallbackRetirementAfterStabilization(t *testing.T) {
 		}
 		h.clock.Yield()
 		c.mu.Lock()
-		marked := c.fallback != nil && c.fallback.AddrPort() == addressOf(udpAddr(addr9)).AddrPort()
+		marked := c.candidates.fallback() != nil && c.candidates.fallback().AddrPort() == addressOf(udpAddr(addr9)).AddrPort()
 		c.mu.Unlock()
 		if got := attemptAt(c, addr9); !marked || got != fb || fb.ctx.Err() != nil {
 			t.Fatal("the fallback was retired without a discovered alternative")
@@ -115,7 +115,8 @@ func TestPeerConnectionFallbackRetirementSuperseded(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			_, p := fallbackPeer(t, tc.discovered...)
-			c := &connection{p: p, fallback: tc.fallback}
+			c := &connection{p: p}
+			c.candidates.setFallback(tc.fallback)
 			if got := c.fallbackSuperseded(); got != tc.want {
 				t.Fatalf("superseded = %v, want %v", got, tc.want)
 			}
@@ -158,7 +159,7 @@ func TestPeerConnectionFallbackRetirementKeepAlive(t *testing.T) {
 			if tc.deleted == kept || tc.deleted != (ctx.Err() != nil) {
 				t.Fatalf("operational attempt kept %v, cancelled %v; want deleted %v", kept, ctx.Err() != nil, tc.deleted)
 			}
-			if !tc.deleted && (c.fallback == nil || c.fallback.AddrPort() != op.AddrPort()) {
+			if !tc.deleted && (c.candidates.fallback() == nil || c.candidates.fallback().AddrPort() != op.AddrPort()) {
 				t.Fatal("the kept operational address is not marked as fallback")
 			}
 		})

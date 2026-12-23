@@ -122,9 +122,9 @@ Order: by severity. matter.js paths are relative to `../matter.js/packages/`.
   `Hooks.Event` or `Changed` blocks (or SQLite is slow). The device's ReadHandler
   waits for the StatusResponse past its response timeout and tears the
   subscription down. The controller then sees a liveness timeout and resubscribes.
-  matter.js deliberately decouples this: persist and emit jobs go to a serial FIFO
-  "so Status.Success is not gated on internal and consumer data processing",
-  with back-pressure only past a pending-job bound.
+  matter.js deliberately decouples this: persist and emit jobs go to a serial FIFO, and the
+  status is sent without
+  waiting for them, with back-pressure only past a pending-job bound.
 - **matter.js:** `node/src/node/client/ClientStructure.ts:417-439` (the deferred
   queue and its stated purpose), `:57`, `:469` (`MAX_PENDING_JOBS = 100` back-pressure);
   `protocol/src/interaction/InteractionMessenger.ts:1020-1045` (status sent after
@@ -246,8 +246,8 @@ Order: by severity. matter.js paths are relative to `../matter.js/packages/`.
   `controller/client/network.go:112-127` (`SubscriptionAlive`, flush,
   `icd.onSubscriptionActive(true)`) does not run again.
 - **matter.js:** `protocol/src/action/client/subscription/SustainedSubscription.ts:395-396`,
-  `:403-419` ("Going live emits both values even if already live, so a
-  re-established subscription is announced again").
+  `:403-419` (a subscription that is established again
+  is announced again, live or not).
 - **Fix:** let `setActive(true)` always call `ActiveChanged(true)`, or record it
   as a divergence.
 - **Confidence:** confirmed.

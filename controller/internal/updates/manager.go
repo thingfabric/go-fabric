@@ -395,7 +395,7 @@ type Manager struct {
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2282 at effbe2151).
 	startUpSuppress map[exchange.PeerAddress]datatype.SessionID
-	// observed are the nodes preparePeerForUpdate registered on, with the
+	// observed are the nodes [Manager.observe] follows, with the
 	// software version last seen (the versionUpdateObservers,
 	// SoftwareUpdateManager.ts:2269-2270 at effbe2151).
 	observed map[exchange.PeerAddress]uint32
@@ -460,8 +460,10 @@ type Manager struct {
 // bdxTransfer is what the manager reads of a node's running BDX transfer,
 // a *bdx.ServerSession: matter.js reads the session's transferredBytes
 // and dataLength (#isTransferring, queuedUpdates,
-// SoftwareUpdateManager.ts:392-447 at effbe2151).
+// SoftwareUpdateManager.ts:392-447 at effbe2151), and the admission of a query
+// its peer and last activity.
 type bdxTransfer interface {
+	mattercore.OTATransfer
 	Transferred() uint64
 	Negotiated() (bdx.Result, bool)
 }
@@ -568,7 +570,7 @@ func (m *Manager) initializeUpdateCheck() {
 // failures of the products whose check failed (review II,
 // R2-P6-err-1912).
 func (m *Manager) runCheck() error {
-	return m.deps.checkUpdates(m.life)
+	return m.checkForUpdates(m.life)
 }
 
 func (m *Manager) scheduleCheck() {

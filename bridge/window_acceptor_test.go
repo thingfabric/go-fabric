@@ -128,7 +128,7 @@ func TestWindowAndAcceptorAreOneState(t *testing.T) {
 	for _, act := range []func(){
 		func() { _ = w.OpenOwnWindow(t.Context(), 0) },
 		func() {
-			_ = w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+			_ = w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 		},
 		func() { _ = w.RevokeWindow(t.Context()) },
 		func() { w.CloseFor(WindowClosedByHost) },

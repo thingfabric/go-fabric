@@ -12,8 +12,8 @@ the finding's measurement, not re-measured here.
 
 - `Endpoint.set` runs one `this.act(...)`, begins the context's
   transaction once and patches every named behavior's state inside it
-  (`node/src/endpoint/Endpoint.ts:260-299`); its doc: "transactional … The
-  endpoint will wait for exclusive access before applying changes"
+  (`node/src/endpoint/Endpoint.ts:260-299`); its doc promises a transaction
+  and a wait for the lock
   (`:251-252`). `setStateOf` is the same for one behavior (`:329-359`).
 - `Endpoint.act` → `LocalActorContext.act` (`Endpoint.ts:902`), which opens
   one context per call and ends with `context.resolve(result)`

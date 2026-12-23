@@ -40,8 +40,8 @@ unchanged.
 
 Who sets the flag (read at the chip pin, for the CHANGELOG wording):
 Apple's `MTRDevice` subscribes with one wildcard event path and
-`mIsUrgentEvent = true` ("We want to get event reports at the minInterval,
-not the maxInterval", `src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3298-3302`);
+`mIsUrgentEvent = true` (an event is to
+arrive after the minimum interval, `src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:3298-3302`);
 chip-tool sends it only with `--is-urgent`
 (`examples/chip-tool/commands/clusters/ReportCommand.h:408-415`, false for
 paths beyond the list); matter.js's own client sets it on the wildcard event path of the

@@ -449,7 +449,7 @@ func TestConformanceLogicTakesConditionsOnly(t *testing.T) {
 	t.Parallel()
 	const name = `{"type":"name","param":"A"}`
 	expressions := func(operand string) []string {
-		out := []string{`{"type":"!","param":` + operand + `}`}
+		out := append(make([]string, 0, 7), `{"type":"!","param":`+operand+`}`)
 		for _, op := range []string{"&", "|", "^"} {
 			out = append(out,
 				`{"type":"`+op+`","param":{"lhs":`+operand+`,"rhs":`+name+`}}`,

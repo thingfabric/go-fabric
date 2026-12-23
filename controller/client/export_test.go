@@ -166,7 +166,7 @@ func MaxEventNumber(n *Node) datatype.EventNumber {
 }
 
 // DeliverEvent hands e to the node as an event of a report.
-func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e) }
+func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e, false) }
 
 // ICDTable is the registry's ICD peer table of a fabric — matter.js
 // FabricManager.for(index).icd in the IcdClient tests.
@@ -189,7 +189,7 @@ func SetICDCounterStart(n *Node, start uint32) {
 func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	if c.reg != nil {
 		c.reg.CounterStart, c.reg.LastOffset = counterStart, lastOffset
 	}
@@ -209,7 +209,7 @@ func RebaseICDPeer(n *Node, counterStart, lastOffset uint32) {
 func SetICDFedOffset(n *Node, lastOffset uint32) {
 	c := n.icd
 	c.mu.Lock()
-	fed, h := c.fed, c.handler
+	fed, h := c.fed, c.onCheckIn
 	c.mu.Unlock()
 	t := c.env.table(fed.FabricIndex)
 	if e, ok := t.PeerFor(fed.NodeID); ok {
@@ -219,7 +219,7 @@ func SetICDFedOffset(n *Node, lastOffset uint32) {
 }
 
 // SetNewlyCommissioned marks n newly commissioned, so its next Start runs
-// the initial read that emits events (NetworkClient.ts:303-308).
+// the initial read that emits events (NetworkClient.ts:304-308).
 func SetNewlyCommissioned(n *Node) {
 	n.mu.Lock()
 	n.newlyCommissioned = true
@@ -245,7 +245,7 @@ func PatchRemoveFabric(r *Registry, fn func(fabricIndex datatype.FabricIndex, in
 // LateReaction is r's reaction to the event n is just telling its observers
 // of, for the case to run whenever it likes — nil when there is none.
 func LateReaction(r *Registry, n *Node, e RecordedEvent) func() {
-	return r.reactionTo(n, e.Path.Event, e.Decoded, n.deliveryLive.Load())
+	return r.reactionTo(n, e.Path.Event, e.Decoded, e.live)
 }
 
 // NoteLeaveOnLatch arms a decommission's leave latch for fabricIndex on n,
@@ -347,7 +347,8 @@ func NewNode(ctx context.Context, c NodeConfig) (*Node, error) {
 		w = n.saveSettingsLocked()
 	}
 	n.mu.Unlock()
-	return n, n.settingsSaved(ctx, w)
+	err := n.settingsSaved(ctx, w)
+	return n, err
 }
 
 // ApplyBridge hands n a wildcard report of a bridge of plugs plugs: the

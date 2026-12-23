@@ -76,7 +76,7 @@ func TestABridgeHasOnePaseAcceptor(t *testing.T) {
 			t.Errorf("a window with an acceptor: %v, open %v; want ErrStandingPaseAcceptor, closed", err, w.isOpen())
 		}
 		// The window by itself opens and closes beside it, and leaves it.
-		if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true}); err != nil {
+		if err := w.OpenWindow(t.Context(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic}); err != nil {
 			t.Fatal(err)
 		}
 		w.CloseFor(WindowClosedByHost)

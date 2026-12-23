@@ -68,16 +68,16 @@ func TestStatus_ResolutionRestartsWhenNeededAgainBeforeItsCleanup(t *testing.T) 
 	if !st.IsResolving() {
 		t.Fatal("an unreachable service is not resolving")
 	}
-	var stopped chan struct{}
+	var stopped *statusResolution
 	inTurn(t, n, func() {
-		stopped = svc.status.resolving
+		stopped = svc.status.running
 		svc.setReachable(true) // no attempt outstanding: stops the resolution
-		svc.status.connecting[new(attempt)] = struct{}{}
+		svc.status.attempts++
 		svc.setReachable(false) // the cleanup has not run yet
 	})
 	eventually(t, "the stopped resolution's cleanup", func() bool {
-		var cur chan struct{}
-		inTurn(t, n, func() { cur = svc.status.resolving })
+		var cur *statusResolution
+		inTurn(t, n, func() { cur = svc.status.running })
 		return cur != stopped
 	})
 	if !st.IsResolving() {

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 )
 
@@ -71,9 +72,10 @@ type SubscribeOptions struct {
 	// (keepSubscriptions true); the default subscription replaces them.
 	KeepSubscriptions bool
 	// MinIntervalFloor and MaxIntervalCeiling bound the reporting interval;
-	// nil takes the node's physical defaults ([Node.IntervalBounds]).
-	MinIntervalFloor   *time.Duration
-	MaxIntervalCeiling *time.Duration
+	// left, each takes the node's physical default ([Interval],
+	// [Node.IntervalBounds]).
+	MinIntervalFloor   peer.Setting[time.Duration]
+	MaxIntervalCeiling peer.Setting[time.Duration]
 }
 
 // ConnectionState is a node's connection state — matter.js

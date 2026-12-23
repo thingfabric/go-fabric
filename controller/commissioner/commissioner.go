@@ -50,7 +50,7 @@ const (
 )
 
 // Context is what a [Commissioner] works with — matter.js
-// ControllerCommissionerContext (ControllerCommissioner.ts:218-225).
+// ControllerCommissionerContext (ControllerCommissioner.ts:225-232).
 type Context struct {
 	// Exchanges is the controller's exchange manager. Required.
 	Exchanges *exchange.Manager
@@ -87,7 +87,7 @@ type Context struct {
 	Resumption handshake.ResumptionStore
 	// Scanners are the scanners that may still hold a commissioned
 	// device's advertisement — matter.js's ScannerSet
-	// (ControllerCommissioner.ts:339-359 at effbe2151); nil is none.
+	// (ControllerCommissioner.ts:343-360 at effbe2151); nil is none.
 	Scanners []CommissionedScanner
 }
 
@@ -452,9 +452,9 @@ func (c *Commissioner) commission(ctx context.Context, opts *Options) (Result, e
 // are: the PASE session over opts.Channel, or to one of the device's
 // addresses.
 func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Session, error) {
-	ctx, sp := startStep(ctx, c.trace, paseStep)
+	ctx, sp := startStep(ctx, c.trace, PASEStep)
 	defer tracing.EndOnPanic(&sp)
-	paseStep.report(ctx, opts.Progress, StepStarted, nil, nil)
+	PASEStep.Report(ctx, opts.Progress, StepStarted, nil)
 	var session *exchange.Session
 	var err error
 	if opts.Channel != nil {
@@ -471,7 +471,7 @@ func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Se
 	if err != nil {
 		phase = StepFailed
 	}
-	paseStep.report(ctx, opts.Progress, phase, err, nil)
+	PASEStep.Report(ctx, opts.Progress, phase, err)
 	endStep(&sp, phase, err)
 	return session, err
 }

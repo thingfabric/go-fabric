@@ -44,6 +44,10 @@ type Invoke struct {
 
 type sinkKey struct{}
 
+// ModuleRequestKey marks the key for hostcall.Enter: a call into the host does not
+// carry the sink.
+func (sinkKey) ModuleRequestKey() {}
+
 // With returns ctx carrying sink, which is called on the goroutine that serves
 // the request, after the commands of an InvokeRequest ran and before the
 // response is sent, once per answer and in their order.

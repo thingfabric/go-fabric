@@ -28,10 +28,10 @@ Binding) are part of what the guard watches (S1 report Q1).
 ## 1 Facts (owner-read at the pins)
 
 - matter.js provides the mechanism and leaves the "when" to the
-  application: `BasicInformationServer.ts:35-37` ("`ConfigurationVersion`
-  (mandatory since Matter 1.6) is seeded to 1 and constrained to only ever
-  increase. When the node's configuration changes in a way clients should
-  detect, bump it with `increaseConfigurationVersion`"), the method at
+  application: `BasicInformationServer.ts:35-37` (the version starts at 1 and
+  cannot go down; raising it after
+  a change of the surface
+  is left to the application), the method at
   `:132-144`; `BridgedDeviceBasicInformationServer.ts:49-59` for a
   bridged node, and `:86` raises the bridge's own version in the same
   change (`await basicInformation.increaseConfigurationVersion()`). The

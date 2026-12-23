@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,24 +24,6 @@ const (
 	KeyFormatCamel  KeyFormat = "camel"
 	KeyFormatPascal KeyFormat = "pascal"
 )
-
-// object is a JSON object by its keys in lower case, so a key reads alike
-// in either casing, the acronyms (MACCounters, macCounters) included.
-type object map[string]json.RawMessage
-
-func asObject(raw json.RawMessage) (object, bool) {
-	var m map[string]json.RawMessage
-	if json.Unmarshal(raw, &m) != nil || m == nil {
-		return nil, false
-	}
-	out := make(object, len(m))
-	for k, v := range m {
-		out[strings.ToLower(k)] = v
-	}
-	return out, true
-}
-
-func (o object) get(key string) json.RawMessage { return o[strings.ToLower(key)] }
 
 // keyFormat classifies a body by its key casing (caseNormalizer.ts:32-47):
 // an upper-case first letter on any key is pascal, a non-empty object of
@@ -110,90 +93,148 @@ func asUint64(raw json.RawMessage) (uint64, bool) {
 	return uint64(f), true
 }
 
-// fields reads a record whose every field read is required; err keeps the
-// first failure, a record's within it included.
-type fields struct {
-	rec   object
-	where string
-	err   *error
+// A wire struct is one JSON object of the REST surface, its keys in the json
+// tags. encoding/json matches a key without regard to its case, so a struct
+// reads both casings, the acronyms (MACCounters, macCounters) included. Its
+// members are of the field types below, which every record must carry, or raw
+// JSON where the member may be missing.
+
+// field is a required member of a wire struct. A value of another shape does
+// not end the decoding: [checkFields] names the first member that has none.
+type field interface {
+	// check is the error of the member called key of the record where.
+	check(where, key string) error
 }
 
-// read has fn read the record rec, named where in an error.
-func read[T any](rec object, where string, fn func(*fields) T) (T, error) {
-	var err error
-	v := fn(&fields{rec: rec, where: where, err: &err})
-	return v, err
+// scalar is a field read as a T, ok once the record carried one.
+type scalar[T any] struct {
+	value T
+	ok    bool
 }
 
-func (f *fields) fail(key, want string) {
-	if *f.err == nil {
-		*f.err = protocolError("%s: field %s is missing or not %s", f.where, key, want)
+func (s scalar[T]) missing(where, key, want string) error {
+	if s.ok {
+		return nil
 	}
+	return protocolError("%s: field %s is missing or not %s", where, key, want)
 }
 
-func (f *fields) uint(key string, maxValue uint64) uint64 {
-	n, ok := asUint(f.rec.get(key), maxValue)
-	if !ok {
-		f.fail(key, "an integer in its range")
-	}
-	return n
+// integer is a JSON number that is an integer a T holds.
+type integer[T uint8 | uint16 | uint32] struct{ scalar[T] }
+
+func (i *integer[T]) UnmarshalJSON(raw []byte) error {
+	n, ok := asUint(raw, uint64(^T(0)))
+	i.value, i.ok = T(n), ok
+	return nil
 }
 
-func (f *fields) uint64(key string) uint64 {
-	n, ok := asUint64(f.rec.get(key))
-	if !ok {
-		f.fail(key, "a 64-bit counter")
-	}
-	return n
+func (i integer[T]) check(where, key string) error {
+	return i.missing(where, key, "an integer in its range")
 }
 
-func (f *fields) str(key string) string {
-	s, ok := asString(f.rec.get(key))
-	if !ok {
-		f.fail(key, "a string")
-	}
-	return s
+// counter is a 64-bit counter ([asUint64]).
+type counter struct{ scalar[uint64] }
+
+func (c *counter) UnmarshalJSON(raw []byte) error {
+	c.value, c.ok = asUint64(raw)
+	return nil
 }
 
-func (f *fields) hex(key string, n int) []byte {
-	b, err := parseHexBytes(f.str(key), f.where+"."+key, n)
-	if *f.err == nil {
-		*f.err = err
-	}
-	return b
+func (c counter) check(where, key string) error { return c.missing(where, key, "a 64-bit counter") }
+
+// text is a JSON string.
+type text struct{ scalar[string] }
+
+func (s *text) UnmarshalJSON(raw []byte) error {
+	s.value, s.ok = asString(raw)
+	return nil
 }
 
-func (f *fields) rloc16(key string) uint16 {
-	n, ok := parseRloc16(f.rec.get(key))
-	if !ok {
-		f.fail(key, "an RLOC16")
-	}
-	return n
+func (s text) check(where, key string) error { return s.missing(where, key, "a string") }
+
+// shortAddress is an RLOC16 ([parseRloc16]).
+type shortAddress struct{ scalar[uint16] }
+
+func (a *shortAddress) UnmarshalJSON(raw []byte) error {
+	a.value, a.ok = parseRloc16(raw)
+	return nil
 }
 
-func (f *fields) object(key string) *fields {
-	rec, ok := asObject(f.rec.get(key))
-	if !ok {
-		f.fail(key, "an object")
-	}
-	return &fields{rec: rec, where: f.where + "." + key, err: f.err}
+func (a shortAddress) check(where, key string) error { return a.missing(where, key, "an RLOC16") }
+
+// record is a JSON object read into the wire struct T.
+type record[T any] struct{ scalar[T] }
+
+func (r *record[T]) UnmarshalJSON(raw []byte) error {
+	r.value, r.ok = asRecord[T](raw)
+	return nil
 }
 
-// list is the objects of the array key.
-func (f *fields) list(key string) []*fields {
-	l, ok := asList(f.rec.get(key))
-	if !ok {
-		f.fail(key, "an array")
+func (r record[T]) check(where, key string) error {
+	if err := r.missing(where, key, "an object"); err != nil {
+		return err
 	}
-	out := make([]*fields, 0, len(l))
-	for _, raw := range l {
-		rec, ok := asObject(raw)
-		if !ok {
-			f.fail(key, "an array of objects")
+	return checkFields(where+"."+key, r.value)
+}
+
+// records is a JSON array of objects, each read into the wire struct T.
+type records[T any] struct{ scalar[[]T] }
+
+func (r *records[T]) UnmarshalJSON(raw []byte) error {
+	r.value, r.ok = asRecords[T](raw)
+	return nil
+}
+
+func (r records[T]) check(where, key string) error {
+	if err := r.missing(where, key, "an array of objects"); err != nil {
+		return err
+	}
+	for _, entry := range r.value {
+		if err := checkFields(where+"."+key, entry); err != nil {
+			return err
 		}
-		out = append(out, &fields{rec: rec, where: f.where + "." + key, err: f.err})
 	}
-	return out
+	return nil
+}
+
+// asRecord reads a JSON object into the wire struct T; false for another
+// shape. Whether T's fields are there says [checkFields].
+func asRecord[T any](raw json.RawMessage) (T, bool) {
+	var rec *T
+	if json.Unmarshal(raw, &rec) != nil || rec == nil {
+		var none T
+		return none, false
+	}
+	return *rec, true
+}
+
+// asRecords is [asRecord] of every entry of a JSON array.
+func asRecords[T any](raw json.RawMessage) ([]T, bool) {
+	list, ok := asList(raw)
+	if !ok {
+		return nil, false
+	}
+	out := make([]T, len(list))
+	for i := range list {
+		if out[i], ok = asRecord[T](list[i]); !ok {
+			return nil, false
+		}
+	}
+	return out, true
+}
+
+// checkFields is the error of the first required member the wire struct rec,
+// named where in it, does not carry.
+func checkFields(where string, rec any) error {
+	v := reflect.ValueOf(rec)
+	for i := range v.NumField() {
+		if f, required := v.Field(i).Interface().(field); required {
+			if err := f.check(where, v.Type().Field(i).Tag.Get("json")); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 var hexDigits = regexp.MustCompile(`^[0-9a-fA-F]*$`)

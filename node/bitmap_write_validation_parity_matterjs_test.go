@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/BitmapWriteValidationTest.ts at
-// effbe2151: a write of WindowCovering.Mode (a map8 with bits 0..3 defined)
+// effbe2151: a write of WindowCovering.Mode, which defines the four low bits
 // — a reserved bit refused with CONSTRAINT_ERROR, a defined bit accepted,
 // on a covering with lift and tilt and on one with tilt only.
 //
@@ -48,8 +48,8 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 	}{
 		{"rejects a reserved bit with ConstraintError", liftTilt, 0x10, contract.StatusConstraintError},
 		{"accepts a defined bit", liftTilt, 0x01, contract.StatusSuccess},
-		// ConfigStatus.LiftMovementReversed states the Lift feature, so a
-		// covering with no lift must not mirror the mode into it.
+		// The write is taken and ConfigStatus stays as it is: its
+		// LiftMovementReversed bit exists with the Lift feature only.
 		{"accepts the motor direction bit on a covering with no lift", tiltOnly, 0x01, contract.StatusSuccess},
 	} {
 		t.Run(c.name, func(t *testing.T) {

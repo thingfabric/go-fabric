@@ -89,8 +89,8 @@ Kein Befund **high**.
 ## 3 Referenzfragen
 
 **(a) Konfiguration gegen gespeicherten Wert.** matter.js: gespeicherte Werte liegen über den konfigurierten
-(`Datasource.ts:746-749` `{...defaults, ...storedValues}`; Doc `:338-339` „override default properties in the state
-class but not values persisted in the store"; `defaults` = Optionen des Endpoints, `BehaviorBacking.ts:275`,
+(`Datasource.ts:746-749` `{...defaults, ...storedValues}`; Doc `:338-339` Optionen schlagen Klassen-Defaults,
+nicht Gespeichertes; `defaults` = Optionen des Endpoints, `BehaviorBacking.ts:275`,
 `Behaviors.ts:601-615`). Gespeichert wird ein Feld erst, wenn es sich in einer Transaktion ändert
 (`Datasource.ts:1662-1667`); ob der konfigurierte Startwert selbst beim ersten Start gespeichert wird **[U]**.
 
@@ -209,8 +209,8 @@ Textbefunde low, drei Randnotizen.
   beiden Sätzen „…, the ICD codes in `src/app/icd/server/ICDManager.cpp:34-42`" anhängen.
 - **G2 — „without validating them" ohne Vorbehalt.** `BD-Matter-NonVolatile-RestoreChecked` sagt, matter.js lege
   gespeicherte Werte unvalidiert über die Defaults; belegt ist das nur für die gelesenen Zeilen. matter.js' eigener
-  Kommentar `Datasource.ts:128` nennt eine Validierung nach der Initialisierung („the value fails validation after
-  initialization and the behavior does not start"); wo sie läuft, ist **[U]** (Faktnotiz D8 §1). Fix: nach
+  Kommentar `Datasource.ts:128` nennt eine Validierung nach der Initialisierung (ein ungültiger Wert verhindert
+  den Start des Behaviors); wo sie läuft, ist **[U]** (Faktnotiz D8 §1). Fix: nach
   „(`:746-756`)" einfügen „at the lines read; a validation after initialization, which the comment at `:128` names,
   was not read (unverified)".
 - **G3 — nackter Bereich nach fremder Datei.** `BD-Matter-NonVolatile-ConfigurationOverStore`: „(`BehaviorBacking.ts:275`,

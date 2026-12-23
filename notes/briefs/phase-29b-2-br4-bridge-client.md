@@ -30,8 +30,8 @@ a bridge the test app simulates after chip's `bridge-app` layout
 device 6 with its own sensors 7, 8 as parts; 13 is free, the second
 light comes there with step 3c). Constants `:93-111`: `LIGHT_1_ENDPOINT` 3,
 `ADDED_LIGHT_ENDPOINT` 13, `RENAMED_LABEL` "Light 1b", `ONE_DEGREE` 100,
-`NOTICE_WAIT_MS` 20 000, `POLL_MS` 100. "A change reaches the DUT as a
-report on the subscription it holds for the whole node" (`:104-109`); a
+`NOTICE_WAIT_MS` 20 000, `POLL_MS` 100. The DUT learns of a change from
+its node-wide subscription (`:104-109`); a
 held value is taken **before** any read, as a read would change
 what the controller holds (`:215-219`). The TH's changes are the backchannel
 commands `toggleBridgedLights` `:454`, `warmBridgedTemperatureSensors`

@@ -113,7 +113,8 @@ func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p j
 	return datatype.FabricIndex(idx.Value), idx.Null, nil
 }
 
-// ReadFabrics reads the commissioner's Fabrics (:226-261).
+// ReadFabrics reads the commissioner's Fabrics
+// (JCMCommissionee.cpp:226-268).
 func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]opcreds.FabricDescriptorStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrFabrics))
 	if err != nil {
@@ -123,7 +124,7 @@ func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]op
 }
 
 // ReadTrustedRootCertificates reads the commissioner's
-// TrustedRootCertificates (:349-415).
+// TrustedRootCertificates (JCMCommissionee.cpp:349-415).
 func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jfadef.Peer) ([][]byte, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrTrustedRootCertificates))
 	if err != nil {
@@ -132,7 +133,7 @@ func (r commissionerReach) ReadTrustedRootCertificates(ctx context.Context, p jf
 	return spec.DecodeList(spec.DecodeBytes)(v)
 }
 
-// ReadNOCs reads the commissioner's NOCs (:410-479).
+// ReadNOCs reads the commissioner's NOCs (JCMCommissionee.cpp:417-486).
 func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcreds.NOCStruct, error) {
 	v, err := r.read(ctx, p, opCredsPath(opcreds.AttrNocs))
 	if err != nil {

@@ -368,7 +368,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 // the reception state in the UnsecuredSession, which it drops with the last
 // exchange a PASE or CASE handshake holds on it, or at once when the message
 // started none
-// (packages/protocol/src/protocol/ExchangeManager.ts:243-255,
+// (packages/protocol/src/protocol/ExchangeManager.ts:244-255,
 // packages/protocol/src/session/UnsecuredSession.ts:94-102 at effbe2151).
 //
 // Here a window is bound to the exchanges of its source's new messages and

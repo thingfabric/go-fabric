@@ -112,7 +112,7 @@ type step struct {
 }
 
 // id identifies s in the reports.
-func (s step) id() stepID { return stepID{s.number, s.sub, s.name} }
+func (s step) id() StepID { return StepID{s.number, s.sub, s.name} }
 
 // networkFeature is one NetworkCommissioning instance's FeatureMap.
 type networkFeature struct {
@@ -306,7 +306,7 @@ func (f *flow) now() time.Time { return f.c.cfg.Clock.Now() }
 // loop continues — unless the caller canceled (:458-466). Every other
 // failure ends the fail-safe (expireFailsafe, :477); then a cancel —
 // one before the failure or one that came during the cleanup — is what
-// returns (cancelError, :478-487), else a CommissioningError or an IM
+// returns (cancelError, :479-487), else a CommissioningError or an IM
 // status error is returned as a CommissioningError and any other error
 // as it is (:489-493). No retries.
 //
@@ -371,7 +371,7 @@ func (f *flow) execute(ctx context.Context) error {
 		case f.canceled(ctx):
 			// The caller gave up while the fail-safe was being ended: it gets
 			// its own reason, not the step's error
-			// (ControllerCommissioningFlow.ts:478-487).
+			// (ControllerCommissioningFlow.ts:479-487).
 			f.log.InfoContext(sctx, "matter.controller.commissioning.aborted", slog.String("name", s.name), slog.Any("err", err))
 			err = cancelError(ctx)
 		case classed:
@@ -502,7 +502,7 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // Mirrors matter.js ControllerCommissioningFlow.ts:868-882
 // (#reArmFailsafeBetweenSteps), called before a step with reArmFailsafe
 // (ControllerCommissioningFlow.ts:412-421) and after a step that left less
-// than half the failsafe (ControllerCommissioningFlow.ts:440-454) at
+// than half the failsafe (ControllerCommissioningFlow.ts:441-454) at
 // effbe2151.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
@@ -1585,13 +1585,12 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	f.stopArmInterval()
 	last := probe.stop()
 	if last != nil {
-		state := last.state()
-		f.noteData(func(e *StepData) { e.Reconnect = state })
+		f.noteData(func(e *StepData) { e.Reconnect = &last.ReconnectState })
 	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"
 		if last != nil {
-			msg += " (" + last.summary() + ")"
+			msg += " (" + last.String() + ")"
 		}
 		return 0, newError(ErrOperativeConnectionFailed, msg, err)
 	}

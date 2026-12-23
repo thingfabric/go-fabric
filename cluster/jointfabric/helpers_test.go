@@ -131,8 +131,11 @@ func (w *fakeWindow) CurrentWindow(context.Context) core.WindowStatusSnapshot {
 	if w.open {
 		return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusEnhancedWindowOpen}
 	}
-	return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen, AdminFabricIsNull: true, AdminVendorIsNull: true}
+	return core.WindowStatusSnapshot{Status: admdef.CommissioningWindowStatusWindowNotOpen}
 }
+
+// OnWindowChange implements [core.WindowController].
+func (*fakeWindow) OnWindowChange(func()) (stop func()) { return func() {} }
 
 func (w *fakeWindow) OpenWindow(_ context.Context, p core.OpenWindowParams) error {
 	w.mu.Lock()

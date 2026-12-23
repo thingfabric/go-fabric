@@ -7,7 +7,6 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"reflect"
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -76,11 +75,7 @@ func (a *AccessControl) changesOfLocked(ctx context.Context) auxChanges {
 	return auxChanges{f: {admin: adminNodeIDOf(ctx), epoch: epoch}}
 }
 
-func (a *AccessControl) auxiliaryEnabled() bool {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.auxSource != nil
-}
+func (a *AccessControl) auxiliaryEnabled() bool { return a.auxiliarySource() != nil }
 
 // registerAuxiliaryProvider turns the Auxiliary feature on with src as the
 // provider of its entries: the AuxiliaryAcl attribute and the
@@ -196,9 +191,7 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 // nothing was owed before the run and at Debug when the run failed to settle
 // a debt already owed (#621).
 func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, request auxChanges) {
-	a.mu.RLock()
-	src := a.auxSource
-	a.mu.RUnlock()
+	src := a.auxiliarySource()
 	if src == nil {
 		return
 	}
@@ -218,7 +211,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 	}
 	changes = changes.over(known)
 	a.mu.Unlock()
-	entries, err := auxiliaryEntries(ctx, src, 0)
+	entries, err := auxiliaryEntries(ctx, src, everyFabric)
 	// The fabrics the events go to are read before anything is applied: a
 	// run that applied the entries and then failed to read them would leave
 	// the next one nothing to report.
@@ -248,7 +241,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 
 	var changed []datatype.FabricIndex
 	for fabric := range unionKeys(prev, next) {
-		if !reflect.DeepEqual(prev[fabric], next[fabric]) {
+		if !slices.EqualFunc(prev[fabric], next[fabric], sameACLEntry) {
 			changed = append(changed, fabric)
 		}
 	}
@@ -302,6 +295,25 @@ func requestFabricOf(ctx context.Context) (datatype.FabricIndex, bool) {
 	return f, request && f != 0
 }
 
+// sameACLEntry reports whether a and b are the same entry in the same place.
+// An empty list of subjects or targets is no other than an absent one: both
+// match all of them.
+func sameACLEntry(a, b store.ACLEntry) bool {
+	return a.ID == b.ID && a.FabricIndex == b.FabricIndex && a.Privilege == b.Privilege && a.AuthMode == b.AuthMode &&
+		a.Position == b.Position && slices.Equal(a.Subjects, b.Subjects) &&
+		slices.EqualFunc(a.Targets, b.Targets, func(a, b store.ACLTarget) bool {
+			return sameOptional(a.Cluster, b.Cluster) && sameOptional(a.Endpoint, b.Endpoint) && sameOptional(a.DeviceType, b.DeviceType)
+		})
+}
+
+// sameOptional reports whether a and b hold the same value, or both none.
+func sameOptional[T comparable](a, b *T) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 func unionKeys(a, b map[datatype.FabricIndex][]store.ACLEntry) map[datatype.FabricIndex]struct{} {
 	out := make(map[datatype.FabricIndex]struct{}, len(a)+len(b))
 	for k := range a {
@@ -329,30 +341,51 @@ func adminNodeIDOf(ctx context.Context) *datatype.NodeID {
 	return &nodeID
 }
 
-// auxiliaryACLRead serves the AuxiliaryAcl attribute: the auxiliary
-// entries split to SubjectsPerAccessControlEntry and
-// TargetsPerAccessControlEntry, each with AuxiliaryType Groupcast. A
-// fabric-filtered read sees the accessing fabric's entries; an unfiltered
-// one every fabric's, whole — the dispatcher withholds another fabric's
-// fabric-sensitive fields from the request. local marks a read without an
-// IM request behind it, which sees everything. Mirrors matter.js
-// AccessControlServer #auxiliaryAclFor and the fabric-sensitive handling of
-// a fabric-scoped list.
-func (a *AccessControl) auxiliaryACLRead(ctx context.Context, filtered bool, fabricIndex datatype.FabricIndex, local bool) (any, bool) {
-	a.mu.RLock()
-	src := a.auxSource
-	a.mu.RUnlock()
+// everyFabric is the fabric index [AuxiliaryACLSource].AuxiliaryACL answers
+// every fabric's entries for.
+const everyFabric datatype.FabricIndex = 0
+
+// auxiliaryACLOfNode is the AuxiliaryAcl attribute as the node itself reads
+// it: every fabric's entries, whole. No request is served by it.
+func (a *AccessControl) auxiliaryACLOfNode(ctx context.Context) (any, bool) {
+	src := a.auxiliarySource()
 	if src == nil {
 		return nil, false
 	}
-	if filtered && fabricIndex == 0 && !local {
+	return a.auxiliaryACLList(ctx, src, everyFabric)
+}
+
+// auxiliaryACLFor is the AuxiliaryAcl attribute as reader sees it: a
+// fabric-filtered read its fabric's entries, and none without a fabric; an
+// unfiltered one every fabric's, whole — the dispatcher withholds another
+// fabric's fabric-sensitive fields from the request. A reader nobody stated,
+// the zero subject, sees none ([contract.Subject.FabricView]).
+func (a *AccessControl) auxiliaryACLFor(ctx context.Context, reader contract.Subject) (any, bool) {
+	src := a.auxiliarySource()
+	if src == nil {
+		return nil, false
+	}
+	switch fabric, filtered, _ := reader.FabricView(); {
+	case !filtered:
+		return a.auxiliaryACLList(ctx, src, everyFabric)
+	case fabric == 0:
 		return []acldef.AccessControlEntryStruct{}, true
+	default:
+		return a.auxiliaryACLList(ctx, src, fabric)
 	}
-	scope := datatype.FabricIndex(0)
-	if filtered && !local {
-		scope = fabricIndex
-	}
-	entries, err := auxiliaryEntries(ctx, src, scope)
+}
+
+func (a *AccessControl) auxiliarySource() AuxiliaryACLSource {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.auxSource
+}
+
+// auxiliaryACLList is src's entries of fabric, or of [everyFabric], split to
+// SubjectsPerAccessControlEntry and TargetsPerAccessControlEntry, each with
+// AuxiliaryType Groupcast.
+func (a *AccessControl) auxiliaryACLList(ctx context.Context, src AuxiliaryACLSource, fabric datatype.FabricIndex) (any, bool) {
+	entries, err := auxiliaryEntries(ctx, src, fabric)
 	if err != nil {
 		return nil, false
 	}

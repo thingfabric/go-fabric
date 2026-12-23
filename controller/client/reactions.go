@@ -35,7 +35,7 @@ import (
 // work (goWork). A Leave first reaches a decommission's latch
 // (CommissioningClient.ts:426-437 at effbe2151). live is whether the
 // default subscription was active when the report carrying the event
-// arrived (Node.deliveryLive).
+// arrived (RecordedEvent.live).
 func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any, live bool) {
 	if endpoint != 0 || cluster != basicinformation.ClusterID {
 		return

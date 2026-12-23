@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 
@@ -13,23 +14,19 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
 )
 
-// Fields of an AttributeValuePair a scene-able attribute travels in.
-const (
-	sceneValueUnsigned8  uint8 = 1
-	sceneValueUnsigned16 uint8 = 3
-)
-
-// sceneAttr is a scene-able attribute: the AttributeValuePair field its
-// value travels in and the largest value it takes.
+// sceneAttr is a scene-able attribute: how its value travels in an
+// AttributeValuePairStruct and the largest value it takes.
 type sceneAttr struct {
-	id       datatype.AttributeID
-	tag      uint8
+	id datatype.AttributeID
+	// wide: the value travels in ValueUnsigned16, not in ValueUnsigned8.
+	wide     bool
 	boolean  bool
 	nullable bool
 	max      uint64
@@ -56,7 +53,7 @@ func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr
 	return out
 }
 
-// sceneAttrOf is a's place in an AttributeValuePair: a boolean and an 8-bit
+// sceneAttrOf is a's place in an AttributeValuePairStruct: a boolean and an 8-bit
 // number in ValueUnsigned8, a 16-bit one in ValueUnsigned16, as matter.js
 // maps the types (ScenesManagementServer.ts:114-135 at effbe2151); no
 // scene-able attribute has another type. The largest value is the
@@ -66,7 +63,7 @@ func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr
 // (packages/types/src/tlv/TlvOfModel.ts:336-338, a bound that is no number
 // is none).
 func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
-	out := sceneAttr{id: a.ID, tag: sceneValueUnsigned8, nullable: a.Quality.Nullable}
+	out := sceneAttr{id: a.ID, nullable: a.Quality.Nullable}
 	switch {
 	case a.Type.Kind == spec.KindBool:
 		out.boolean, out.max = true, 1
@@ -74,7 +71,7 @@ func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
 	case a.Type.Kind == spec.KindInt || a.Type.Bits != 8 && a.Type.Bits != 16:
 		panic(fmt.Sprintf("core: scene-able attribute %s.%s has the type %s, which no scene value carries", def.Name, a.Name, a.Type.Name))
 	case a.Type.Bits == 16:
-		out.tag = sceneValueUnsigned16
+		out.wide = true
 	}
 	out.max = 1<<a.Type.Bits - 1
 	if out.nullable {
@@ -84,6 +81,49 @@ func sceneAttrOf(def *spec.Cluster, a *spec.Attribute) sceneAttr {
 		out.max = min(out.max, uint64(a.Constraint.Max.Int)) //nolint:gosec // an unsigned type's bound
 	}
 	return out
+}
+
+// valueOf is what the pair p carries for the attribute; false unless p has
+// exactly one value, in the field the attribute's values travel in.
+func (a sceneAttr) valueOf(p scenesdef.AttributeValuePairStruct) (uint64, bool) {
+	present := 0
+	for _, has := range []bool{
+		p.ValueUnsigned8 != nil, p.ValueSigned8 != nil, p.ValueUnsigned16 != nil, p.ValueSigned16 != nil,
+		p.ValueUnsigned32 != nil, p.ValueSigned32 != nil, p.ValueUnsigned64 != nil, p.ValueSigned64 != nil,
+	} {
+		if has {
+			present++
+		}
+	}
+	switch {
+	case present != 1:
+		return 0, false
+	case a.wide && p.ValueUnsigned16 != nil:
+		return uint64(*p.ValueUnsigned16), true
+	case !a.wide && p.ValueUnsigned8 != nil:
+		return uint64(*p.ValueUnsigned8), true
+	}
+	return 0, false
+}
+
+// pairOf is v, a value of the attribute, as the pair it travels in: a null
+// one as the largest value of the field.
+func (a sceneAttr) pairOf(v SceneAttributeValue) scenesdef.AttributeValuePairStruct {
+	p := scenesdef.AttributeValuePairStruct{AttributeId: a.id}
+	if a.wide {
+		n := uint16(math.MaxUint16)
+		if !v.Null {
+			n = uint16(min(v.Unsigned, math.MaxUint16)) //nolint:gosec // bounded
+		}
+		p.ValueUnsigned16 = &n
+		return p
+	}
+	n := uint8(math.MaxUint8)
+	if !v.Null {
+		n = uint8(min(v.Unsigned, math.MaxUint8)) //nolint:gosec // bounded
+	}
+	p.ValueUnsigned8 = &n
+	return p
 }
 
 // sceneSibling is a sibling server with scene-able attributes, those it
@@ -119,23 +159,27 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 // keeps its last set, an attribute that is not scene-able there or a pair
 // that does not carry exactly one value of the attribute's type rejects the
 // whole command (false → INVALID_COMMAND).
-func (s *ScenesManagement) decodeExtensionFieldSets(sets []ExtensionFieldSet) ([]SceneClusterValues, bool) {
+func (s *ScenesManagement) decodeExtensionFieldSets(sets []scenesdef.ExtensionFieldSetStruct) ([]SceneClusterValues, bool) {
 	siblings := s.sceneSiblings()
 	var out []SceneClusterValues
 	for _, set := range sets {
-		at := slices.IndexFunc(siblings, func(b sceneSibling) bool { return b.cluster == set.ClusterID })
+		at := slices.IndexFunc(siblings, func(b sceneSibling) bool { return b.cluster == set.ClusterId })
 		if at < 0 {
 			continue
 		}
 		attrs := siblings[at].attrs
-		out = slices.DeleteFunc(out, func(v SceneClusterValues) bool { return v.ClusterID == set.ClusterID })
-		values := SceneClusterValues{ClusterID: set.ClusterID}
+		out = slices.DeleteFunc(out, func(v SceneClusterValues) bool { return v.ClusterID == set.ClusterId })
+		values := SceneClusterValues{ClusterID: set.ClusterId}
 		for _, pair := range set.AttributeValueList {
-			i := slices.IndexFunc(attrs, func(a sceneAttr) bool { return a.id == pair.AttributeID })
-			if i < 0 || pair.Fields != 1 || pair.Tag != attrs[i].tag {
+			i := slices.IndexFunc(attrs, func(a sceneAttr) bool { return a.id == pair.AttributeId })
+			if i < 0 {
 				return nil, false
 			}
-			values.Values = setSceneValue(values.Values, decodeSceneValue(attrs[i], pair.Unsigned))
+			raw, ok := attrs[i].valueOf(pair)
+			if !ok {
+				return nil, false
+			}
+			values.Values = setSceneValue(values.Values, decodeSceneValue(attrs[i], raw))
 		}
 		if len(values.Values) > 0 {
 			out = append(out, values)
@@ -182,25 +226,16 @@ func decodeSceneValue(def sceneAttr, raw uint64) SceneAttributeValue {
 	return v
 }
 
-// encodeExtensionFieldSets is matter.js #encodeExtensionFieldSets: a null
-// boolean travels as 0xFF, a null unsigned number as its type's maximum.
-func (s *ScenesManagement) encodeExtensionFieldSets(values []SceneClusterValues) []ExtensionFieldSet {
-	out := []ExtensionFieldSet{}
+// encodeExtensionFieldSets is a scene's values as ViewScene answers them,
+// without what is no scene-able attribute any more ([sceneAttr.pairOf]).
+func encodeExtensionFieldSets(values []SceneClusterValues) []scenesdef.ExtensionFieldSetStruct {
+	out := []scenesdef.ExtensionFieldSetStruct{}
 	for _, cv := range values {
-		set := ExtensionFieldSet{ClusterID: cv.ClusterID}
+		set := scenesdef.ExtensionFieldSetStruct{ClusterId: cv.ClusterID}
 		for _, v := range cv.Values {
-			def, ok := sceneAttrDef(cv.ClusterID, v.AttributeID)
-			if !ok {
-				continue
+			if a, ok := sceneAttrDef(cv.ClusterID, v.AttributeID); ok {
+				set.AttributeValueList = append(set.AttributeValueList, a.pairOf(v))
 			}
-			pair := AttributeValuePair{AttributeID: v.AttributeID, Tag: def.tag, Unsigned: v.Unsigned, Fields: 1}
-			if v.Null {
-				pair.Unsigned = 0xFF
-				if def.tag == sceneValueUnsigned16 {
-					pair.Unsigned = 0xFFFF
-				}
-			}
-			set.AttributeValueList = append(set.AttributeValueList, pair)
 		}
 		if len(set.AttributeValueList) > 0 {
 			out = append(out, set)

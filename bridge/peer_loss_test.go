@@ -127,7 +127,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		}
 		// The exchange itself ends with the exhaustion: a BDX transfer's
 		// pending Receive fails now, not after the 5-minute idle timeout
-		// (matter.js MessageExchange.send throws, MessageExchange.ts:604-624).
+		// (matter.js MessageExchange.send throws, MessageExchange.ts:648-668).
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		if _, err := ex.Receive(ctx); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) || !errors.Is(err, ErrExchangeClosed) {

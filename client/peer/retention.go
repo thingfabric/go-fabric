@@ -40,7 +40,7 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 	}
 	if c.retainLocked(a, "no longer advertised") {
 		if c.keptAsFallbackLocked(a, false) {
-			c.fallback = &a
+			c.candidates.setFallback(&a)
 			c.rewakeLocked()
 		}
 		return
@@ -200,7 +200,7 @@ func (c *connection) anchorLocked() bool {
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.
 func (c *connection) anchorBesideLocked() bool {
-	if c.besideUsed || c.p.operationalHost() != "" {
+	if c.candidates.granted(exemptAnchor) || c.p.operationalHost() != "" {
 		return false
 	}
 	op := c.p.Descriptor().OperationalAddress

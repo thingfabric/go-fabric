@@ -101,7 +101,7 @@ question for the parity register, not for this note.
 
 | Reference | Fact | Outcome |
 | --- | --- | --- |
-| matter.js | **No probing, no conflict resolution**: "We claim these names without probing for a conflict first (RFC 6762 §8.1) … for not implementing §9 conflict resolution" (`MAd:180-181`). A failed socket creation withdraws the service and rethrows (`MSvc:74-87`); the worker is registered so that "a failed mDNS start does not crash the runtime" (`MSvc:66-67`). Host name is MAC-derived (reachability §5). | start failure: error to whoever awaits it; conflict: **none** |
+| matter.js | **No probing, no conflict resolution** (RFC 6762 §8.1, §9), as its own comment says (`MAd:180-181`). A failed socket creation withdraws the service and rethrows (`MSvc:74-87`); the worker is registered so that "a failed mDNS start does not crash the runtime" (`MSvc:66-67`). Host name is MAC-derived (reachability §5). | start failure: error to whoever awaits it; conflict: **none** |
 | chip minimal mDNS | No probing or conflict handling in `src/lib/dnssd/minimal_mdns` or `Adv` (grep for conflict/probe: one unrelated comment, `MM:235`). Advertiser init failure: "Failed to initialize advertiser", return, **node start continues** (`Dns:486-495`); the resolver's init result is ignored (`Srv:491`). MAC lookup failure → random host name, logged (`Dns:198`). Broadcast failures per interface are logged at detail, total failure at progress (`MM:397`, `:412`, `:416`). | **logged** |
 | chip Avahi | Collision → forced re-registration, see reachability §7.5 (`platform/Linux/DnssdImpl.cpp:385-394`, `:413-420`). | logged, self-healing |
 

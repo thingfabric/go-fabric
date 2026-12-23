@@ -52,7 +52,7 @@ type Session struct {
 	// peer's NOC subject during CASE establishment. Used by the IM
 	// dispatcher's ACL gate to evaluate per-subject ACEs that target
 	// administrator groups (Matter §9.10.5.7 + chip
-	// src/access/AccessControl.cpp:481). nil / empty for PASE.
+	// src/access/AccessControl.cpp:482). nil / empty for PASE.
 	peerCATs []uint32
 
 	// peerSessionID is the SessionID the peer has assigned for

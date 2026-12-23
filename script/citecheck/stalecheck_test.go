@@ -11,8 +11,7 @@ import (
 )
 
 // citecheckStaleRatchet is the number of citations stale.json lists: those
-// that fit an earlier pin or harness commit and not the present one, and
-// were read and left. Exact in both directions, as citecheckDriftRatchet: a
+// that fit an earlier pin or harness commit and not the present one. Exact in both directions, as citecheckDriftRatchet: a
 // new row is read, and its citation moved to the line the row names.
 const citecheckStaleRatchet = 0
 
@@ -69,6 +68,15 @@ func TestStaleAt(t *testing.T) {
 		}
 		if ok != (tc.now > 0) || row.Now != tc.now || ok && !strings.HasPrefix(before, row.Fits) {
 			t.Errorf("%d-%d %s: %+v, %v; want line %d", tc.lo, tc.hi, tc.ident, row, ok, tc.now)
+		}
+	}
+	body := []string{"class A {", "  run(", "  ) {", "    a();", "", "    b();", "  }", "  c();"}
+	for _, tc := range []struct {
+		at, to int
+		want   bool
+	}{{1, 5, true}, {1, 7, false}, {5, 1, false}} {
+		if got := encloses(body, tc.at, tc.to); got != tc.want {
+			t.Errorf("encloses %d, %d: %v", tc.at, tc.to, got)
 		}
 	}
 	if _, err := earlierTrees(repo, []string{"0123456789abcdef"}); err == nil {

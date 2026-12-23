@@ -17,13 +17,13 @@ Befund (Kommentare der Schnittstelle; Fehlercodes wörtlich aus den `@retval`-Ze
 | --- | --- | --- |
 | `HasPendingOpKeypair()` | `OK.h:35-42` | true, sobald ein Schlüssel aus `NewOpKeypairForFabric` existiert und weder Commit noch Revert lief — **auch wenn er noch nicht aktiv ist** (`:38-40`). Kein Fabric-Index-Parameter. |
 | `HasOpKeypairForFabric(idx)` | `OK.h:44-56` | true nur, wenn `SignWithOpKeypair` für die Fabric jetzt gelänge: committeter Schlüssel **oder** aktivierter Pending (`:47-49`). Nur `New` ohne `Activate` und ohne alten Schlüssel → false (`:50-51`). |
-| `NewOpKeypairForFabric(idx, outCSR)` | `OK.h:58-80` | Erzeugt Schlüssel **und CSR** in einem Aufruf (`:59-60`). Schlüssel ist temporär, signierfähig erst nach `Activate` (`:62-63`), zerstört durch `RevertPendingKeypair` vor Commit (`:63-64`). Bestehender Pending **derselben** Fabric wird ersetzt (`:65`). „Only one pending operational keypair is supported at a time" (`:67`). Fehler: `BUFFER_TOO_SMALL` (`:73`), `INCORRECT_STATE` nicht initialisiert (`:74`), `INVALID_FABRIC_INDEX` bei Pending für **andere** Fabric oder ungültigem Index (`:75-76`), `NOT_IMPLEMENTED` wenn nur Signieren unterstützt (`:77`). |
-| `ActivateOpKeypairForFabric(idx, nocPublicKey)` | `OK.h:82-102` | Macht den Pending temporär zum Signierschlüssel, **nur wenn** `nocPublicKey` zum letzten `New` passt (`:83-85`). Zweck wörtlich: für AddNOC und UpdateNOC, damit der Schlüssel „can be used for CASE while not committing it yet to permanent storage" (`:87-88`). Fehler: `INCORRECT_STATE` (`:94`), `INVALID_FABRIC_INDEX` kein passender Pending (`:95-96`), `INVALID_PUBLIC_KEY` (`:97-98`), `NOT_IMPLEMENTED` (`:99`). |
-| `CommitOpKeypairForFabric(idx)` | `OK.h:104-120` | Macht den Pending dauerhaft, **ersetzt** einen früher committeten (`:105-107`); „to be used when CommissioningComplete is successfully received" (`:109`). Fehler: `INCORRECT_STATE` nicht initialisiert **oder `Activate` noch nicht gerufen** (`:114-115`), `INVALID_FABRIC_INDEX` kein Pending für `idx` (`:116`), `NOT_IMPLEMENTED` (`:117`). |
+| `NewOpKeypairForFabric(idx, outCSR)` | `OK.h:58-80` | Erzeugt Schlüssel **und CSR** in einem Aufruf (`:59-60`). Schlüssel ist temporär, signierfähig erst nach `Activate` (`:62-63`), zerstört durch `RevertPendingKeypair` vor Commit (`:63-64`). Bestehender Pending **derselben** Fabric wird ersetzt (`:65`). Höchstens ein Pending zugleich (`:67`). Fehler: `BUFFER_TOO_SMALL` (`:73`), `INCORRECT_STATE` nicht initialisiert (`:74`), `INVALID_FABRIC_INDEX` bei Pending für **andere** Fabric oder ungültigem Index (`:75-76`), `NOT_IMPLEMENTED` wenn nur Signieren unterstützt (`:77`). |
+| `ActivateOpKeypairForFabric(idx, nocPublicKey)` | `OK.h:82-102` | Macht den Pending temporär zum Signierschlüssel, **nur wenn** `nocPublicKey` zum letzten `New` passt (`:83-85`). Zweck: für AddNOC und UpdateNOC, CASE mit dem neuen Schlüssel vor dem dauerhaften Speichern (`:87-88`). Fehler: `INCORRECT_STATE` (`:94`), `INVALID_FABRIC_INDEX` kein passender Pending (`:95-96`), `INVALID_PUBLIC_KEY` (`:97-98`), `NOT_IMPLEMENTED` (`:99`). |
+| `CommitOpKeypairForFabric(idx)` | `OK.h:104-120` | Macht den Pending dauerhaft, **ersetzt** einen früher committeten (`:105-107`); gedacht für den Empfang von CommissioningComplete (`:109`). Fehler: `INCORRECT_STATE` nicht initialisiert **oder `Activate` noch nicht gerufen** (`:114-115`), `INVALID_FABRIC_INDEX` kein Pending für `idx` (`:116`), `NOT_IMPLEMENTED` (`:117`). |
 | `ExportOpKeypairForFabric(idx, out)` | `OK.h:122-138` | Liest den **committeten** Schlüssel aus. Nicht rein virtuell: Default `NOT_IMPLEMENTED` (`:135-138`). `UNSUPPORTED_CHIP_FEATURE`, wenn Export aus Sicherheitsgründen nicht geht (`:128`); `PERSISTED_STORAGE_VALUE_NOT_FOUND` ohne Schlüssel (`:131`). |
 | `MigrateOpKeypairForFabric(idx, other)` | `OK.h:140-160` | Übernimmt den Schlüssel aus einem anderen Keystore. Default `NOT_IMPLEMENTED` (`:157-160`). |
-| `RemoveOpKeypairForFabric(idx)` | `OK.h:162-176` | „for fail-safe handling and RemoveFabric. Removes both the pending operational keypair for the fabricIndex (if any) and the committed one (if any)" (`:165-166`). Fehler: `INCORRECT_STATE` (`:171`), `INVALID_FABRIC_INDEX` kein Schlüssel (`:172`), `NOT_IMPLEMENTED` (`:173`). |
-| `RevertPendingKeypair()` | `OK.h:178-188` | Gibt den Pending frei, sodass wieder der zuvor committete signiert (`:179-180`); „when a fail-safe expires prior to CommissioningComplete" (`:182`). **Kein Fehlerkanal:** „cannot error-out and must always succeed, even on a no-op" (`:184-186`). Kein Parameter. |
+| `RemoveOpKeypairForFabric(idx)` | `OK.h:162-176` | Für Fail-Safe und RemoveFabric; löscht den Pending und den committeten der Fabric, soweit vorhanden (`:165-166`). Fehler: `INCORRECT_STATE` (`:171`), `INVALID_FABRIC_INDEX` kein Schlüssel (`:172`), `NOT_IMPLEMENTED` (`:173`). |
+| `RevertPendingKeypair()` | `OK.h:178-188` | Gibt den Pending frei, sodass wieder der zuvor committete signiert (`:179-180`); gedacht für den Ablauf des Fail-Safe vor CommissioningComplete (`:182`). **Kein Fehlerkanal:** gelingt immer, auch ohne Pending (`:184-186`). Kein Parameter. |
 | `SupportsSignWithOpKeypairInBackground()` | `OK.h:191-202` | Default false; bei true muss sich der Keystore selbst schützen (Mutex), weil CASE jederzeit im Hintergrund signieren kann (`:194-197`). |
 | `SignWithOpKeypair(idx, msg, outSig)` | `OK.h:204-222` | Signiert mit dem aktiven Schlüssel: aktivierter Pending hat Vorrang, sonst der zuletzt committete (`:207-209`). Fehler: `INCORRECT_STATE` (`:216`), `INVALID_FABRIC_INDEX` kein aktiver Schlüssel (`:217-218`). |
 | `AllocateEphemeralKeypairForCASE()` / `ReleaseEphemeralKeypair()` | `OK.h:224-248` | Vorhanden. Nur für CASE-Ephemeral-Schlüssel (`:229`); mehrere gleichzeitig müssen möglich sein (`:231-234`); Rückgabe nur über `Release…` (`:236-238`). |
@@ -271,14 +271,14 @@ Nebenbefund: die Go-Kommentare zitieren matter.js am alten Pin `db021da0` (`oper
 
 **Sätze, die ein Implementierer als Zitat schreiben darf** (jeweils mit der Zeile):
 
-- „Only one pending operational keypair is supported at a time." — `OperationalKeystore.h:67`.
-- „If a pending keypair already existed for the given `fabricIndex`, it is replaced by this call." — `:65`.
+- Höchstens ein Pending zugleich — `OperationalKeystore.h:67`.
+- Ein zweites `New` derselben Fabric ersetzt den Pending — `:65`.
 - Der Pending wird erst nach `ActivateOpKeypairForFabric` für `SignWithOpKeypair` nutzbar — `:62-63`.
 - Activate dient AddNOC und UpdateNOC, damit der Schlüssel für CASE gilt, ohne schon dauerhaft gespeichert zu sein —
   `:87-88`.
 - Commit „when CommissioningComplete is successfully received", ersetzt den früher committeten — `:105-109`; Commit
   vor Activate ist `CHIP_ERROR_INCORRECT_STATE` — `:114-115`.
-- `RevertPendingKeypair` „cannot error-out and must always succeed, even on a no-op" — `:184-186`; danach signiert
+- `RevertPendingKeypair` gelingt immer, auch ohne Pending — `:184-186`; danach signiert
   der zuvor committete Schlüssel — `:179-180`.
 - `SignWithOpKeypair`: aktivierter Pending zuerst, sonst der zuletzt committete — `:207-209`.
 - chips Default hält den Pending nur im Speicher und schreibt erst im Commit —

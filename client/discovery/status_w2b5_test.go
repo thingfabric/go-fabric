@@ -37,9 +37,9 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ended chan struct{}
+	var ended *statusResolution
 	inTurn(t, n, func() {
-		ended = svc.status.resolving
+		ended = svc.status.running
 		// The new address ends the resolution and marks the service
 		// reachable; the observer after the resolution's own makes it
 		// unreachable again in the same turn, before the cleanup.
@@ -47,8 +47,8 @@ func TestStatus_CompletedResolutionStartsNoneW2B5(t *testing.T) {
 		n.handleMessage(mdns.QueryResponse{Msg: b})
 	})
 	eventually(t, "the completed resolution's cleanup", func() bool {
-		var cur chan struct{}
-		inTurn(t, n, func() { cur = svc.status.resolving })
+		var cur *statusResolution
+		inTurn(t, n, func() { cur = svc.status.running })
 		return cur != ended
 	})
 	if st.Reachable() {

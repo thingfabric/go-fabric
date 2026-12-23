@@ -93,7 +93,7 @@ Server feature handling (IMS): CIP-only default :838; LITS->CIP required :205-20
 
 - `IcdCounter` (protocol/src/icd/IcdCounter.ts:32-85): `BOOT_BUMP = 1000` (:16); constructor `(persistedValue + BOOT_BUMP) >>> 0` (:50-52); `changed = Observable<[number]>` (:36); `increment()` -> `advance(1)` (:64-66); `advance(by)` validates integer 0..0xffffffff else ImplementationError, wraps `>>> 0`, emits `changed` (:77-84); `static randomInitialValue(crypto)` = `(crypto.randomUint32 >>> 4) + 1` (range 1..2^28, :46-48).
 - Server use: seed (:264-267), boot-bump persisted to `state.icdCounter` once online (:272), each increment persisted via `#persistCounter` (:544-546). Attribute `icdCounter` has quality "N C" (element :52).
-- Registration persistence on the device: `state.registeredClients` (attribute, quality N, fabric-scoped) and `state.icdCounter` (N) persist as behavior state; the ICDToken `key` is not in the struct (deprecated field `Key`, F) so it persists in the non-attribute `state.icdKeys` (`@field(listOf(IcdKeyEntry), nonvolatile)`, IMS:787-791). The operational view `fabric.icd` (FabricIcd registrations) is runtime-only and rebuilt on every online (IMS:315-342; FabricIcd doc `FabricIcd.ts:17-23`: "Populated by owning behaviors at init; persistence stays with those behaviors").
+- Registration persistence on the device: `state.registeredClients` (attribute, quality N, fabric-scoped) and `state.icdCounter` (N) persist as behavior state; the ICDToken `key` is not in the struct (deprecated field `Key`, F) so it persists in the non-attribute `state.icdKeys` (`@field(listOf(IcdKeyEntry), nonvolatile)`, IMS:787-791). The operational view `fabric.icd` (FabricIcd registrations) is runtime-only and rebuilt on every online (IMS:315-342; FabricIcd doc `FabricIcd.ts:17-23`: the behaviors fill it at init and keep the storage).
 - Subscription persistence is turned off on an ICD node (IMS:234-236).
 
 ### 1.6 IcdMode.ts (152 lines): the state machine
@@ -153,7 +153,7 @@ Server feature handling (IMS): CIP-only default :838; LITS->CIP required :205-20
 
 ### 2.2 IcdPeerSchedule (protocol/src/icd/IcdPeerSchedule.ts)
 - `static CHECK_IN_MARGIN = Seconds(10)` :28; `DEFAULT_TIMINGS {activeModeThreshold 5 s, activeModeDuration 0, idleModeDuration 30 s}` :30-34.
-- `timings` get/set :39-45; `activeUntil` :48-50; `nextCheckInDue` = `activeUntil + idleWindow` or undefined :53-58; `idleWindow` = `idleModeDuration + CHECK_IN_MARGIN` :61-63; `noteCheckIn(now, activeModeThreshold?)` :66-70 (active for `max(activeModeDuration, threshold)`, "the longer of the two, not their sum, as the CHIP SDK's ICDManager does"); `noteActive(now)` :73-75 (threshold); `noteStayActive(now, promised)` :78-80; `#extendActive` :82-87 (never shortens). `Timings` interface :92-96.
+- `timings` get/set :39-45; `activeUntil` :48-50; `nextCheckInDue` = `activeUntil + idleWindow` or undefined :53-58; `idleWindow` = `idleModeDuration + CHECK_IN_MARGIN` :61-63; `noteCheckIn(now, activeModeThreshold?)` :66-70 (active for `max(activeModeDuration, threshold)`, their maximum, as chip's ICDManager); `noteActive(now)` :73-75 (threshold); `noteStayActive(now, promised)` :78-80; `#extendActive` :82-87 (never shortens). `Timings` interface :92-96.
 
 ### 2.3 IcdPeerWakefulness (protocol/src/icd/IcdPeerWakefulness.ts)
 - State :36-48: `#awake`, `#available` (AsyncObservableValue(true)), `#operatingModeChanged` (AsyncObservableValue(false)), `#checkInMissed` (AsyncObservable<[]>), `#schedule`, `#subscriptions` Set, `#requiresAwait=false`, `#suspended`, `#closed`, two timers.

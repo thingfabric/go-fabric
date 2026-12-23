@@ -100,7 +100,7 @@ func TestMeasurementServerOffTheBridgedEndpoints(t *testing.T) {
 
 				reports := make(chan struct{}, 16)
 				if _, err := fabrictest.Subscribe(ctx, p, client.SubscribeRequest{
-					Attributes: []client.AttributePath{path}, MaxIntervalCeiling: new(time.Hour),
+					Attributes: []client.AttributePath{path}, MaxIntervalCeiling: client.Interval(time.Hour),
 					Updated: func(_ context.Context, r *client.Report) error {
 						if len(r.Attributes) > 0 {
 							reports <- struct{}{}

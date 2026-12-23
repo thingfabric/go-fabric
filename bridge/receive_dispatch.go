@@ -184,10 +184,10 @@ func (b *Bridge) absorbStatusResponse(rx inbound, payload []byte) error {
 // and the owed ack discharged, so the peer's exchange closes at once
 // instead of timing out. Mirrors
 // matter.js packages/protocol/src/interaction/InteractionMessenger.ts
-// :415-419 (the default arm throws StatusResponseError InvalidAction) and
+// :429-433 (the default arm throws StatusResponseError InvalidAction) and
 // :431-461 (sendStatus unless the session is a group session); chip
 // src/app/InteractionModelEngine.cpp:1121-1125 ("Msg type %d not
-// supported", InvalidAction) and :1138-1141 (StatusResponse::Send for a
+// supported", InvalidAction) and :1141 (StatusResponse::Send for a
 // non-group exchange). A responder-role message no exchange waits for,
 // and any such message on a group session, is dropped with
 // ErrUnsupportedOpcode.
@@ -693,7 +693,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	// The session's subject goes with the command so cluster handlers
 	// can distinguish PASE from CASE — required by
 	// GeneralCommissioning.CommissioningComplete (matter.js
-	// GeneralCommissioningServer.ts:218-243), AccessControl Write
+	// GeneralCommissioningServer.ts:219-244), AccessControl Write
 	// validation (AuthMode-vs-fabric coupling), and
 	// OperationalCredentials AddNOC PASE-only guard.
 	invokeSubject := b.sessionSubjectOn(rx.hdr.SessionID, false, rx.src)
@@ -963,7 +963,7 @@ type invokedCluster struct {
 // concrete path's is (R2-P6-par-0401): matter.js runs and commits a
 // wildcard-endpoint or group invoke per endpoint exactly as a concrete
 // one, and the commit is what advances the DataVersion and announces the
-// change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1671-1673,
+// change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1672-1673,
 // :1527 at effbe2151). A subscription manager is required for the
 // comparison to matter; without one this is a no-op.
 func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
@@ -1483,7 +1483,7 @@ func (b *Bridge) sessionAttestationChallenge(sessionID datatype.SessionID) ([]by
 // expands to ([im.DispatchEndpoints]); a command that fails its checks
 // defers nothing (matter.js CommandInvokeResponse's dispatch endpoints,
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165,
-// :297 at effbe2151). matter.js gates this behind its "delay-report-data"
+// :298 at effbe2151). matter.js gates this behind its "delay-report-data"
 // forward feature, which its own CHIP test support switches on
 // (TC-IDM-1.5); the module acts on it always (BD-Matter-DelayReportData).
 func (b *Bridge) deferReportsFor(ctx context.Context, dispatcher im.Dispatcher, req im.InvokeRequest) {

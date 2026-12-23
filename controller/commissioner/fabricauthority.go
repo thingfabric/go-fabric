@@ -199,7 +199,7 @@ func (a *FabricAuthority) replaceNOC(ctx context.Context, f *Fabric, subject mat
 	}
 	renewed, err := buildFabric(a.ca, FabricConfig{
 		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
-		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: signer,
+		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: signer, Logger: a.log,
 	}, f.IPK, key, noc)
 	if err != nil {
 		return nil, err

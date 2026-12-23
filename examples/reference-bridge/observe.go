@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/thobserve"
+	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -46,6 +47,15 @@ type observedInvoke struct {
 	Request  string                  `json:"request,omitempty"`
 	Response string                  `json:"response,omitempty"`
 	Status   contract.Status         `json:"status"`
+}
+
+// applyObserver gives cfg the harness's view of the served commands when
+// --th-observe names a file; --dump-surface serves none.
+func applyObserver(cfg *node.Config, f flags, dump *dumpEnv, logger *slog.Logger) (err error) {
+	if f.thObserve != "" && dump == nil {
+		cfg.HandlerContext, err = observeInvokes(f.thObserve, logger)
+	}
+	return err
 }
 
 // observeInvokes opens the file and returns the node.Config.HandlerContext

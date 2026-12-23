@@ -41,7 +41,7 @@ func threadPre13() Properties {
 
 // bounds is subscriptionIntervalBoundsFor({ properties, request }).
 func bounds(p Properties, reqFloor, reqCeiling *time.Duration) (floor, ceiling time.Duration) {
-	return intervalBounds(p, reqFloor, reqCeiling, rand.Float64, slog.New(slog.DiscardHandler))
+	return intervalBounds(p, bound(reqFloor), bound(reqCeiling), rand.Float64, slog.New(slog.DiscardHandler))
 }
 
 // expectJittered is PhysicalDevicePropertiesTest.ts:128-133: up to

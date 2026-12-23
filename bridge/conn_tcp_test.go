@@ -224,7 +224,7 @@ func serverConnOpen(t *testing.T, r *connRoute) bool {
 // TCP connection is answered on it, and MRP is off there — the reply
 // neither requests nor piggybacks an acknowledgement, and no standalone
 // acknowledgement is owed for the request's R flag (matter.js
-// MessageExchange.ts:448-452, :660, :680-686; Session.ts:355-356).
+// MessageExchange.ts:492-496, :706, :726-732; Session.ts:368-370).
 func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -484,7 +484,7 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 
 // TestUnsolicitedReportOverTCPHasNoMRP: an ongoing report routed to a
 // TCP-bound session is sent on the connection without the R flag and is
-// not tracked for retransmission (MessageExchange.ts:665, :757).
+// not tracked for retransmission (MessageExchange.ts:706, :799).
 func TestUnsolicitedReportOverTCPHasNoMRP(t *testing.T) {
 	h := newTCPHarness(t)
 	c := &fakeConn{}

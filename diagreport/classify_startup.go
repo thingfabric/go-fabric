@@ -194,7 +194,7 @@ func sendsFailed(sends []StartSend) bool {
 		return false
 	}
 	for _, s := range sends {
-		if s.Reach != "failed" {
+		if s.Reach != SendFailed {
 			return false
 		}
 	}

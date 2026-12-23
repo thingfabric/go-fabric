@@ -8,7 +8,7 @@
 // PASE, and the endpoints an invoke dispatches to.
 //
 // matter.js runs CommandInvokeResponse on a MockServerNode at the mock's
-// default access level, Operate (invokeCmdRaw, :836-838); the port invokes
+// default access level, Operate (invokeCmdRaw, CommandInvokeResponseTest.ts:834-836 at effbe2151); the port invokes
 // over the wire from a commissioned fabrictest pair granted Operate
 // (Pair.Grant), or over a PASE session (Controller.PASE) where matter.js
 // builds a session without fabric. A batch, a wildcard path, a
@@ -113,8 +113,8 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 
 	t.Run("invokes model-known absent high-privilege command as existence status for operate-only subject", func(t *testing.T) {
 		t.Parallel()
-		// Groups.AddGroup: invoke privilege Manage, cluster absent on the
-		// root.
+		// The root has no Groups cluster; AddGroup needs Manage, which the
+		// subject lacks.
 		h := newInvokeHost(t, datatype.PrivilegeOperate)
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: cmdPath(0, groups.ClusterID, groups.CmdAddGroup)}}}),
 			invokeEntry{ep: 0, cluster: groups.ClusterID, cmd: groups.CmdAddGroup, status: contract.StatusUnsupportedCluster})
@@ -210,7 +210,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 		t.Parallel()
 		h := newInvokeHost(t, datatype.PrivilegeOperate, lightSpec("light:1"))
 		ep := h.ep("light:1")
-		// OnWithTimedOff expects a structure; a bare integer cannot decode.
+		// The fields of OnWithTimedOff sent as a bare integer.
 		h.assert(t, rawInvoke(t, h.pair, im.InvokeRequest{Invokes: []im.CommandInvocation{{
 			Path: cmdPath(ep, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff), Fields: interactionRaw(tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: 5}),
 		}}}),
@@ -559,7 +559,8 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		}
 	}
 	// pase opens a PASE session from a second controller to the
-	// commissioned device — matter.js paseExchange (:676-686).
+	// commissioned device — matter.js paseExchange
+	// (CommandInvokeResponseTest.ts:677-687 at effbe2151).
 	pase := func(t *testing.T, d *deferHost) *fabrictest.Pair {
 		t.Helper()
 		ctx := parityCtx(t)

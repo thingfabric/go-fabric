@@ -14,7 +14,7 @@ import (
 // TestServerNodeOrphanedFabricDataParityMatterJS ports matter.js
 // packages/node/test/node/ServerNodeTest.ts:1640-1679 at effbe2151
 // ("sanitizes orphaned fabric-scoped data at startup"): matter.js persists
-// an ACL entry of a fabric that does not exist and strips it when the node
+// an ACL entry with the index of no fabric and strips it when the node
 // starts (limitNodeDataToAllowedFabrics, ServerEnvironment.ts:187-195). The
 // Go store cannot hold it in the first place — an area's write for a
 // fabric the store does not have is refused (store.Port, storetest's

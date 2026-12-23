@@ -89,8 +89,9 @@ type recordReaction struct {
 	unused bool
 }
 
-// settle does what the turn's changes lead to: first the reactions to
-// changed records, in the order they were recorded; then each service whose
+// settle does what the turn's changes lead to: first the names it discovered
+// are announced, a name whose records went again meanwhile excepted, before the
+// reactions to changed records, in the order they were recorded; then each service whose
 // addresses or parameters changed tells its observers, once, with the
 // reactions that causes; and last the solicitor puts one query together for
 // all that was asked for on the way. It reports how many services spoke.
@@ -115,8 +116,21 @@ func (n *Names) settle() (told int) {
 	return told
 }
 
+// react announces discovered names and runs the reactions, those that the one or
+// the other leads to included: a discovery goes before every reaction.
 func (n *Names) react() {
-	for len(n.reactions) > 0 {
+	for {
+		if len(n.newly) > 0 {
+			nm := n.newly[0]
+			n.newly = n.newly[1:]
+			if nm.isDiscovered() {
+				n.discovered.Emit(n.logger, "matter.discovery.listener_panic", "discovered", nm)
+			}
+			continue
+		}
+		if len(n.reactions) == 0 {
+			return
+		}
 		r := n.reactions[0]
 		n.reactions = n.reactions[1:]
 		if r.unused {

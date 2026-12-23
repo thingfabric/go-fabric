@@ -83,9 +83,9 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		})
 	}
 
-	// InteractionProtocolTest.ts:1293-1322: ConfigurationVersion defaults
-	// to 1; skipGlobalAttributes drops 3 of the 23 BasicInformation
-	// attributes while the filter version is current.
+	// InteractionProtocolTest.ts:1293-1322. The version a fresh node has is
+	// 1. With that in the path the flag leaves out what it always leaves
+	// out, the global attributes, three of BasicInformation's here.
 	withVersion := func(version uint32, has bool) im.ConcreteAttributePath {
 		p := wildcardEndpoint(basicinfo.ClusterID, im.WildcardSkipGlobalAttributes)
 		p.WildcardFilterConfigurationVersion, p.HasWildcardFilterConfigurationVersion = version, has

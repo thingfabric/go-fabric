@@ -34,19 +34,19 @@ func TestNetworkProfilesParity(t *testing.T) {
 		}
 		t.Run("fast and unlimited carry no additive delay", func(t *testing.T) {
 			n := NewNetworkProfiles(nil, nil, nil)
-			if get(t, n, "fast").AdditionalMrpDelay != 0 || get(t, n, "unlimited").AdditionalMrpDelay != 0 {
+			if get(t, n, "fast").Margins.Messaging != 0 || get(t, n, "unlimited").Margins.Messaging != 0 {
 				t.Error("fast or unlimited carries a delay")
 			}
 		})
 		t.Run("wifi carries 1s", func(t *testing.T) {
-			if d := get(t, NewNetworkProfiles(nil, nil, nil), "wifi").AdditionalMrpDelay; d != s {
+			if d := get(t, NewNetworkProfiles(nil, nil, nil), "wifi").Margins.Messaging; d != s {
 				t.Errorf("wifi %v", d)
 			}
 		})
 		t.Run("icdLit is unthrottled and carries no additive delay", func(t *testing.T) {
 			p := get(t, NewNetworkProfiles(nil, nil, nil), "icdLit")
-			if p.AdditionalMrpDelay != 0 || p.Connect != nil {
-				t.Fatalf("icdLit delay %v connect %v", p.AdditionalMrpDelay, p.Connect)
+			if p.Margins.Messaging != 0 || p.Connect != nil {
+				t.Fatalf("icdLit delay %v connect %v", p.Margins.Messaging, p.Connect)
 			}
 			ctx := context.Background()
 			s1, err1 := p.Semaphore.Obtain(ctx)
@@ -63,7 +63,7 @@ func TestNetworkProfilesParity(t *testing.T) {
 		t.Run("conservative, thread and unknown carry 1.5s", func(t *testing.T) {
 			n := NewNetworkProfiles(nil, nil, nil)
 			for _, id := range []string{"conservative", "thread", "unknown"} {
-				if d := get(t, n, id).AdditionalMrpDelay; d != 1500*ms {
+				if d := get(t, n, id).Margins.Messaging; d != 1500*ms {
 					t.Errorf("%s %v", id, d)
 				}
 			}
@@ -78,14 +78,14 @@ func TestNetworkProfilesParity(t *testing.T) {
 			n := NewNetworkProfiles(nil, nil, nil)
 			n.SetDefaults(ProfilesConfig{Conservative: ProfileOverride{BDXAdditionalMrpDelay: To(3 * s)}})
 			c := get(t, n, "conservative")
-			if c.AdditionalMrpDelay != 1500*ms || c.Margins.BDX != 3*s {
-				t.Errorf("delay %v bdx %v", c.AdditionalMrpDelay, c.Margins.BDX)
+			if c.Margins.Messaging != 1500*ms || c.Margins.BDX != 3*s {
+				t.Errorf("delay %v bdx %v", c.Margins.Messaging, c.Margins.BDX)
 			}
 		})
 		t.Run("connect and probe sub-profiles inherit the parent additive delay", func(t *testing.T) {
 			c := get(t, NewNetworkProfiles(nil, nil, nil), "conservative")
-			if c.Connect.AdditionalMrpDelay != 1500*ms || c.ProbeAddress.AdditionalMrpDelay != 1500*ms {
-				t.Errorf("connect %v probe %v", c.Connect.AdditionalMrpDelay, c.ProbeAddress.AdditionalMrpDelay)
+			if c.Connect.Margins.Messaging != 1500*ms || c.ProbeAddress.Margins.Messaging != 1500*ms {
+				t.Errorf("connect %v probe %v", c.Connect.Margins.Messaging, c.ProbeAddress.Margins.Messaging)
 			}
 		})
 		t.Run("a configured value overrides the default and propagates to sub-profiles", func(t *testing.T) {
@@ -93,8 +93,8 @@ func TestNetworkProfilesParity(t *testing.T) {
 				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: To(3 * s)},
 				Connect:        To(ConcreteLimits{Exchanges: 1}),
 			})
-			if p.AdditionalMrpDelay != 3*s || p.Connect.AdditionalMrpDelay != 3*s {
-				t.Errorf("delay %v connect %v", p.AdditionalMrpDelay, p.Connect.AdditionalMrpDelay)
+			if p.Margins.Messaging != 3*s || p.Connect.Margins.Messaging != 3*s {
+				t.Errorf("delay %v connect %v", p.Margins.Messaging, p.Connect.Margins.Messaging)
 			}
 		})
 		t.Run("a sub-profile may override the inherited value", func(t *testing.T) {
@@ -102,14 +102,14 @@ func TestNetworkProfilesParity(t *testing.T) {
 				ConcreteLimits: ConcreteLimits{Exchanges: 4, AdditionalMrpDelay: To(3 * s)},
 				Connect:        To(ConcreteLimits{Exchanges: 1, AdditionalMrpDelay: To(time.Duration(0))}),
 			})
-			if p.AdditionalMrpDelay != 3*s || p.Connect.AdditionalMrpDelay != 0 {
-				t.Errorf("delay %v connect %v", p.AdditionalMrpDelay, p.Connect.AdditionalMrpDelay)
+			if p.Margins.Messaging != 3*s || p.Connect.Margins.Messaging != 0 {
+				t.Errorf("delay %v connect %v", p.Margins.Messaging, p.Connect.Margins.Messaging)
 			}
 		})
 		t.Run("defaults to zero when neither limits nor parent specify a value", func(t *testing.T) {
 			p := NewNetworkProfiles(nil, nil, nil).Configure("custom3", Limits{ConcreteLimits: ConcreteLimits{Exchanges: 4}})
-			if p.AdditionalMrpDelay != 0 {
-				t.Errorf("delay %v", p.AdditionalMrpDelay)
+			if p.Margins.Messaging != 0 {
+				t.Errorf("delay %v", p.Margins.Messaging)
 			}
 		})
 	})
@@ -121,8 +121,8 @@ func TestNetworkProfilesParity(t *testing.T) {
 			n.SetDefaults(ProfilesConfig{Thread: ProfileOverride{LimitsOverride: LimitsOverride{AdditionalMrpDelay: To(3 * s)}}})
 			fast, _ := n.Get("fast")
 			thread, _ := n.Get("thread")
-			if fast.AdditionalMrpDelay != 2*s || thread.AdditionalMrpDelay != 3*s {
-				t.Errorf("fast %v thread %v", fast.AdditionalMrpDelay, thread.AdditionalMrpDelay)
+			if fast.Margins.Messaging != 2*s || thread.Margins.Messaging != 3*s {
+				t.Errorf("fast %v thread %v", fast.Margins.Messaging, thread.Margins.Messaging)
 			}
 		})
 	})
@@ -176,7 +176,7 @@ func TestNetworkProfilesOverride(t *testing.T) {
 // (NetworkProfile.ts:184-221).
 func TestNetworkProfilesForMedium(t *testing.T) {
 	t.Parallel()
-	yes, no := true, false
+	yes := NetworkInterface{Supported: true}
 	n := NewNetworkProfiles(nil, nil, nil)
 	for _, c := range []struct {
 		name string
@@ -184,12 +184,12 @@ func TestNetworkProfilesForMedium(t *testing.T) {
 		want string
 	}{
 		{"no properties", nil, "unknown"},
-		{"thread on channel 15", &Medium{SupportsThread: true, ThreadChannel: 15}, "thread:15"},
-		{"thread active without channel", &Medium{ThreadActive: &yes}, "thread"},
-		{"thread supported but inactive, wifi active", &Medium{SupportsThread: true, ThreadActive: &no, SupportsWifi: true, WifiActive: &yes}, "wifi"},
-		{"wifi capable without medium data", &Medium{SupportsWifi: true}, "wifi"},
-		{"wifi capable, ethernet active", &Medium{SupportsWifi: true, SupportsEthernet: true, EthernetActive: &yes}, "fast"},
-		{"ethernet", &Medium{SupportsEthernet: true}, "fast"},
+		{"thread on channel 15", &Medium{Thread: yes, ThreadChannel: 15}, "thread:15"},
+		{"thread active without channel", &Medium{Thread: NetworkInterface{Link: LinkUp}}, "thread"},
+		{"thread supported but inactive, wifi active", &Medium{Thread: NetworkInterface{true, LinkDown}, WiFi: NetworkInterface{true, LinkUp}}, "wifi"},
+		{"wifi capable without medium data", &Medium{WiFi: yes}, "wifi"},
+		{"wifi capable, ethernet active", &Medium{WiFi: yes, Ethernet: NetworkInterface{true, LinkUp}}, "fast"},
+		{"ethernet", &Medium{Ethernet: yes}, "fast"},
 		{"other means", &Medium{RootEndpointServers: 3}, "fast"},
 		{"nothing known", &Medium{}, "unknown"},
 	} {
@@ -197,7 +197,7 @@ func TestNetworkProfilesForMedium(t *testing.T) {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}
-	if a, b := n.ForMedium(&Medium{SupportsEthernet: true}), n.ForMedium(&Medium{RootEndpointServers: 1}); a != b {
+	if a, b := n.ForMedium(&Medium{Ethernet: yes}), n.ForMedium(&Medium{RootEndpointServers: 1}); a != b {
 		t.Error("two fast peers got two profiles; a profile is shared")
 	}
 }

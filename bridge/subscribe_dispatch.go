@@ -600,7 +600,7 @@ func subscribeRejectStatus(err error) contract.Status {
 // Apple Home's initial subscribe over CASE expands to ~1100 attribute reports
 // totalling 60+ KB, well past the AES-CCM 64 KB plaintext cap and the
 // per-datagram budget; its ReadClient emits exactly one StatusResponse per
-// inbound ReportData (src/app/ReadClient.cpp:574) and stays in the per-chunk
+// inbound ReportData (src/app/ReadClient.cpp:568-626) and stays in the per-chunk
 // read state until that is on the wire.
 func (b *Bridge) streamPrimingReport(ctx context.Context, abort <-chan struct{}, rx inbound, chunker *reportChunker) error {
 	leg := b.replyChunkLeg(ctx, "subscribe", rx, im.OpcodeReportData)

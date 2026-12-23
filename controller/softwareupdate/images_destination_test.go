@@ -20,9 +20,9 @@ import (
 // SHA-256 of img, base64, as the ledger states it.
 func withChecksum(info UpdateInfo, img []byte) UpdateInfo {
 	sum := sha256.Sum256(img)
-	v := info.record.SoftwareVersion
+	v := info.record
 	v.OTAChecksum = base64.StdEncoding.EncodeToString(sum[:])
-	info.record = &imageRecord{SoftwareVersion: v}
+	info.record = v
 	return info
 }
 
@@ -73,7 +73,7 @@ func TestImagesDownloadByOrigin(t *testing.T) {
 	// A test-net update takes the test-net client: its host client here,
 	// while the production client has none.
 	testInfo := httpsInfo
-	testInfo.Source = dcl.SourceTest
+	testInfo.Source, testInfo.origin = dcl.SourceTest, originTestLedger
 	split := hostLedger(0)
 	split.Client = &dcl.Client{BaseURL: "https://" + noLedgerHost}
 	if name, err := NewImages(ImagesConfig{Ledger: split, Logger: quietLog()}).DownloadUpdate(ctx, testInfo, true); err != nil || name != "fff1.8000.test.3" {

@@ -94,8 +94,8 @@ returned nothing.
 
 - Verdict: **still present** (override file unchanged pin → HEAD). Model-level only.
 - M: `support/models/src/local/GroupKeyManagementOverrides.ts:15-16`
-  `// Conformance of this field in the struct is "provisional, mandatory" which in fact means "optional"` /
-  `// TODO: We should do this already in the conformance interpreter`; `:26`
+  reads the struct field's "P, M" as optional
+  and leaves a TODO to the interpreter; `:26`
   `{ tag: "field", id: 0x8, name: "GroupKeyMulticastPolicy", conformance: "O", default: 0 },` — no `until`.
 - M: scrapes: `support/models/src/v1.4/spec.ts` … `v1.5.1` `conformance: "P, M"`; `v1.6` and
   `v1.6.1/spec.ts:35289-35290` `conformance: "D"`. Result `packages/model/src/standard/elements/group-key-management.element.ts:133-134`
@@ -103,7 +103,7 @@ returned nothing.
 - M: chip `043d5633:data_model/1.6.1/clusters/Group-Key-Management-Cluster.xml:178-180` `<deprecateConform/>`.
 - M: matter.js's server already treats the field as on its way out:
   `packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:48-49`
-  ("reported as the PerGroupID default until the field is obsolete"). PR #4595 (merged) is that change.
+  (the field keeps the PerGroupID default while it exists). PR #4595 (merged) is that change.
 - go-fabric: `docs/chip-datamodel-crosscheck.md:303-307`, `internal/chipdm/acknowledged.go:237-247`.
 - Evidence kind: code reading only; no wire behaviour differs (a D field may still be sent), so no log shows it.
 - Duplicates: none. Terms `GroupKeySetStruct conformance`, `GroupKeyMulticastPolicy deprecated`,
@@ -181,7 +181,7 @@ returned nothing.
 
 - Verdict: **still present** at pin and HEAD (file last changed `e2679210a`, 2026-07-06).
 - M: `packages/protocol/src/thread/OperationalDataset.ts:41` `raw: Bytes;` on the interface; `:60` `raw: blob.slice(),`
-  in `decode`; `:94` "Safe to log or expose via the public API — secret material is removed"; `:100-102`
+  in `decode`; `:94` promises a copy without secrets, fit for logs and the public API; `:100-102`
   `return { ...ds, pskc: undefined, networkKey: undefined };` — the spread keeps `raw`, the undecoded dataset with
   the network key and PSKc. The tests build their input with `raw: new Uint8Array()`
   (`packages/protocol/test/thread/OperationalDatasetTest.ts:156-200`), so they do not see it.

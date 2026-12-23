@@ -4,14 +4,18 @@
 package updates
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/bdx/otaimage"
 	"thingfabric.dev/go-fabric/client/exchange"
-	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
@@ -53,17 +57,42 @@ func TestProductCheckErrorsWalksTheJoin(t *testing.T) {
 	}
 }
 
+// errLedger is the ledger failure of [failingProducts].
+var errLedger = errors.New("ledger unreachable")
+
+// failingProducts is an image store whose ledger is unreachable for every
+// product but answers, which it does not list and for which version 2 is
+// stored as a local image.
+func failingProducts(t *testing.T, answers uint16) *softwareupdate.Images {
+	t.Helper()
+	imgs := imagesOf(func(r *http.Request) (*http.Response, error) {
+		if !strings.Contains(r.URL.Path, "/"+strconv.Itoa(int(answers))) {
+			return nil, errLedger
+		}
+		return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody, Request: r}, nil
+	})
+	img, err := otaimage.Create(otaimage.CreateOptions{
+		VendorID: 0xFFF1, ProductID: answers, SoftwareVersion: 2, SoftwareVersionString: "v2",
+		Payload: bytes.Repeat([]byte{0x5A}, 64),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := imgs.Store(t.Context(), img, softwareupdate.ModeLocal, nil); err != nil {
+		t.Fatal(err)
+	}
+	return imgs
+}
+
 // TestQueryUpdatesNamesTheFailedProducts (go-fabric#555): the error of
 // QueryUpdates and CheckForUpdates carries each failed product with its
 // nodes beside the updates found, so a caller attributes the failures
 // without checking node by node again.
 func TestQueryUpdatesNamesTheFailedProducts(t *testing.T) {
 	t.Parallel()
-	r := newManagerRig(t, nil)
-	failed := productCheckFailed(0xFFF1, 0x8000, 1, []prepared{{peer: testPeer}}, softwareupdate.ErrOTA)
-	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
-		return []softwareupdate.PeerUpdate{{Peer: exchange.PeerAddress{FabricIndex: 1, NodeID: 0x33}}}, true, errors.Join(failed)
-	}
+	r := newManagerRig(t, func(c *Config) { c.Images, c.AllowLocalImages = failingProducts(t, 0x8002), true })
+	r.extra = map[exchange.PeerAddress]bool{{FabricIndex: 1, NodeID: 0x33}: true}
+	r.m.seams().nodes = []prepared{productNode(testPeer, 0x8000), productNode(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x33}, 0x8002)}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)
 	pes := softwareupdate.ProductCheckErrors(err)
 	if len(got) != 1 || len(pes) != 1 || !slices.Equal(pes[0].Peers, []exchange.PeerAddress{testPeer}) {

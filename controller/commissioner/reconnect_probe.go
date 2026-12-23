@@ -54,29 +54,28 @@ const (
 // deviceNetworkReport is one probe's reading of the device's network; what the
 // device left out is nil or empty.
 type deviceNetworkReport struct {
-	networkingStatus *string // NetworkCommissioning LastNetworkingStatus, by name
-	connectError     *int32  // LastConnectErrorValue
-	connected        *bool   // any of the root's Networks Connected
-	threadRole       *string // ThreadNetworkDiagnostics RoutingRole, by name
-	networkName      *string
-	channel          *uint16
-	partitionID      *uint32
+	// ReconnectState is the part that leaves the probe (StepData.Reconnect).
+	ReconnectState
+	partitionID *uint32
 	// meshLocal is ThreadNetworkDiagnostics MeshLocalPrefix, invalid when
 	// absent, null or malformed.
 	meshLocal netip.Prefix
 	// addresses are the addresses of the operational interfaces
-	// (GeneralDiagnostics NetworkInterfaces with IsOperational); routable
-	// are those the operational connection can use (hintable), meshLocal
-	// counts the Thread mesh-local ones left out of it.
-	addresses      []netip.Addr
-	routable       []netip.Addr
-	meshLocalCount int
-	// interfacesKnown is NetworkInterfaces read at all.
-	interfacesKnown bool
+	// (GeneralDiagnostics NetworkInterfaces with IsOperational), the
+	// Interfaces' routable and mesh-local ones among them.
+	addresses []netip.Addr
 	// interfacesOver counts the operational interfaces with a usable
 	// address past the attribute's list bound, which are not taken
 	// (addInterfaces).
 	interfacesOver int
+}
+
+// routable are the addresses the operational connection can use.
+func (r *deviceNetworkReport) routable() []netip.Addr {
+	if r.Interfaces == nil {
+		return nil
+	}
+	return r.Interfaces.Routable
 }
 
 // key is the report as one comparable string: a probe logs when it
@@ -88,15 +87,15 @@ func (r *deviceNetworkReport) key() string {
 			fmt.Fprintf(&b, "%s=%v;", name, v)
 		}
 	}
-	opt("status", r.networkingStatus != nil, deref(r.networkingStatus))
-	opt("err", r.connectError != nil, deref(r.connectError))
-	opt("connected", r.connected != nil, deref(r.connected))
-	opt("role", r.threadRole != nil, deref(r.threadRole))
-	opt("name", r.networkName != nil, deref(r.networkName))
-	opt("channel", r.channel != nil, deref(r.channel))
+	opt("status", r.NetworkingStatus != nil, r.networkingStatusName())
+	opt("err", r.ConnectError != nil, deref(r.ConnectError))
+	opt("connected", r.Connected != nil, deref(r.Connected))
+	opt("role", r.ThreadRole != nil, r.ThreadRoleName())
+	opt("name", r.NetworkName != nil, deref(r.NetworkName))
+	opt("channel", r.ThreadChannel != nil, deref(r.ThreadChannel))
 	opt("partition", r.partitionID != nil, deref(r.partitionID))
 	opt("mesh", r.meshLocal.IsValid(), r.meshLocal)
-	opt("addresses", r.interfacesKnown, r.addresses)
+	opt("addresses", r.Interfaces != nil, r.addresses)
 	return b.String()
 }
 
@@ -106,62 +105,6 @@ func deref[T any](p *T) T {
 		return zero
 	}
 	return *p
-}
-
-// summary is the report as the Reconnect step's failure names it, e.g.
-// `the device reports Thread role=Unassigned, last networking
-// status=NetworkNotFound`. The network id (an SSID or an extended PAN id)
-// is not part of it.
-func (r *deviceNetworkReport) summary() string {
-	var parts []string
-	if r.threadRole != nil {
-		s := "Thread role=" + *r.threadRole
-		if r.networkName != nil && *r.networkName != "" {
-			s += fmt.Sprintf(" on %q", *r.networkName)
-		}
-		if r.channel != nil {
-			s += fmt.Sprintf(" channel %d", *r.channel)
-		}
-		parts = append(parts, s)
-	}
-	if r.networkingStatus != nil {
-		s := "last networking status=" + *r.networkingStatus
-		if r.connectError != nil {
-			s += fmt.Sprintf(" (error %d)", *r.connectError)
-		}
-		parts = append(parts, s)
-	}
-	if r.connected != nil {
-		parts = append(parts, fmt.Sprintf("network connected=%t", *r.connected))
-	}
-	if r.interfacesKnown {
-		if len(r.routable) == 0 {
-			parts = append(parts, "no routable address")
-		} else {
-			parts = append(parts, "addresses "+addrList(r.routable)+"; not reachable at them")
-		}
-		switch r.meshLocalCount {
-		case 0:
-		case 1:
-			parts = append(parts, "1 mesh-local address omitted")
-		default:
-			parts = append(parts, fmt.Sprintf("%d mesh-local addresses omitted", r.meshLocalCount))
-		}
-	}
-	if len(parts) == 0 {
-		return "the device reports no network state"
-	}
-	return "the device reports " + strings.Join(parts, ", ")
-}
-
-// state is the report as data (StepData.Reconnect).
-func (r *deviceNetworkReport) state() *ReconnectState {
-	s := &ReconnectState{Summary: r.summary(), ThreadRole: deref(r.threadRole), ThreadChannel: r.channel, Connected: r.connected}
-	if r.interfacesKnown {
-		n := len(r.routable)
-		s.RoutableAddresses, s.MeshLocalAddresses = &n, r.meshLocalCount
-	}
-	return s
 }
 
 func addrList(addrs []netip.Addr) string {
@@ -327,9 +270,9 @@ func (p *reconnectProbe) once(probing context.Context) bool {
 				slog.Int("max", maxProbedInterfaces()), slog.Int("dropped", r.interfacesOver))
 		}
 	}
-	if p.hint != nil && len(r.routable) > 0 {
-		targets := make([]netip.AddrPort, len(r.routable))
-		for i, a := range r.routable {
+	if routable := r.routable(); p.hint != nil && len(routable) > 0 {
+		targets := make([]netip.AddrPort, len(routable))
+		for i, a := range routable {
 			targets[i] = netip.AddrPortFrom(a, operationalPort)
 		}
 		p.hint(targets)
@@ -350,30 +293,30 @@ func sessionAddr(s *exchange.Session) netip.Addr {
 // logAttrs are the report's log attributes, the ones it carries.
 func (r *deviceNetworkReport) logAttrs() []any {
 	var out []any
-	if r.networkingStatus != nil {
-		out = append(out, slog.String("networking_status", *r.networkingStatus))
+	if r.NetworkingStatus != nil {
+		out = append(out, slog.String("networking_status", r.networkingStatusName()))
 	}
-	if r.connectError != nil {
-		out = append(out, slog.Int64("connect_error", int64(*r.connectError)))
+	if r.ConnectError != nil {
+		out = append(out, slog.Int64("connect_error", int64(*r.ConnectError)))
 	}
-	if r.connected != nil {
-		out = append(out, slog.Bool("connected", *r.connected))
+	if r.Connected != nil {
+		out = append(out, slog.Bool("connected", *r.Connected))
 	}
-	if r.threadRole != nil {
-		out = append(out, slog.String("role", *r.threadRole))
+	if r.ThreadRole != nil {
+		out = append(out, slog.String("role", r.ThreadRoleName()))
 	}
-	if r.networkName != nil {
-		out = append(out, slog.String("network_name", *r.networkName))
+	if r.NetworkName != nil {
+		out = append(out, slog.String("network_name", *r.NetworkName))
 	}
-	if r.channel != nil {
-		out = append(out, slog.Int("channel", int(*r.channel)))
+	if r.ThreadChannel != nil {
+		out = append(out, slog.Int("channel", int(*r.ThreadChannel)))
 	}
 	if r.partitionID != nil {
 		out = append(out, slog.Uint64("partition_id", uint64(*r.partitionID)))
 	}
-	if r.interfacesKnown {
-		out = append(out, slog.String("addresses", addrList(r.routable)))
-		if n := len(r.addresses) - len(r.routable); n > 0 {
+	if r.Interfaces != nil {
+		out = append(out, slog.String("addresses", addrList(r.Interfaces.Routable)))
+		if n := len(r.addresses) - len(r.Interfaces.Routable); n > 0 {
 			out = append(out, slog.Int("ignored", n))
 		}
 	}
@@ -474,7 +417,8 @@ func (r *deviceNetworkReport) addInterfaceList(n spec.Node, proven netip.Addr) {
 // only when it is usable by the test above: a link-local one is not, the
 // report carrying no zone.
 func (r *deviceNetworkReport) addInterfaces(ifaces []gendiag.NetworkInterface, proven netip.Addr) {
-	r.interfacesKnown = true
+	known := &ReconnectInterfaces{}
+	r.Interfaces = known
 	proven = proven.Unmap().WithZone("")
 	if !r.usableAddr(proven) {
 		proven = netip.Addr{}
@@ -530,14 +474,14 @@ func (r *deviceNetworkReport) addInterfaces(ifaces []gendiag.NetworkInterface, p
 			switch {
 			case !routableAddr(a):
 			case meshLocalAddr(a, r.meshLocal):
-				r.meshLocalCount++
+				known.MeshLocal++
 			default:
-				r.routable = append(r.routable, a)
+				known.Routable = append(known.Routable, a)
 			}
 		}
 	}
-	if i := slices.Index(r.routable, proven); i > 0 {
-		r.routable = slices.Insert(slices.Delete(r.routable, i, i+1), 0, proven)
+	if i := slices.Index(known.Routable, proven); i > 0 {
+		known.Routable = slices.Insert(slices.Delete(known.Routable, i, i+1), 0, proven)
 	}
 }
 
@@ -558,19 +502,19 @@ func parseNetworkReport(report *interaction.Report, proven netip.Addr) *deviceNe
 	}
 	if n, ok := value(netcomm.ClusterID, netcomm.AttrLastNetworkingStatus); ok {
 		if v, err := spec.DecodeNullable(spec.DecodeUint[uint8](8))(n); err == nil && !v.Null {
-			name := enumName(netcomm.NetworkCommissioningStatusEnumDef, uint64(v.Value))
-			r.networkingStatus = &name
+			status := netcomm.NetworkCommissioningStatusEnum(v.Value)
+			r.NetworkingStatus = &status
 		}
 	}
 	if n, ok := value(netcomm.ClusterID, netcomm.AttrLastConnectErrorValue); ok {
 		if v, err := spec.DecodeNullable(spec.DecodeInt[int32](32))(n); err == nil && !v.Null {
-			r.connectError = &v.Value
+			r.ConnectError = &v.Value
 		}
 	}
 	if n, ok := value(netcomm.ClusterID, netcomm.AttrNetworks); ok {
 		if nets, err := decodeNetworks(n); err == nil {
 			connected := slices.ContainsFunc(nets, func(n netcomm.NetworkInfoStruct) bool { return n.Connected })
-			r.connected = &connected
+			r.Connected = &connected
 		}
 	}
 	if n, ok := value(threaddiag.ClusterID, threaddiag.AttrMeshLocalPrefix); ok {
@@ -583,18 +527,18 @@ func parseNetworkReport(report *interaction.Report, proven netip.Addr) *deviceNe
 	}
 	if n, ok := value(threaddiag.ClusterID, threaddiag.AttrRoutingRole); ok {
 		if v, err := spec.DecodeNullable(spec.DecodeUint[uint8](8))(n); err == nil && !v.Null {
-			name := enumName(threaddiag.RoutingRoleEnumDef, uint64(v.Value))
-			r.threadRole = &name
+			role := threaddiag.RoutingRoleEnum(v.Value)
+			r.ThreadRole = &role
 		}
 	}
 	if n, ok := value(threaddiag.ClusterID, threaddiag.AttrNetworkName); ok {
 		if v, err := spec.DecodeNullable(spec.DecodeString)(n); err == nil && !v.Null {
-			r.networkName = &v.Value
+			r.NetworkName = &v.Value
 		}
 	}
 	if n, ok := value(threaddiag.ClusterID, threaddiag.AttrChannel); ok {
 		if v, err := spec.DecodeNullable(spec.DecodeUint[uint16](16))(n); err == nil && !v.Null {
-			r.channel = &v.Value
+			r.ThreadChannel = &v.Value
 		}
 	}
 	if n, ok := value(threaddiag.ClusterID, threaddiag.AttrPartitionId); ok {

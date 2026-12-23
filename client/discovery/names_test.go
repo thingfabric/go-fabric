@@ -217,7 +217,7 @@ func TestNames_ChangesAreCoalescedPerTask(t *testing.T) {
 	var got []Changes
 	inTurn(t, n, func() {
 		nm := n.get(instQ)
-		nm.on(&nameObserver{fn: func(c Changes) { got = append(got, c) }})
+		nm.observe(func(c Changes) { got = append(got, c) })
 	})
 	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, true), txtRR(instQ, 120, true, "D=1")})
 	inTurn(t, n, func() {
@@ -295,4 +295,53 @@ func TestNames_Constructors(t *testing.T) {
 		t.Skipf("no multicast here: %v", err)
 	}
 	_ = live.Close()
+}
+
+// TestName_HoldsCountOnTheirOwn: a name without a record stays while any hold of
+// it does, one released twice counted once; it counts as resolved while one of
+// its holds is a resolution's.
+func TestName_HoldsCountOnTheirOwn(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	has := func(qname string) (ok bool) {
+		t.Helper()
+		inTurn(t, n, func() { ok = n.has(qname) })
+		return ok
+	}
+	var first, second *nameHold
+	inTurn(t, n, func() {
+		nm := n.get(instQ)
+		first, second = nm.keep(), nm.follow(nil, true)
+		if !nm.isResolved() {
+			t.Error("a resolution's hold does not count as one")
+		}
+	})
+	inTurn(t, n, func() { first.release(); first.release() })
+	if !has(instQ) {
+		t.Fatal("the name went with one of its two holds")
+	}
+	inTurn(t, n, func() {
+		second.release()
+		if second.name.isResolved() {
+			t.Error("the name counts as resolved after the resolution's hold")
+		}
+	})
+	if has(instQ) {
+		t.Fatal("the name stays without a hold or a record")
+	}
+}
+
+// TestName_SRVRecordsEachKeepTheirHost: of two SRV records that name one target
+// host, on two ports, the one that stays keeps the host in the cache.
+func TestName_SRVRecordsEachKeepTheirHost(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	deliver(t, n, 0, []dns.RR{srvRR(instQ, hostQ, 5540, 120, false), srvRR(instQ, hostQ, 5541, 120, false)})
+	inTurn(t, n, func() {
+		nm := n.get(instQ)
+		nm.deleteRecord(nm.records.values()[0])
+	})
+	if !n.Has(hostQ) {
+		t.Fatal("the target host went with one of the two SRV records that name it")
+	}
 }

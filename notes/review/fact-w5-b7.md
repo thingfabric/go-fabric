@@ -206,8 +206,8 @@ Verhaltensänderungen, die **nur lokale Aufrufer** treffen (kein Netzweg), siehe
 
 - matter.js modelliert den lokalen Akteur (gemessen):
   `packages/protocol/src/action/server/AccessControl.ts:203-209` — `LocalActorSession = { fabric?: undefined;
-  subject?: undefined }`, Kommentar „A local actor session has no authenticated subject and access controls are
-  bypassed"; `:38-42` `hasLocalActor`: `session?.subject === undefined`; die Umgehungen `:251, 259, 267, 279, 321,
+  subject?: undefined }`, Kommentar: kein authentifiziertes Subject,
+  keine Zugriffsprüfung; `:38-42` `hasLocalActor`: `session?.subject === undefined`; die Umgehungen `:251, 259, 267, 279, 321,
   343, 359, 375, 393, 401, 407, 414, 460, 488`; Timed nur für Remote (`:295, :306`). Knotenseite:
   `packages/node/src/behavior/context/server/LocalActorContext.ts:27`. Die ACL-Prüfung selbst lehnt ein fehlendes
   Subject ab: `FabricAccessControl.ts:317-319`.
@@ -343,7 +343,7 @@ Alle am Pin nachgelesen, alle treffen (gemessen):
 | `bridge/subject.go:39` chip `SubjectDescriptor.h:35-36` | `:35` „Holds AuthMode of subject(s), kNone if no access.", `:36` `AuthMode authMode = AuthMode::kNone;` |
 | `im/group.go:80, 113` chip `CommandHandlerImpl.cpp:696-738` | Schleife über die Mappings, `:718-722` „keep trying the rest of the paths", `:738` `return Status::Success;` |
 | `contract/subject.go:84` `Subject.ts:40-45` | Interface `Group` (`kind`, `id`, `hasValidMapping`, `endpoints`) |
-| `by_design.md` `AccessControl.ts:38-42`, `:203-209` | `hasLocalActor` … `session?.subject === undefined`; Kommentar wörtlich „A local actor session has no authenticated subject and access controls are bypassed", Typ `:206-209` |
+| `by_design.md` `AccessControl.ts:38-42`, `:203-209` | `hasLocalActor` … `session?.subject === undefined`; Kommentar: kein authentifiziertes Subject, keine Zugriffsprüfung; Typ `:206-209` |
 | `by_design.md` chip `SubjectDescriptor.h:35-36`, `AuthMode.h:31` | wie oben; `:31` `kInternalDeviceAccess = 1 << 4, // Not part of an external interaction` |
 
 Der Eintrag `BD-Matter-MissingSubjectIsNoOne` (`notes/parity/by_design.md:1854-1862`) entspricht dem Vorschlag aus §6:

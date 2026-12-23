@@ -62,9 +62,14 @@ type WiFiNetworkCommissioning struct {
 	onConnected func(ctx context.Context)
 	store       store.Settings
 	// loadErr is the store's error reading the stored networks at
-	// construction; while set, no list is stored (saveLocked).
+	// construction; while set, no list is stored (save).
 	loadErr error
 	logger  *slog.Logger
+	// storeMu is held from choosing the list to store until the store has
+	// it, so the store ends with the list chosen last. It is taken before
+	// mu, and the store is called with mu free: a slow one delays the
+	// commit, not the reads and the other commands.
+	storeMu sync.Mutex
 
 	// networks is the staged list, committed the list a CommissioningComplete
 	// confirmed, restored when the failsafe expires (CommitConfiguration,
@@ -83,21 +88,52 @@ type WiFiNetworkCommissioning struct {
 	// NetworkCommissioningWiFiDriver.cpp:288-325).
 	link []byte
 	// life is Start's context, the server's lifetime: the rejoin of the
-	// committed network runs under it ([WiFiNetworkCommissioning.rejoin]).
-	// rejoinTimer is the armed retry, rejoinDelay the backoff of the next
-	// one (0 before the first failure), rejoining set while an attempt
-	// holds the driver; rejoinCancel cancels the running attempt and
-	// rejoinDone closes once it ended (nil while none runs).
-	life         context.Context
-	rejoinTimer  clock.Timer
-	rejoinDelay  time.Duration
-	rejoining    bool
-	rejoinCancel context.CancelFunc
-	rejoinDone   chan struct{}
-	// disconnectOnFailedRejoin: the fail-safe's revert left the radio on
-	// a network it removed; a failed rejoin then takes the radio off it
+	// committed network runs under it.
+	life context.Context
+	// rejoin is where the way back onto the committed network stands.
+	rejoin wifiRejoin
+}
+
+// wifiRejoin is the state of the rejoin of the committed network, guarded by
+// the server's mu: at most one retry armed and one attempt running.
+type wifiRejoin struct {
+	// retry is the armed retry, nil when none is.
+	retry clock.Timer
+	// delay is the backoff's current wait, 0 before the first failure.
+	delay time.Duration
+	// attempt is the running attempt, which holds the driver; nil when none
+	// runs.
+	attempt *wifiAttempt
+	// leaveReverted: the fail-safe's revert left the radio on a network it
+	// removed; a failed rejoin then takes the radio off it
 	// (contract.WiFiDisconnector).
-	disconnectOnFailedRejoin bool
+	leaveReverted bool
+}
+
+// wifiAttempt is one running join of the committed network.
+type wifiAttempt struct {
+	// cancel ends the join early; ended closes once it is over.
+	cancel context.CancelFunc
+	ended  chan struct{}
+}
+
+// disarm stops the armed retry.
+func (r *wifiRejoin) disarm() {
+	if r.retry != nil {
+		r.retry.Stop()
+		r.retry = nil
+	}
+}
+
+// next is the wait after another failure: wifiRejoinFirstDelay, then the
+// double each time, up to wifiRejoinMaxDelay.
+func (r *wifiRejoin) next() time.Duration {
+	if r.delay == 0 {
+		r.delay = wifiRejoinFirstDelay
+	} else {
+		r.delay = min(2*r.delay, wifiRejoinMaxDelay)
+	}
+	return r.delay
 }
 
 // wifiCaps are the optional ports of a Wi-Fi driver, each nil for a driver
@@ -180,13 +216,12 @@ type storedWiFiNetwork struct {
 // wifiNetcommInst is the definition bound to the Wi-Fi feature.
 var wifiNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureWiFi})
 
-// Wi-Fi limits: kMaxWiFiSSIDLength and kMaxWiFiKeyLength
-// (src/include/platform/internal/DeviceNetworkInfo.h:35-36), kMaxNetworkIDLen
+// Wi-Fi limits: kMaxWiFiSSIDLength
+// (src/include/platform/internal/DeviceNetworkInfo.h:35), kMaxNetworkIDLen
 // (src/include/platform/NetworkCommissioning.h:55) and the credential
 // lengths of NetworkCommissioningCluster.cpp:82-89.
 const (
 	maxWiFiSSIDLength    = 32
-	maxWiFiKeyLength     = 64
 	maxNetworkIDLength   = 32
 	wifiCredOpen         = 0
 	wifiCredWEP64        = 5
@@ -262,17 +297,9 @@ func (w *WiFiNetworkCommissioning) loadCommitted(ctx context.Context) ([]wifiNet
 	return list, nil
 }
 
-// saveCommittedLocked stores the committed networks (CommitConfiguration,
-// NetworkCommissioningWiFiDriver.cpp:135-168); w.mu is held. A failure is logged.
-func (w *WiFiNetworkCommissioning) saveCommittedLocked(ctx context.Context) {
-	if err := w.saveLocked(ctx, w.committed); err != nil {
-		w.log().WarnContext(ctx, "netcomm.wifi.save_failed", slog.Any("err", err))
-	}
-}
-
-// saveLocked writes list as the stored committed networks; nil without a
-// store. w.mu is held.
-func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNetwork) error {
+// save writes list as the stored committed networks; nil without a store.
+// The caller holds storeMu, not mu.
+func (w *WiFiNetworkCommissioning) save(ctx context.Context, list []wifiNetwork) error {
 	if w.store == nil {
 		return nil
 	}
@@ -295,6 +322,18 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 	return nil
 }
 
+// saveCommitted stores the committed networks as they are now. A failure is
+// logged: they are in force in memory all the same. The caller holds
+// storeMu, not mu.
+func (w *WiFiNetworkCommissioning) saveCommitted(ctx context.Context) {
+	w.mu.Lock()
+	list := slices.Clone(w.committed)
+	w.mu.Unlock()
+	if err := w.save(ctx, list); err != nil {
+		w.log().WarnContext(ctx, "netcomm.wifi.save_failed", slog.Any("err", err))
+	}
+}
+
 // PrepareCommit writes the staged networks as the stored committed list,
 // ahead of the fabric's commit: CommissioningComplete runs it inside its
 // durable commit ([FailSafeContext].FailSafeCommit), before the
@@ -309,20 +348,36 @@ func (w *WiFiNetworkCommissioning) saveLocked(ctx context.Context, list []wifiNe
 // OnCommissioningComplete commits it. undo writes the committed list
 // back, for a commit that fails after this write; its own failure is
 // logged.
+//
+// The cluster answers while the store writes. A network staged meanwhile is
+// not part of the commit. After a fail-safe that expired meanwhile the store
+// holds the staged list, and it is not taken as written ahead: undo or
+// OnCommissioningComplete, whichever follows, stores the reverted one over it.
 func (w *WiFiNetworkCommissioning) PrepareCommit(ctx context.Context) (undo func(ctx context.Context), err error) {
+	w.storeMu.Lock()
+	defer w.storeMu.Unlock()
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	staged := slices.Clone(w.networks)
-	if err := w.saveLocked(ctx, staged); err != nil {
+	staged, window := slices.Clone(w.networks), w.expiries
+	w.mu.Unlock()
+	if err := w.save(ctx, staged); err != nil {
 		return nil, err
 	}
-	w.stored = staged
-	return func(ctx context.Context) {
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		w.stored = nil
-		w.saveCommittedLocked(ctx)
-	}, nil
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.expiries == window {
+		w.stored = staged
+	}
+	return w.undoCommit, nil
+}
+
+// undoCommit takes back what PrepareCommit wrote ahead.
+func (w *WiFiNetworkCommissioning) undoCommit(ctx context.Context) {
+	w.storeMu.Lock()
+	defer w.storeMu.Unlock()
+	w.mu.Lock()
+	w.stored = nil
+	w.mu.Unlock()
+	w.saveCommitted(ctx)
 }
 
 func (w *WiFiNetworkCommissioning) log() *slog.Logger {
@@ -384,52 +439,54 @@ func (w *WiFiNetworkCommissioning) Start(ctx context.Context) {
 		w.mu.Unlock()
 		return
 	}
-	target := w.committed[0]
-	attempt := w.beginAttemptLocked(ctx)
+	run := w.beginAttemptLocked()
 	w.mu.Unlock()
-	w.runAttempt(attempt, target)
+	run()
 }
 
-// beginAttemptLocked starts a rejoin attempt under parent: the driver is
-// the attempt's (busy, rejoining) until [WiFiNetworkCommissioning.runAttempt]
-// ends it, and a command cancels it through rejoinCancel. w.mu is held.
-func (w *WiFiNetworkCommissioning) beginAttemptLocked(parent context.Context) context.Context {
-	attempt, cancel := context.WithCancel(parent)
-	w.busy, w.rejoining = true, true
+// beginAttemptLocked claims the driver for an attempt to join the first
+// committed network, under the lifetime; run makes it and gives the driver
+// back. A command cancels it through [wifiRejoin].attempt. w.mu is held, and
+// not by run's caller.
+func (w *WiFiNetworkCommissioning) beginAttemptLocked() (run func()) {
+	ctx, cancel := context.WithCancel(w.life)
+	attempt := &wifiAttempt{cancel: cancel, ended: make(chan struct{})}
+	target := w.committed[0]
+	w.busy = true
 	w.busyGen++
-	w.rejoinCancel, w.rejoinDone = cancel, make(chan struct{})
-	return attempt
+	w.rejoin.attempt = attempt
+	return func() {
+		joined := w.joinCommitted(ctx, target)
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		cancelled := ctx.Err() != nil
+		cancel()
+		close(attempt.ended)
+		w.busy, w.rejoin.attempt = false, nil
+		w.attemptedLocked(joined, cancelled)
+	}
 }
 
-// runAttempt joins target as the attempt begun by beginAttemptLocked and
-// ends it: a join that succeeded resets the backoff, one that failed arms
-// the next attempt with it, and one a command cancelled arms the next
-// after the backoff's current wait, at least wifiRejoinFirstDelay, so the
-// command has its turn (review II, R2-P3-dr-net-06).
-func (w *WiFiNetworkCommissioning) runAttempt(attempt context.Context, target wifiNetwork) {
-	ok := w.joinCommitted(attempt, target)
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	cancelled := attempt.Err() != nil
-	w.rejoinCancel()
-	close(w.rejoinDone)
-	w.rejoinCancel, w.rejoinDone = nil, nil
-	w.busy, w.rejoining = false, false
+// attemptedLocked decides what follows an attempt: a join that succeeded
+// ends the backoff, one that failed arms the next attempt with it, and one a
+// command cancelled arms the next after the backoff's current wait, at least
+// wifiRejoinFirstDelay, so the command has its turn (review II,
+// R2-P3-dr-net-06). w.mu is held.
+func (w *WiFiNetworkCommissioning) attemptedLocked(joined, cancelled bool) {
 	switch {
-	case ok:
-		w.rejoinDelay = 0
-		w.disconnectOnFailedRejoin = false
+	case joined:
+		w.rejoin.delay = 0
+		w.rejoin.leaveReverted = false
 	case cancelled:
-		w.armRejoinLocked(max(w.rejoinDelay, wifiRejoinFirstDelay))
+		w.armRejoinLocked(max(w.rejoin.delay, wifiRejoinFirstDelay))
 	default:
-		if w.disconnectOnFailedRejoin && !w.onCommittedLocked() {
-			// The fail-safe's revert left the radio on a network it
-			// removed, and the committed one could not be rejoined: the
-			// radio leaves the reverted network (R2-P5-port-10).
-			w.disconnectOnFailedRejoin = false
+		if w.rejoin.leaveReverted && !w.onCommittedLocked() {
+			// The committed network could not be rejoined: the radio
+			// leaves the reverted one (R2-P5-port-10).
+			w.rejoin.leaveReverted = false
 			w.armDisconnectLocked()
 		}
-		w.backoffLocked()
+		w.armRejoinLocked(w.rejoin.next())
 	}
 }
 
@@ -584,10 +641,7 @@ func (w *WiFiNetworkCommissioning) markConnectedLocked() {
 // offCommittedLocked reports whether there is a committed network and the
 // link is on none of them. w.mu is held.
 func (w *WiFiNetworkCommissioning) offCommittedLocked() bool {
-	if len(w.committed) == 0 {
-		return false
-	}
-	return len(w.link) == 0 || !slices.ContainsFunc(w.committed, func(n wifiNetwork) bool { return bytes.Equal(n.ssid, w.link) })
+	return len(w.committed) > 0 && !w.onCommittedLocked()
 }
 
 // rejoinNowLocked arms an attempt at once on the clock, the backoff from
@@ -596,19 +650,8 @@ func (w *WiFiNetworkCommissioning) rejoinNowLocked() {
 	if !w.offCommittedLocked() || w.life.Err() != nil {
 		return
 	}
-	w.rejoinDelay = 0
+	w.rejoin.delay = 0
 	w.armRejoinLocked(0)
-}
-
-// backoffLocked arms the next attempt, the wait doubled from
-// wifiRejoinFirstDelay up to wifiRejoinMaxDelay. w.mu is held.
-func (w *WiFiNetworkCommissioning) backoffLocked() {
-	if w.rejoinDelay == 0 {
-		w.rejoinDelay = wifiRejoinFirstDelay
-	} else {
-		w.rejoinDelay = min(2*w.rejoinDelay, wifiRejoinMaxDelay)
-	}
-	w.armRejoinLocked(w.rejoinDelay)
 }
 
 // armRejoinLocked arms an attempt after d on the clock, replacing an
@@ -618,83 +661,44 @@ func (w *WiFiNetworkCommissioning) armRejoinLocked(d time.Duration) {
 	if w.life.Err() != nil || !w.enabled {
 		return
 	}
-	if w.rejoinTimer != nil {
-		w.rejoinTimer.Stop()
-	}
-	w.rejoinTimer = w.clk.AfterFunc(d, w.rejoin)
+	w.rejoin.disarm()
+	w.rejoin.retry = w.clk.AfterFunc(d, w.retryRejoin)
 }
 
 // stopRejoin disarms the retry once the lifetime ended.
 func (w *WiFiNetworkCommissioning) stopRejoin() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.disarmRejoinLocked()
+	w.rejoin.disarm()
 }
 
-// disarmRejoinLocked stops the armed retry. w.mu is held.
-func (w *WiFiNetworkCommissioning) disarmRejoinLocked() {
-	if w.rejoinTimer != nil {
-		w.rejoinTimer.Stop()
-		w.rejoinTimer = nil
-	}
-}
-
-// setInterfaceEnabledLocked sets InterfaceEnabled. The rejoin of the
-// committed network runs only while it is true: false disarms the armed
-// attempt and cancels a running one, true again starts the rejoin at once
-// when the link is on no committed network (review II, R2-P3-dr-net-07).
-// Only a change advances the DataVersion, as the Ethernet server's write.
-// Mirrors matter.js packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-// and :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value;
-// advanceVersion runs only when the commit changed something). w.mu is held.
-func (w *WiFiNetworkCommissioning) setInterfaceEnabledLocked(v bool) (changed bool) {
-	was := w.enabled
-	w.enabled = v
-	if was != v {
-		w.dataVersion.Bump()
-	}
-	switch {
-	case was && !v:
-		w.disarmRejoinLocked()
-		w.rejoinDelay = 0
-		if w.rejoinCancel != nil {
-			w.rejoinCancel()
-		}
-	case !was && v:
-		w.rejoinNowLocked()
-	}
-	return was != v
-}
-
-// rejoin is one attempt to bring the link back onto the first committed
-// network: none once the link is on a committed network, the lifetime
-// ended or the interface is disabled, or another attempt runs; while a fail-safe is armed or a command
-// runs, the attempt is armed again after the same wait — the administrator's
-// network change decides then, and its fail-safe's expiry starts a rejoin
-// of its own. A failed attempt arms the next with the backoff.
-func (w *WiFiNetworkCommissioning) rejoin() {
+// retryRejoin is the armed retry: one attempt to bring the link back onto
+// the first committed network. There is none once the link is on a committed
+// network, the lifetime ended or the interface is off, nor while another
+// attempt runs. While a fail-safe is armed or a command runs, the retry is
+// armed again after the same wait: the administrator's network change
+// decides then, and its fail-safe's expiry starts a rejoin of its own.
+func (w *WiFiNetworkCommissioning) retryRejoin() {
 	armed := w.anyFailSafeArmed() // GeneralCommissioning's lock, not under w.mu
 	w.mu.Lock()
-	w.rejoinTimer = nil
-	life := w.life
+	w.rejoin.retry = nil
 	switch {
-	case life.Err() != nil || !w.offCommittedLocked() || !w.enabled:
-		w.rejoinDelay = 0
+	case w.life.Err() != nil || !w.offCommittedLocked() || !w.enabled:
+		w.rejoin.delay = 0
 		w.mu.Unlock()
 		return
-	case w.rejoining:
+	case w.rejoin.attempt != nil:
 		// The running attempt arms the next one when it fails.
 		w.mu.Unlock()
 		return
 	case armed || w.busy:
-		w.armRejoinLocked(max(w.rejoinDelay, wifiRejoinFirstDelay))
+		w.armRejoinLocked(max(w.rejoin.delay, wifiRejoinFirstDelay))
 		w.mu.Unlock()
 		return
 	}
-	target := w.committed[0]
-	attempt := w.beginAttemptLocked(life)
+	run := w.beginAttemptLocked()
 	w.mu.Unlock()
-	w.runAttempt(attempt, target)
+	run()
 }
 
 // anyFailSafeArmed reports whether a fail-safe is armed, for any fabric.
@@ -716,15 +720,12 @@ var (
 	_ netcommBackend                   = (*WiFiNetworkCommissioning)(nil)
 )
 
-// wifiBands is SupportedWiFiBands: 2.4 GHz.
+// wifiBands is the bands the radio is on, as SupportedWiFiBands reads.
 type wifiBands []netcommdef.WiFiBandEnum
 
+// EncodeTLV implements [spec.Encodable].
 func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	enc.StartArray(tag)
-	for _, v := range b {
-		enc.PutUint(tlv.AnonymousTag(), uint64(v))
-	}
-	_ = enc.EndContainer()
+	spec.PutList(spec.PutUint[netcommdef.WiFiBandEnum])(enc, tag, b)
 }
 
 // networksLocked implements netcommBackend.
@@ -745,7 +746,7 @@ func (w *WiFiNetworkCommissioning) readOwnLocked(attrID datatype.AttributeID) (a
 }
 
 // MatterWrite handles InterfaceEnabled:
-// [WiFiNetworkCommissioning.switchInterface], changed when it moved
+// [WiFiNetworkCommissioning.setInterfaceEnabled], changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version.
 func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -753,7 +754,7 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datat
 	if err != nil {
 		return nil, err
 	}
-	changed, err := w.switchInterface(ctx, v)
+	changed, err := w.setInterfaceEnabled(ctx, v)
 	if err != nil || !changed {
 		return nil, err
 	}
@@ -763,7 +764,7 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datat
 // SetAttributes implements [specserver.AttributeSetter] for InterfaceEnabled,
 // as [NetworkCommissioning.SetAttributes]: the node restores a
 // controller's write of it through this after a restart. The value is
-// set as a write's is ([WiFiNetworkCommissioning.switchInterface]): a
+// set as a write's is ([WiFiNetworkCommissioning.setInterfaceEnabled]): a
 // stored false a driver without a [contract.WiFiInterfaceSwitcher] cannot
 // carry out — one an earlier version took without switching anything —
 // leaves InterfaceEnabled true, the interface's state, and is returned as
@@ -779,8 +780,22 @@ func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch spec
 	if err != nil || !set {
 		return err
 	}
-	_, err = w.switchInterface(hostcall.Enter(ctx), enabled)
+	_, err = w.setInterfaceEnabled(hostcall.Enter(ctx), enabled)
 	return err
+}
+
+// setInterfaceEnabled is a write of InterfaceEnabled: the switch
+// ([WiFiNetworkCommissioning.switchInterface]) and, once the interface is on
+// again, the rejoin at once when the link is on no committed network (review
+// II, R2-P3-dr-net-07).
+func (w *WiFiNetworkCommissioning) setInterfaceEnabled(ctx context.Context, v bool) (changed bool, err error) {
+	changed, err = w.switchInterface(ctx, v)
+	if changed && v {
+		w.mu.Lock()
+		w.rejoinNowLocked()
+		w.mu.Unlock()
+	}
+	return changed, err
 }
 
 // switchInterface sets InterfaceEnabled to v through the driver's
@@ -799,6 +814,10 @@ func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch spec
 // the feature: SetEnabled unsupported, GetEnabled true). Unlike chip, a
 // write of the value held does not call the driver, and a write of true
 // to a driver without the switch succeeds: the interface is on.
+//
+// Only a change advances the DataVersion. No rejoin runs while the interface
+// is off: switching it off disarms the retry and cancels a running attempt.
+// Starting one when it comes on is the caller's.
 func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v bool) (changed bool, err error) {
 	w.switchMu.Lock()
 	defer w.switchMu.Unlock()
@@ -812,9 +831,17 @@ func (w *WiFiNetworkCommissioning) switchInterface(ctx context.Context, v bool) 
 		return false, err
 	}
 	w.mu.Lock()
-	changed = w.setInterfaceEnabledLocked(v)
-	w.mu.Unlock()
-	return changed, nil
+	defer w.mu.Unlock()
+	w.enabled = v
+	w.dataVersion.Bump()
+	if !v {
+		w.rejoin.disarm()
+		w.rejoin.delay = 0
+		if w.rejoin.attempt != nil {
+			w.rejoin.attempt.cancel()
+		}
+	}
+	return true, nil
 }
 
 // driverSwitch has the driver switch its interface to v: InvalidAction
@@ -847,7 +874,7 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // returns without an answer there,
 // GenericNetworkCommissioningThreadDriver.cpp:212).
 func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
-	changed, err := w.switchOnForConnect(ctx)
+	changed, err := w.switchInterface(ctx, true)
 	if changed {
 		// Reported, not only bumped, and outside switchMu (a listener may
 		// write the attribute): the switch-on is no controller's write, and
@@ -859,30 +886,6 @@ func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
 	return err
 }
 
-// switchOnForConnect is enableForConnect under switchMu; it answers
-// whether InterfaceEnabled moved.
-func (w *WiFiNetworkCommissioning) switchOnForConnect(ctx context.Context) (bool, error) {
-	w.switchMu.Lock()
-	defer w.switchMu.Unlock()
-	w.mu.Lock()
-	on := w.enabled
-	w.mu.Unlock()
-	if on {
-		return false, nil
-	}
-	if err := w.driverSwitch(ctx, true); err != nil {
-		return false, err
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.enabled {
-		return false, nil
-	}
-	w.enabled = true
-	w.dataVersion.Bump()
-	return true, nil
-}
-
 // yieldLocked is the core's hook for a command that finds the driver taken:
 // a running rejoin of the committed network is cancelled, and the command
 // takes its turn once it ended. Neither reference's commissioner tries a
@@ -892,11 +895,11 @@ func (w *WiFiNetworkCommissioning) switchOnForConnect(ctx context.Context) (bool
 // effbe2151), connectedhomeip's goes to its cleanup on any error
 // (src/controller/AutoCommissioner.cpp:477-480 at 043d5633). Caller holds mu.
 func (w *WiFiNetworkCommissioning) yieldLocked() (ended <-chan struct{}) {
-	if !w.rejoining {
+	if w.rejoin.attempt == nil {
 		return nil
 	}
-	w.rejoinCancel()
-	return w.rejoinDone
+	w.rejoin.attempt.cancel()
+	return w.rejoin.attempt.ended
 }
 
 func (w *WiFiNetworkCommissioning) indexLocked(id []byte) int {
@@ -1024,8 +1027,6 @@ func (w *WiFiNetworkCommissioning) addOrUpdate(ctx context.Context, req netcommd
 	return w.change(cmd, window, req.Breadcrumb, func() (int, netcommdef.NetworkCommissioningStatusEnum) {
 		i := w.indexLocked(req.Ssid)
 		switch {
-		case len(req.Credentials) > maxWiFiKeyLength:
-			return i, netcommdef.NetworkCommissioningStatusOutOfRange
 		case i >= 0:
 			w.networks[i].credentials = bytes.Clone(req.Credentials)
 		case len(w.networks) >= int(w.maxNetworks):
@@ -1104,15 +1105,22 @@ func (w *WiFiNetworkCommissioning) connectLocked(id []byte) netcommJoin {
 // A link on none of the committed networks starts their rejoin
 // ([WiFiNetworkCommissioning.Start]).
 func (w *WiFiNetworkCommissioning) OnCommissioningComplete(ctx context.Context, _ datatype.FabricIndex) {
+	w.storeMu.Lock()
+	defer w.storeMu.Unlock()
+	w.mu.Lock()
+	ahead := w.stored != nil
+	if ahead {
+		w.committed, w.stored = w.stored, nil
+	} else {
+		w.committed = slices.Clone(w.networks)
+	}
+	w.mu.Unlock()
+	if !ahead {
+		w.saveCommitted(ctx)
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	defer w.rejoinNowLocked()
-	if w.stored != nil {
-		w.committed, w.stored = w.stored, nil
-		return
-	}
-	w.committed = slices.Clone(w.networks)
-	w.saveCommittedLocked(ctx)
+	w.rejoinNowLocked()
 }
 
 // revertLocked implements netcommBackend: the staged list is the committed
@@ -1135,14 +1143,14 @@ func (w *WiFiNetworkCommissioning) revertLocked(connecting bool) (settle func(ct
 	w.stored = nil
 	w.networks = slices.Clone(w.committed)
 	w.markConnectedLocked()
-	if !connecting && !w.rejoining {
+	if !connecting && w.rejoin.attempt == nil {
 		w.busy = false
 	}
 	switch {
 	case len(w.committed) == 0:
 		w.armDisconnectLocked()
 	case len(w.link) > 0 && !w.onCommittedLocked():
-		w.disconnectOnFailedRejoin = true
+		w.rejoin.leaveReverted = true
 	}
 	w.rejoinNowLocked()
 	return nil

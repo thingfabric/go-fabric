@@ -50,7 +50,7 @@
 - **Where:** `im/read.go:558-569` `minEventNumberFromFilters`; `im/subscribe.go:62-75` documents NodeID as "stored for completeness but not used".
 - **Claim:** For `eventFilters: [{nodeId: <another node>, eventMin: 1}, {eventMin: 500}]` the bridge replays every buffered event from number 1; matter.js uses 500. A controller that manages several nodes and sends per-node filters (the field exists for that) gets its event cache invalidated on every read.
 - **matter.js:** `packages/protocol/src/action/server/EventReadResponse.ts:69-76` — the first filter whose `nodeId` is undefined or equals this node's id sets `#eventMinVersion`, then `break`; a filter addressed to another node is ignored. `packages/protocol/src/events/OccurrenceManager.ts:250-254` applies that single value.
-- **chip:** `src/app/ReadHandler.cpp:591-611` `ProcessEventFilters` — the loop overwrites `mEventMin` with every entry ("this is for current node, and would have only one event filter"), so the last entry wins; no NodeID check.
+- **chip:** `src/app/ReadHandler.cpp:591-611` `ProcessEventFilters` — the loop overwrites `mEventMin` with every entry (its comment expects one filter), so the last entry wins; no NodeID check.
 - **Fix:** take the first entry with no NodeID or NodeID equal to the node's operational id on the accessing fabric (the session table knows it; the context carries the subject), ignore the rest; a table test with the input above.
 
 ## W2-wire-06 — PTR/SRV/TXT TTL 3200 s where both references advertise 120 s; by_design L7-D02 records a value the code does not emit

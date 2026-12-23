@@ -8,6 +8,7 @@ package updates
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -91,10 +92,11 @@ func (m *Manager) registryOTARequestor(p exchange.PeerAddress) (endpoint datatyp
 	if n == nil {
 		return 0, 0, 0, false, false
 	}
-	d, ok := m.preparePeerForUpdate(n)
+	d, ok := updatableNode(n, m.log)
 	if !ok {
 		return 0, 0, 0, true, false
 	}
+	m.observe(d)
 	return d.endpoint, datatype.VendorID(d.vendorID), d.productID, true, true
 }
 
@@ -128,7 +130,8 @@ func basicInformation(n *client.Node) (basicinfo.State, bool) {
 	return st, true
 }
 
-// prepared is #preparePeerForUpdate's result.
+// prepared is the identity of a node that takes an update now, what
+// #preparePeerForUpdate results in.
 type prepared struct {
 	endpoint              datatype.EndpointNumber
 	peer                  exchange.PeerAddress
@@ -137,27 +140,45 @@ type prepared struct {
 	softwareVersionString string
 }
 
-// preparePeerForUpdate is #preparePeerForUpdate
-// (SoftwareUpdateManager.ts:946-992 at effbe2151): an applicable
-// node's identity, and the node observed for its software version, its
-// StartUp event and its subscription from now on.
-func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
-	ota, ok := peerApplicableForUpdate(n, m.log)
+// registryUpdatable are the registry's nodes that take an update now
+// (liveDeps).
+func (m *Manager) registryUpdatable(only *client.Node) []prepared {
+	var out []prepared
+	for _, n := range m.cfg.Registry.Nodes() {
+		if only != nil && n != only {
+			continue
+		}
+		if d, ok := updatableNode(n, m.log); ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// updatableNode is n's identity, false while it takes no updates; with
+// [Manager.observe] it is #preparePeerForUpdate
+// (SoftwareUpdateManager.ts:946-992 at effbe2151).
+func updatableNode(n *client.Node, log *slog.Logger) (prepared, bool) {
+	ota, ok := peerApplicableForUpdate(n, log)
 	if !ok {
 		return prepared{}, false
 	}
 	st, _ := basicInformation(n)
-	p := prepared{
+	return prepared{
 		endpoint: ota.endpoint, peer: ota.peer, vendorID: uint16(st.VendorId), productID: st.ProductId,
 		softwareVersion: st.SoftwareVersion, softwareVersionString: st.SoftwareVersionString,
-	}
+	}, true
+}
+
+// observe follows the node's software version, its StartUp event and its
+// subscription from now on.
+func (m *Manager) observe(p prepared) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	if _, seen := m.observed[p.peer]; !seen {
 		m.observed[p.peer] = p.softwareVersion
 		m.touchLocked(p.peer)
 	}
-	m.mu.Unlock()
-	return p, true
 }
 
 // NodeChanged, NodeEvent and NodeSubscription are the node events the

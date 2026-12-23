@@ -593,7 +593,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 	case accessControlAttrAuxiliaryACL:
 		// A read without an IM request behind it is a local one and
 		// sees every entry whole.
-		return a.auxiliaryACLRead(context.Background(), false, 0, true)
+		return a.auxiliaryACLOfNode(context.Background())
 	}
 	return nil, false
 }
@@ -633,9 +633,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(ctx)
 	if attrID == accessControlAttrAuxiliaryACL {
-		subject := contract.SubjectOf(ctx)
-		fabricIndex, filtered, _ := subject.FabricView()
-		return a.auxiliaryACLRead(ctx, filtered, fabricIndex, false)
+		return a.auxiliaryACLFor(ctx, contract.SubjectOf(ctx))
 	}
 	if attrID != accessControlAttrACL && attrID != accessControlAttrExtension {
 		return a.readSettled(attrID) //nolint:contextcheck // MatterRead's body: the unfiltered cluster-interface read takes no ctx by the Matter cluster-server contract
@@ -1656,7 +1654,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // as matter.js WebRtcTransportRequestorServer.ts #nodeOnline reads the
 // fabric's acl, checks it with .some(…) and appends through
 // node.setStateOf(AccessControlServer, { acl })
-// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:156-165,
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:153-166,
 // :177 at effbe2151).
 //
 // The read of the fabric record, the read of the list, the comparison and

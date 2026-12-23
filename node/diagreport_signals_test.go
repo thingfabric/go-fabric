@@ -182,7 +182,7 @@ func TestNodeDiagnosticReportWindowReplaced(t *testing.T) {
 		}
 	}
 	send(pairsignal.Event{Kind: pairsignal.PASEReceived, Stage: "pbkdf_param_req", Peer: signalPeer, Transport: "ip"})
-	if err := win.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: true, Discriminator: 0x0ABC}); err != nil {
+	if err := win.OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Kind: core.WindowKindBasic, Discriminator: 0x0ABC}); err != nil {
 		t.Fatal(err)
 	}
 	rs := deviceReports(t, dev)

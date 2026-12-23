@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/cluster/core"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -86,7 +87,7 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 	if err := call(ctx, ojcw()); err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if p := fx.window.opened; len(p) != 1 || !p[0].JointFabric || p[0].AdminFabricIndex != 3 || p[0].AdminVendorID != fx.f.vendorID {
+	if p := fx.window.opened; len(p) != 1 || p[0].Kind != core.WindowKindJointFabric || p[0].AdminFabricIndex != 3 || p[0].AdminVendorID != fx.f.vendorID {
 		t.Fatalf("window opened with %+v", p)
 	}
 	if code, _ := clusterCode(call(ctx, ojcw())); code != uint8(jfadef.ICACCSRResponseStatusCodeBusy) { // joint-fabric-administrator-server.cpp:222

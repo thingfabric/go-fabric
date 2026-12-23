@@ -45,7 +45,7 @@ const MaxConcurrentExchangesPerSession = 30
 const initiatedExchangeFlag uint32 = 0x10000
 
 // sessionIDUpperBound is the largest local session id; ids cycle through
-// 1..sessionIDUpperBound — matter.js session/SessionManager.ts:183
+// 1..sessionIDUpperBound — matter.js session/SessionManager.ts:200
 // (ID_SPACE_UPPER_BOUND = 0xffff), :552-557.
 const sessionIDUpperBound datatype.SessionID = 0xFFFF
 
@@ -279,7 +279,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		localFixed:      cfg.LocalFixedMrpBackoff,
 		sessions:        make(map[datatype.SessionID]*Session),
 		// unsecured is keyed by our ephemeral initiator node id
-		// (SessionManager.ts:446-454).
+		// (SessionManager.ts:543-551).
 		unsecured:     make(map[datatype.NodeID]*Session),
 		exchanges:     make(map[exchangeKey]*Exchange),
 		handlers:      make(map[uint16]ProtocolHandler),
@@ -809,7 +809,7 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // (NodeSession.ts:490-496 at effbe2151) first sends CloseSession
 // on a fresh exchange — a StatusReport (Success, CloseSession) without an
 // acknowledgement request — then is dropped. Mirrors matter.js
-// ExchangeManager.ts:781-791 (#sendCloseSession) and
+// ExchangeManager.ts:790-800 (#sendCloseSession) and
 // SecureChannelMessenger.ts:193-195 (sendCloseSession, suppressAck). A
 // failure to send is logged, never returned: the session is gone either
 // way.
@@ -820,7 +820,7 @@ func (m *Manager) forgetUnsecuredLocked(s *Session) {
 // counted for the per-peer cap, not handed over, its record not saved.
 // The mark is taken under s.mu, the lock that completion checks and flips
 // under. Mirrors matter.js packages/protocol/src/session/Session.ts:311
-// before :319 at effbe2151 (initiateClose: closing, then the close). Only
+// before :332 at effbe2151 (initiateClose: closing, then the close). Only
 // the close emits the graceful close that sends CloseSession
 // (NodeSession.ts:490-492 at effbe2151). From :311 on the establishment
 // is declined (NodeSession.ts:245-247 at effbe2151). [Manager.Initiate]
@@ -1043,7 +1043,7 @@ func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 	}
 	if hdr.SessionType != message.SessionUnicast || hdr.Privacy {
 		// No group sessions; a unicast message with the privacy flag is
-		// invalid (matter.js hasPrivacyEnhancements, MessageCodec.ts:250-253).
+		// invalid (matter.js hasPrivacyEnhancements, MessageCodec.ts:252-255).
 		m.log.Debug("matter.controller.drop", slog.String("reason", "session type"))
 		return
 	}
@@ -1098,7 +1098,7 @@ func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []by
 		return false
 	}
 	// Every decoded message proves the peer active, a duplicate too
-	// (ExchangeManager.ts:290-292).
+	// (ExchangeManager.ts:361-363).
 	s.notifyActivity(true)
 	msg := &Message{
 		Counter:     counter,
@@ -1113,7 +1113,7 @@ func (m *Manager) deliver(s *Session, counter datatype.MessageCounter, body []by
 		Payload:     body[pl:],
 	}
 	// A message asking for an acknowledgement on a session without MRP is
-	// treated as not asking (MessageExchange.ts:449-453).
+	// treated as not asking (MessageExchange.ts:492-496).
 	if msg.RequiresAck && !s.UsesMRP() {
 		msg.RequiresAck = false
 	}
@@ -1285,7 +1285,7 @@ const (
 	// inboundUnsecuredAckWaitLimit bounds, are not counted. The rule is
 	// the device side's for a second PASE handshake while one is in
 	// progress (bridge/securechannel.go:456-464, matter.js
-	// PaseServer.ts:80-86 as cited there): the running attempt is kept. A
+	// PaseServer.ts:82-88 as cited there): the running attempt is kept. A
 	// device whose Sigma1 opens a second exchange on its source's session,
 	// while its earlier handshake still runs, is answered Busy with the
 	// time to wait; its retry after that handshake ended (its session lives
@@ -1426,7 +1426,7 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 		}
 	}
 	// Anything else is acknowledged when it asks for it
-	// (ExchangeManager.ts:441-452) and dropped otherwise (:453-473).
+	// (ExchangeManager.ts:490-500) and dropped otherwise (:501-531).
 	if msg.RequiresAck {
 		m.sendAck(s, msg, 0)
 	}
@@ -1438,9 +1438,9 @@ func (m *Manager) route(s *Session, msg *Message, duplicate bool, src route.Rout
 
 // handlerFor is the handler of the exchange msg opens on s, nil for
 // none: on an unsecured session the installed Secure Channel handler for
-// a Sigma1 (SecureChannelProtocol.ts:146-148), the built-in refusal for
-// a PBKDFParamRequest (:129-137) and the Check-In receiver for an ICD
-// Check-In (:149-151); on a secure session the installed
+// a Sigma1 (SecureChannelProtocol.ts:132-134), the built-in refusal for
+// a PBKDFParamRequest (:121-129) and the Check-In receiver for an ICD
+// Check-In (:135-137); on a secure session the installed
 // handler of any protocol but the Secure Channel, whose secure-session
 // handler is built in.
 //
@@ -1665,7 +1665,8 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, dest
 		case s.inbound:
 			// Our messages on a session the peer opened name the peer's
-			// ephemeral node id as destination (ExchangeManager.ts:244-247).
+			// ephemeral node id as destination (fromInitialMessage,
+			// MessageExchange.ts:225-243).
 			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, uint64(s.nodeID)
 		case s.nodeID != 0:
 			hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.nodeID)

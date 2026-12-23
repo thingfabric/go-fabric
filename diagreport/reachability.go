@@ -124,11 +124,36 @@ type ReachSubscription struct {
 	Failures int `json:"failures,omitempty"`
 }
 
-// The directions of a [ReachAddressChange].
+// AddressChange is the direction of a [ReachAddressChange] event, its Reason.
+type AddressChange string
+
+// The directions.
 const (
-	ChangeGained = "gained"
-	ChangeLost   = "lost"
+	// ChangeGained: the interface holds an address its last announcement
+	// did not carry.
+	ChangeGained AddressChange = "gained"
+	// ChangeLost: it only lost addresses.
+	ChangeLost AddressChange = "lost"
 )
+
+// SendReach is how far a DNS-SD send reached on an interface (fact note §7.4):
+// the reach the responder states (mdns.Reach), in a report's vocabulary.
+type SendReach string
+
+// The reaches of a send.
+const (
+	// SendReachedAll: it left on every address family it was sent on.
+	SendReachedAll SendReach = "all"
+	// SendReachedSome: it left on some of them.
+	SendReachedSome SendReach = "some"
+	// SendFailed: every family it was tried on refused it.
+	SendFailed SendReach = "failed"
+	// SendUntried: the interface has no address of a family in use.
+	SendUntried SendReach = "none"
+)
+
+// Left reports whether the send left on any address family.
+func (r SendReach) Left() bool { return r == SendReachedAll || r == SendReachedSome }
 
 // The end reasons of a subscription (fact note §1.1).
 const (
@@ -189,9 +214,9 @@ type ReachEvent struct {
 	// Status is a Secure Channel StatusReport sent or received.
 	Status *StatusReport `json:"status,omitempty"`
 	// Interface is a network interface's name; Reach a DNS-SD send's
-	// reach on it ("all", "some", "failed", "none", fact note §7.4).
-	Interface string `json:"interface,omitempty"`
-	Reach     string `json:"reach,omitempty"`
+	// reach on it.
+	Interface string    `json:"interface,omitempty"`
+	Reach     SendReach `json:"reach,omitempty"`
 	// Instance is a DNS-SD instance or query name; the public variant
 	// hashes it as a whole.
 	Instance string `json:"instance,omitempty"`

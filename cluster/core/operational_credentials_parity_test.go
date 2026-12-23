@@ -967,7 +967,7 @@ func TestParityOpcreds_AddNOCChecksInMatterJSOrder(t *testing.T) {
 // validate Schema.decode runs) and an identifier twice in
 // CaseAuthenticatedTag.validateNocTagList (:96-105), each a
 // ValidationError, which #mapNocErrors answers InvalidNOC
-// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:185-193).
+// (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:169-193).
 var badNOCCATs = map[string][]uint32{
 	"an identifier twice": {0x0001_0001, 0x0001_0002},
 	"four tags":           {0x0001_0001, 0x0002_0001, 0x0003_0001, 0x0004_0001},

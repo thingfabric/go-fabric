@@ -139,18 +139,15 @@ type VendorInfoService struct {
 	store  Store
 	log    *slog.Logger
 
-	mu     sync.Mutex
-	index  map[datatype.VendorID]VendorInfo
-	closed bool
-	ticker clock.Ticker
-	stop   chan struct{}
-	loop   sync.WaitGroup
-	// periodic is the context of the periodic refresh, cancelled by Close
-	// so that a shutdown waits for the request in flight, not for every
-	// page a ledger keeps answering (review II, R2-P6-conc-1906; as
-	// CertificateStore's, W4-ctlint-12).
-	periodic       context.Context
-	cancelPeriodic context.CancelFunc
+	mu    sync.Mutex
+	index map[datatype.VendorID]VendorInfo
+
+	// life ends with Close, by end. The periodic refresh runs under it, so
+	// that a shutdown waits for the request in flight, not for every page a
+	// ledger keeps answering (review II, R2-P6-conc-1906).
+	life context.Context //nolint:containedctx // the service's own lifetime
+	end  context.CancelFunc
+	loop sync.WaitGroup
 
 	fetchMu  sync.Mutex // one fetch at a time (#fetchPromise, DclVendorInfoService.ts:243-256)
 	fetching *vendorFetch
@@ -179,8 +176,8 @@ type observedUpdate struct {
 // a store that does not load is the error, one whose content does not
 // parse is logged and read as empty.
 func NewVendorInfoService(ctx context.Context, opts VendorInfoOptions) (*VendorInfoService, error) {
-	s := &VendorInfoService{opts: opts, client: opts.Client, store: opts.Store, log: opts.Logger, index: map[datatype.VendorID]VendorInfo{}, stop: make(chan struct{})}
-	s.periodic, s.cancelPeriodic = context.WithCancel(context.Background())
+	s := &VendorInfoService{opts: opts, client: opts.Client, store: opts.Store, log: opts.Logger, index: map[datatype.VendorID]VendorInfo{}}
+	s.life, s.end = context.WithCancel(context.Background())
 	if s.client == nil {
 		s.client = NewClient(ProductionURL)
 	}
@@ -210,12 +207,8 @@ func NewVendorInfoService(ctx context.Context, opts VendorInfoOptions) (*VendorI
 	s.addStaticVendors()
 	_ = s.Update(ctx)
 	if !opts.Offline && interval > 0 {
-		s.mu.Lock()
-		if !s.closed {
-			s.ticker = s.opts.Clock.NewTicker(interval)
-			s.loop.Go(func() { s.run(s.ticker) }) //nolint:contextcheck // the periodic refresh runs until Close, no caller's context
-		}
-		s.mu.Unlock()
+		t := s.opts.Clock.NewTicker(interval)
+		s.loop.Go(func() { s.run(t) }) //nolint:contextcheck // the periodic refresh runs until Close, no caller's context
 	}
 	return s, nil
 }
@@ -227,16 +220,20 @@ func intervalString(d time.Duration) string {
 	return d.String()
 }
 
+// run refreshes at every tick of t until the service ends.
 func (s *VendorInfoService) run(t clock.Ticker) {
+	defer t.Stop()
 	for {
 		select {
-		case <-s.stop:
+		case <-s.life.Done():
 			return
 		case <-t.C():
-			_ = s.Update(s.periodic)
+			_ = s.Update(s.life)
 		}
 	}
 }
+
+func (s *VendorInfoService) isClosed() bool { return s.life.Err() != nil }
 
 // Offline reports whether the service never asks the ledger (DclVendorInfoService.ts:214-216).
 func (s *VendorInfoService) Offline() bool { return s.opts.Offline }
@@ -269,10 +266,7 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // instead of a second, and its outcome is this call's; a failure is logged
 // and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]).
 func (s *VendorInfoService) Update(ctx context.Context) error {
-	s.mu.Lock()
-	closed := s.closed
-	s.mu.Unlock()
-	if closed || s.opts.Offline {
+	if s.isClosed() || s.opts.Offline {
 		return nil
 	}
 	s.fetchMu.Lock()
@@ -330,10 +324,7 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 // offline service and for a product the ledger does not have (NOT_FOUND);
 // another error of the ledger is returned.
 func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.VendorID, pid uint16) (ProductInfo, bool, error) {
-	s.mu.Lock()
-	closed := s.closed
-	s.mu.Unlock()
-	if closed || s.opts.Offline {
+	if s.isClosed() || s.opts.Offline {
 		return ProductInfo{}, false, nil
 	}
 	m, err := s.client.Model(ctx, vid, pid)
@@ -451,18 +442,7 @@ func (s *VendorInfoService) notify(ctx context.Context, u VendorUpdate) {
 // the caller's context. Idempotent; a concurrent Close returns once the
 // first has cleaned up.
 func (s *VendorInfoService) Close() {
-	s.mu.Lock()
-	if !s.closed {
-		s.closed = true
-		if s.ticker != nil {
-			s.ticker.Stop()
-		}
-		close(s.stop)
-	}
-	s.mu.Unlock()
-	if s.cancelPeriodic != nil {
-		s.cancelPeriodic()
-	}
+	s.end()
 	s.loop.Wait()
 	s.fetchMu.Lock()
 	wait := s.fetching

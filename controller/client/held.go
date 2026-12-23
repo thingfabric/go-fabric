@@ -106,10 +106,9 @@ type creation struct {
 // heldLocked is n's entry, nil when the registry does not hold n. The
 // caller holds mu.
 func (r *Registry) heldLocked(n *Node) *held {
-	for _, h := range r.held {
-		if h.node == n {
-			return h
-		}
+	// A node dropped before may have had the id of one the registry holds.
+	if h, ok := r.held.Get(n.ID()); ok && h.node == n {
+		return h
 	}
 	return nil
 }
@@ -118,7 +117,7 @@ func (r *Registry) heldLocked(n *Node) *held {
 func (r *Registry) entries() []*held {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Clone(r.held)
+	return slices.Collect(r.held.Values())
 }
 
 // until waits for done within ctx.
@@ -409,7 +408,7 @@ func (r *Registry) reserveLocked(c *creation) (release func(), err error) {
 // idTakenLocked reports an id a node holds or is being created with. The
 // caller holds mu.
 func (r *Registry) idTakenLocked(id string) bool {
-	return slices.ContainsFunc(r.held, func(h *held) bool { return h.node.ID() == id }) ||
+	return r.held.Has(id) ||
 		slices.ContainsFunc(r.creating, func(c *creation) bool { return c.id == id })
 }
 

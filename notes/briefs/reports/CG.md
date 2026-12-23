@@ -166,9 +166,9 @@ check regenerates.
 
 - **One counter is exempt from the hold budget.** `node.build`
   (`internal/inflight`, counted only by `fabrictest/device.go`) holds
-  the clock until it ends: matter.js's budget assumes a host operation
-  "settles in single-digit milliseconds even on a loaded runner"
-  (`time.ts:68`), which a Go node's construction under `-race` does not.
+  the clock until it ends: matter.js's budget assumes a host
+  operation takes under 10 ms on a busy
+  machine too (`time.ts:68`), which a Go node's construction under `-race` does not.
   The site's wait bound (`Options.Wait`, 30 s) still ends a build that
   never returns.
 - **The process-wide goroutine check is bounded, not gone.** On an
@@ -189,8 +189,8 @@ check regenerates.
   purpose (the OTA case's held provider) would stall the site.
 - **The matter.js budget is measured on the host's clock, not in
   yields.** `time.ts:63-69` says the opposite of the brief's reading:
-  "counted in yields it shrinks exactly when the machine is loaded, which
-  is when a real operation needs it most" — the reason it is host time.
+  a budget in yields gets shorter under load, where the
+  operation takes longer — the reason it is host time.
   `holdBudget` and `busyGrace` are on the site's wall clock accordingly.
 - **`Device.Stop` drains instead of settling.** A `Settle` after the stop
   let an outer `Run` advance the clock while the device was down; `drain`

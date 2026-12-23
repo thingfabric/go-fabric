@@ -127,3 +127,24 @@ func TestService_Changes(t *testing.T) {
 		t.Fatal("nil channel on a closed cache")
 	}
 }
+
+// TestStatus_SettleCountsOnce: a second call of one attempt's settle settles no
+// other attempt, and a service has one Status.
+func TestStatus_SettleCountsOnce(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
+	defer svc.Close()
+	st := svc.Status()
+	st.SetReachable(true)
+	first, second := st.Connecting(), st.Connecting()
+	first(true, nil)
+	first(false, nil)
+	if !st.IsConnecting() || !st.Reachable() {
+		t.Fatalf("connecting %v, reachable %v after one attempt settled twice; want both", st.IsConnecting(), st.Reachable())
+	}
+	second(true, nil)
+	if svc.Status().IsConnecting() || !svc.Status().ConnectionInitiatedAt().IsZero() {
+		t.Fatal("an attempt is outstanding after both were settled")
+	}
+}

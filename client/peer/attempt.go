@@ -115,7 +115,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 		FabricIndex: uint8(p.address.FabricIndex), NodeID: uint64(p.address.NodeID), Addr: att.addr.AddrPort(), TCP: att.tcp,
 	})
 	c.mu.Lock()
-	markedFallback := c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort()
+	markedFallback := c.candidates.isFallback(att.addr.AddrPort())
 	retained := c.retainedLocked(att.addr.AddrPort())
 	c.mu.Unlock()
 
@@ -293,7 +293,7 @@ func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) er
 func (c *connection) isDelayedFallback(att *attempt) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort() && c.addrsAttempted > 1
+	return c.candidates.isFallback(att.addr.AddrPort()) && c.addrsAttempted > 1
 }
 
 // attemptRoute is the route an attempt's handshake runs on: the UDP
@@ -335,7 +335,7 @@ func (c *connection) onKickLocked(origin kickOrigin, att *attempt, a *contactAtt
 		return
 	}
 	log := c.p.log.With(slog.String("address", att.addr.String()), slog.String("origin", origin.String()))
-	delayed := c.fallback != nil && c.fallback.AddrPort() == att.addr.AddrPort() && c.addrsAttempted > 1
+	delayed := c.candidates.isFallback(att.addr.AddrPort()) && c.addrsAttempted > 1
 	if why := a.kickBlocker(x.RetransmissionRestartSaving(), delayed); why != kickAllowed {
 		if why == kickBlockedSaving {
 			log.Debug("matter.controller.peer.kick_suppressed", slog.String("reason", "the next transmission is near"))
