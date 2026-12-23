@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package core
+
+import (
+	"context"
+	"reflect"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/store"
+)
+
+// emitterFunc is a contract.EventEmitter made of a function.
+type emitterFunc func(payload any)
+
+func (f emitterFunc) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, payload any, _ contract.EventPriority) {
+	f(payload)
+}
+
+// orderedACL is a server of fabric 3 with its administrator, and the
+// context of that administrator's writes.
+func orderedACL(t *testing.T) (*AccessControl, context.Context) {
+	t.Helper()
+	const fabric = 3
+	a, err := NewAccessControl(t.Context(), AccessControlConfig{Store: &dropACLStore{
+		acl: map[uint8][]store.ACLEntry{fabric: {dropAdmin(fabric)}}, fabrics: []datatype.FabricIndex{fabric},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true, NodeID: 1})
+}
+
+// aclOf is a written list of one entry per subject.
+func aclOf(subjects ...uint64) []acldef.AccessControlEntryStruct {
+	out := make([]acldef.AccessControlEntryStruct, 0, len(subjects))
+	for _, s := range subjects {
+		out = append(out, acldef.AccessControlEntryStruct{
+			Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{s}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), FabricIndex: 3,
+		})
+	}
+	return out
+}
+
+// TestAccessControlHookMayChangeTheACL: an event hook that has the node
+// write its own entry returns, and so does the write whose event it heard:
+// no callback runs under the server's write lock.
+func TestAccessControlHookMayChangeTheACL(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a, ctx := orderedACL(t)
+		added := false
+		a.SetMatterEventEmitter(emitterFunc(func(any) {
+			if added {
+				return
+			}
+			added = true
+			ok, err := a.EnsureEntry(context.Background(), contract.ACLEntry{FabricIndex: 3, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0x99}})
+			if !ok || err != nil {
+				t.Errorf("EnsureEntry from the hook: %t, %v", ok, err)
+			}
+		}))
+		if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x4003)); err != nil {
+			t.Fatal(err)
+		}
+		if !added {
+			t.Error("the write emitted no event")
+		}
+	})
+}
+
+// TestAccessControlEventsLeaveInTheOrderOfTheWrites: while the hook holds up
+// the event of one write, a second write is stored; its events follow the
+// first's, and neither write returns before its events have left.
+func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a, ctx := orderedACL(t)
+		gate, first := make(chan struct{}), true
+		var got []uint64
+		a.SetMatterEventEmitter(emitterFunc(func(payload any) {
+			if first {
+				first = false
+				<-gate
+			}
+			got = append(got, payload.(acldef.AccessControlEntryChangedEvent).LatestValue.Value.Subjects.Value[0])
+		}))
+		returned := [2]bool{}
+		write := func(i int, subject uint64) {
+			if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)); err != nil {
+				t.Error(err)
+			}
+			returned[i] = true
+		}
+		go write(0, 0x4003)
+		synctest.Wait()
+		go write(1, 0x2003)
+		synctest.Wait()
+		if rows, _ := a.store.ListACL(ctx, 3); len(rows) != 1 || rows[0].Subjects[0] != 0x2003 {
+			t.Errorf("the second write waits for the first one's hook: rows %+v", rows)
+		}
+		if returned[0] || returned[1] {
+			t.Errorf("returned %v before the events left", returned)
+		}
+		close(gate)
+		synctest.Wait()
+		if !returned[0] || !returned[1] || !reflect.DeepEqual(got, []uint64{0x4003, 0x2003}) {
+			t.Errorf("returned %v, events of %#x, want both writes' in their order", returned, got)
+		}
+	})
+}
+
+// storeOrder records the subject of each list stored; the server's write
+// lock orders the calls.
+type storeOrder struct {
+	ACLStoreFacade
+	subjects []uint64
+}
+
+func (s *storeOrder) ReplaceACL(ctx context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
+	s.subjects = append(s.subjects, e[0].Subjects[0])
+	return s.ACLStoreFacade.ReplaceACL(ctx, f, e)
+}
+
+// TestAccessControlConcurrentWritesTellInStoreOrder: of writes made at once,
+// the events are told in the order the store took the entries, and each
+// write's own before it returns.
+func TestAccessControlConcurrentWritesTellInStoreOrder(t *testing.T) {
+	t.Parallel()
+	a, ctx := orderedACL(t)
+	order := &storeOrder{ACLStoreFacade: a.store}
+	a.store = order
+	var (
+		mu   sync.Mutex
+		told []uint64
+	)
+	a.SetMatterEventEmitter(emitterFunc(func(payload any) {
+		mu.Lock()
+		defer mu.Unlock()
+		told = append(told, payload.(acldef.AccessControlEntryChangedEvent).LatestValue.Value.Subjects.Value[0])
+	}))
+	start := make(chan struct{})
+	var writes sync.WaitGroup
+	for i := range uint64(64) {
+		writes.Go(func() {
+			<-start
+			subject := 0x2000 + i
+			if _, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)); err != nil {
+				t.Error(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Contains(told, subject) {
+				t.Errorf("the write of %#x returned before its event", subject)
+			}
+		})
+	}
+	close(start)
+	writes.Wait()
+	if len(told) != 64 || !slices.Equal(told, order.subjects) {
+		t.Errorf("told   %#x\nstored %#x", told, order.subjects)
+	}
+}
+
+// TestSameACLEntry holds the comparison of two stored entries to that of
+// their wire forms, field by field.
+func TestSameACLEntry(t *testing.T) {
+	t.Parallel()
+	entries := make([]store.ACLEntry, 0, 19)
+	entries = append(entries,
+		store.ACLEntry{FabricIndex: 1, Privilege: 5, AuthMode: 2},
+		store.ACLEntry{FabricIndex: 2, Privilege: 5, AuthMode: 2},
+		store.ACLEntry{FabricIndex: 1, Privilege: 3, AuthMode: 2},
+		store.ACLEntry{FabricIndex: 1, Privilege: 5, AuthMode: 3},
+		store.ACLEntry{ID: 7, Position: 2, FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{}, Targets: []store.ACLTarget{}},
+	)
+	for _, subjects := range [][]uint64{{1}, {1}, {2}, {1, 2}, {2, 1}} {
+		entries = append(entries, store.ACLEntry{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: subjects})
+	}
+	for _, targets := range [][]store.ACLTarget{
+		{{Cluster: new(datatype.ClusterID(6))}},
+		{{Cluster: new(datatype.ClusterID(6))}},
+		{{Cluster: new(datatype.ClusterID(8))}},
+		{{Endpoint: new(datatype.EndpointNumber(6))}},
+		{{DeviceType: new(datatype.DeviceTypeID(6))}},
+		{{Cluster: new(datatype.ClusterID(0))}},
+		{{}},
+		{{Cluster: new(datatype.ClusterID(6)), Endpoint: new(datatype.EndpointNumber(1))}},
+		{{Cluster: new(datatype.ClusterID(6))}, {Endpoint: new(datatype.EndpointNumber(1))}},
+	} {
+		entries = append(entries, store.ACLEntry{FabricIndex: 1, Privilege: 5, AuthMode: 2, Targets: targets})
+	}
+	for _, a := range entries {
+		for _, b := range entries {
+			if got, want := sameACLEntry(a, b), reflect.DeepEqual(aclEntryStruct(a), aclEntryStruct(b)); got != want {
+				t.Errorf("sameACLEntry(%+v, %+v) = %t, want %t", a, b, got, want)
+			}
+		}
+	}
+}
+
+// TestDropOfAFabricWhoseExtensionWasEmptied: an Extension written empty is
+// none, so the fabric's removal takes nothing out of the attribute.
+func TestDropOfAFabricWhoseExtensionWasEmptied(t *testing.T) {
+	t.Parallel()
+	a, ctx := orderedACL(t)
+	for _, list := range [][]acldef.AccessControlExtensionStruct{{{Data: []byte{0x17, 0x18}, FabricIndex: 3}}, {}} {
+		if _, err := a.MatterWrite(ctx, acldef.AttrExtension, list); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if held := a.MatterHeldFabrics(); len(held) != 0 {
+		t.Errorf("held fabrics %v, want none", held)
+	}
+	a.OnAttributeChange(func(_ context.Context, c contract.Change) { t.Errorf("the drop reported %+v", c) })
+	if err := a.MatterDropFabric(t.Context(), 3); err != nil {
+		t.Fatal(err)
+	}
+}
