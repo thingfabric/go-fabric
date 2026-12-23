@@ -21,7 +21,8 @@
 //   - [Server.SetCurrentPosition] is a position the host debounced itself,
 //     matter.js's write of `currentPosition` (#handleWrittenPosition
 //     :177-190).
-//   - Both end in the same decision ([recogniser]): the events
+//   - Both end in the same decision ([recogniser], #decidePosition and what
+//     it calls, SwitchServer.ts:230-377): the events
 //     of a latching switch (SwitchLatched), of a momentary one
 //     (InitialPress, ShortRelease, LongPress, LongRelease) and of its
 //     multi-press sequences (MultiPressOngoing, MultiPressComplete), with

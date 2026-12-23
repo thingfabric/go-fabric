@@ -761,7 +761,8 @@ cluster/lock/fabric_state.go	7c41e6a4ce32	mirrors behaviour	matter.js	packages/n
 cluster/lock/lock_request_internal_test.go	7f89624a6f83	own	-	-	whole	-
 cluster/lock/must_server_test.go	9437d8e7ccfd	own	-	-	whole	-
 cluster/lock/request_fabric_internal_test.go	5f1f2f949d4c	own	-	-	whole	-
-cluster/lock/schedules.go	508e34860241	parallel structure	matter.js	packages/node/src/behaviors/door-lock/LockSchedule.ts	whole	-
+cluster/lock/schedules.go	b9226236e2ef	mirrors behaviour	matter.js	packages/node/src/behaviors/door-lock/LockSchedule.ts	whole	-
+cluster/lock/schedules_table_test.go	b9d0229578bf	own	-	-	whole	-
 cluster/lock/store_check_test.go	b3e4f17bfcdc	mirrors behaviour	matter.js	packages/node/test/behaviors/door-lock/DoorLockServerTest.ts	passages	-
 cluster/lock/users.go	9ee2a0cdbd13	parallel structure	matter.js	packages/node/src/behaviors/door-lock/LockAuth.ts	whole	-
 cluster/measurement/booleanstate_held.go	03b34958bb7c	mirrors behaviour	matter.js	packages/node/src/behaviors/boolean-state/BooleanStateServer.ts	whole	-
@@ -941,9 +942,12 @@ cluster/specserver/write.go	89689f2105d8	mirrors behaviour	matter.js	packages/no
 cluster/specserver/write_window.go	96df4803a58c	mirrors behaviour	matter.js	packages/general/src/transaction/ResourceSet.ts	whole	-
 cluster/specserver/written.go	624d52c4ee17	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/values/StructManager.ts	whole	-
 cluster/specserver/written_test.go	725f510e5487	own	-	-	whole	-
-cluster/switch/server.go	f33a1ffb739d	parallel structure	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	whole	-
+cluster/switch/recogniser.go	ddc3e4269b0c	mirrors behaviour	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	whole	-
+cluster/switch/recogniser_test.go	4fdc66cf6aec	own	-	-	whole	-
+cluster/switch/server.go	78840c5956b7	parallel structure	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	whole	-
 cluster/switch/server_test.go	eda34fe40834	mirrors behaviour	-	-	whole	-
 cluster/switch/sources.go	24f0a6cc4f8c	own	-	-	whole	-
+cluster/switch/transcript_test.go	8e6534a72e39	own	-	-	whole	-
 cluster/switch/typed.go	ad23977a7ad5	own	-	-	whole	-
 cluster/thermo/ahead.go	495f34c11837	own	-	-	whole	-
 cluster/thermo/atomic.go	0bce9d830b0a	parallel structure	matter.js	packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts	whole	-
@@ -2342,7 +2346,8 @@ surface/surface.go	6301f76cbbd5	own	-	-	whole	-
 surface/surfacetest/surfacetest.go	f2eb91e66057	own	-	-	whole	-
 surface/withheld_marshal_test.go	819637672a98	own	-	-	whole	-
 thread/brdiscovery/registry.go	c03d56affd17	mirrors behaviour	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	whole	-
-thread/dataset.go	b743835631a5	parallel structure	matter.js	packages/protocol/src/thread/OperationalDataset.ts	whole	-
+thread/dataset.go	3c1113344b71	mirrors behaviour	matter.js	packages/protocol/src/thread/OperationalDataset.ts	whole	-
+thread/dataset_replay_test.go	3a6ed9062d7c	own	-	-	whole	-
 thread/diagnostics.go	d9a730048ee8	mirrors behaviour	matter.js	packages/thread-br-client/src/diagnostic/DiagnosticResponse.ts	whole	-
 thread/doc.go	17a4832b4710	own	-	-	whole	-
 thread/errors.go	135b500532ec	mirrors behaviour	matter.js	packages/protocol/src/thread/BasicTlvCodec.ts	whole	-

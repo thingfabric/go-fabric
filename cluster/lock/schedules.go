@@ -98,6 +98,11 @@ type scheduleSlot struct {
 // scheduleKind is one of the three kinds of schedules: how its records R are
 // kept and counted. Its methods are the commands of every kind; what a kind
 // checks and answers beside them is its handlers'.
+//
+// The order of the checks, a Get that answers its status in the response, and a
+// replaced schedule that moves to the end of the list are matter.js's
+// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:653-931 at
+// effbe2151).
 type scheduleKind[R any] struct {
 	dataType lockdef.LockDataTypeEnum
 	// count is the attribute with the number of slots, of each user when
@@ -134,7 +139,7 @@ var (
 // another fabric with the command's privilege sets a user's schedules, as in
 // matter.js, where it clears them too
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1365-1373 and
-// DoorLockServer.ts:742-753 at effbe2151), and in connectedhomeip's set
+// DoorLockServer.ts:734-757 at effbe2151), and in connectedhomeip's set
 // handler (src/app/clusters/door-lock-server/CodegenIntegration.cpp:1059-1143
 // at 043d5633; R2-P6-acl-1566).
 func (k *scheduleKind[R]) setLocked(ctx context.Context, s *DoorLockServer, r R, ordered bool) error {

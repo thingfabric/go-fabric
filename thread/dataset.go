@@ -170,6 +170,10 @@ func decodeChannel(v []byte) (uint16, error) {
 // fails with [ErrThreadTLV], a known TLV of the wrong size with
 // [ErrThreadDataset]. Of a known TLV that is there twice the last value
 // counts. The dataset shares no memory with blob.
+//
+// The lengths it takes are matter.js's
+// (packages/protocol/src/thread/OperationalDataset.ts:112-180 and
+// OperationalDataset.ts:314-327 at effbe2151).
 func DecodeDataset(blob []byte) (*OperationalDataset, error) {
 	tlvs, err := WalkTLVs(blob)
 	if err != nil {
@@ -219,7 +223,7 @@ func DecodeDatasetHex(s string) (*OperationalDataset, error) {
 // fails with [ErrInvalidTLV].
 //
 // The bytes are matter.js's (packages/protocol/src/thread/OperationalDataset.ts:83-89
-// at effbe2151).
+// and OperationalDataset.ts:182-236 at effbe2151).
 func (ds *OperationalDataset) Encode() ([]byte, error) {
 	out := make([]TLV, 0, len(ds.original)+len(datasetFields))
 	unknown := map[TLVType][][]byte{} // the values still to be placed

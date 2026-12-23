@@ -16,6 +16,10 @@ import (
 // The positions a transition is handed are the switch's, which also move without
 // it ([Server] gesture): a press may end, or move on, that the recogniser never
 // saw begin.
+//
+// The events, their order and the rules beyond the cluster's text are
+// matter.js's, packages/node/src/behaviors/switch/SwitchServer.ts:230-377 at
+// effbe2151.
 type recogniser struct {
 	// multiPress tells sequences of presses (MSM). action tells the sequences
 	// alone (AS): neither a ShortRelease nor the count as it goes.
@@ -33,8 +37,9 @@ type pressPhase uint8
 const (
 	// phaseReleased: no press is under way.
 	phaseReleased pressPhase = iota
-	// phaseSilent: a press of a sequence that went over MultiPressMax before it.
-	// It has no InitialPress and so no ShortRelease.
+	// phaseSilent: a press without an InitialPress, and so without a
+	// ShortRelease: of a sequence that went over MultiPressMax before it, or a
+	// further one of an action switch's.
 	phaseSilent
 	// phasePressed: its InitialPress is out.
 	phasePressed
@@ -85,11 +90,9 @@ func (v *verdict) tell(id datatype.EventID, data any) {
 func (r *recogniser) press(position uint8, maxPresses int) verdict {
 	v := verdict{hold: timerStarts, gap: timerStops}
 	r.position, r.phase = position, phasePressed
-	switch {
-	case r.sequence.over:
+	if r.sequence.over || r.action && r.sequence.presses > 0 {
 		r.phase = phaseSilent
-	case r.action && r.sequence.presses > 0: // told with the sequence's end
-	default:
+	} else {
 		v.tell(swdef.EventInitialPress, swdef.InitialPressEvent{NewPosition: position})
 	}
 	if !r.multiPress || r.sequence.over {

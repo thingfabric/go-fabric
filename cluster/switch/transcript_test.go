@@ -7,10 +7,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -66,34 +69,70 @@ func transcript(t *testing.T, w io.Writer, features swdef.Feature, seq []int) {
 	fmt.Fprintln(w)
 }
 
+const transcriptDigests = "testdata/transcripts.golden"
+
+var updateTranscripts = flag.Bool("update-transcripts", false, "rewrite "+transcriptDigests+" from what the server tells")
+
+// readTranscriptDigests is the recorded digest of each kind of switch.
+func readTranscriptDigests(t *testing.T) map[string]string {
+	t.Helper()
+	b, err := os.ReadFile(transcriptDigests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for line := range strings.Lines(string(b)) {
+		digest, name, _ := strings.Cut(strings.TrimSpace(line), "  ")
+		out[name] = digest
+	}
+	return out
+}
+
 // TestSwitchTranscripts holds what the server tells for every sequence of
 // transcriptDepth inputs under every kind of switch: a change of the press
 // logic, however small, moves a digest. TestSwitchTranscriptSamples has some of
 // the sequences in clear.
+//
+// The digests were recorded from the press logic before the [recogniser], in
+// cluster/switch/server.go at 281f08ee4d, so they hold the two to one another.
+// To record them again, from this code or, with this file and testdata/ copied
+// there, from that one:
+//
+//	go test ./cluster/switch -run TestSwitchTranscripts -update-transcripts
 func TestSwitchTranscripts(t *testing.T) {
 	t.Parallel()
 	const (
 		ms, msr, msl, msm, as = swdef.FeatureMomentarySwitch, swdef.FeatureMomentarySwitchRelease, swdef.FeatureMomentarySwitchLongPress, swdef.FeatureMomentarySwitchMultiPress, swdef.FeatureActionSwitch
 	)
-	for name, tc := range map[string]struct {
-		features swdef.Feature
-		want     string
-	}{
-		"latching":              {swdef.FeatureLatchingSwitch, "a862f8c680a47180"},
-		"MS":                    {ms, "63ea509113e0a95b"},
-		"MS MSR":                {ms | msr, "ab57ff45c0696f21"},
-		"MS MSR MSL":            {ms | msr | msl, "e8424a8044f3d052"},
-		"MS MSR MSM":            {ms | msr | msm, "f09bfd33dc0a54c4"},
-		"MS MSR MSL MSM":        {ms | msr | msl | msm, "93d0ade80110db8e"},
-		"MS MSM and AS":         {ms | msm | as, "7b2e3330f7885451"},
-		"MS MSL MSM and action": {ms | msl | msm | as, "378063460ddef7a1"},
+	want := readTranscriptDigests(t)
+	var (
+		mu       sync.Mutex
+		recorded []string
+	)
+	if *updateTranscripts {
+		t.Cleanup(func() {
+			slices.SortFunc(recorded, func(a, b string) int { return strings.Compare(a[18:], b[18:]) })
+			if err := os.WriteFile(transcriptDigests, []byte(strings.Join(recorded, "")), 0o644); err != nil { //nolint:gosec // a tracked file
+				t.Error(err)
+			}
+		})
+	}
+	for name, features := range map[string]swdef.Feature{
+		"latching":              swdef.FeatureLatchingSwitch,
+		"MS":                    ms,
+		"MS MSR":                ms | msr,
+		"MS MSR MSL":            ms | msr | msl,
+		"MS MSR MSM":            ms | msr | msm,
+		"MS MSR MSL MSM":        ms | msr | msl | msm,
+		"MS MSM and AS":         ms | msm | as,
+		"MS MSL MSM and action": ms | msl | msm | as,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := sha256.New()
 			seq := make([]int, transcriptDepth)
 			for {
-				transcript(t, h, tc.features, seq)
+				transcript(t, h, features, seq)
 				i := len(seq) - 1
 				for i >= 0 && seq[i] == len(transcriptInputs)-1 {
 					seq[i] = 0
@@ -104,8 +143,12 @@ func TestSwitchTranscripts(t *testing.T) {
 				}
 				seq[i]++
 			}
-			if got := hex.EncodeToString(h.Sum(nil))[:16]; got != tc.want {
-				t.Errorf("digest %s, want %s", got, tc.want)
+			got := hex.EncodeToString(h.Sum(nil))[:16]
+			mu.Lock()
+			defer mu.Unlock()
+			recorded = append(recorded, got+"  "+name+"\n")
+			if got != want[name] && !*updateTranscripts {
+				t.Errorf("digest %s, want %s", got, want[name])
 			}
 		})
 	}
