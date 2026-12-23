@@ -2134,10 +2134,10 @@ script/ble-virtual/peripheral.mjs	ba25da27a4e1	mirrors behaviour	matter.js	examp
 script/chiptool-setup.sh	3e2e1293e467	own	-	-	whole	-
 script/citecheck/check.go	c6f3038461eb	own	-	-	whole	-
 script/citecheck/chipcheck.go	30953b55b7c3	own	-	-	whole	-
-script/citecheck/citecheck_test.go	f0ebfd5703a5	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+script/citecheck/citecheck_test.go	fc2789ad8b60	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/citecheck/collect.go	485adac4d32f	own	-	-	whole	-
 script/citecheck/fixes.go	5ed28262981e	own	-	-	whole	-
-script/citecheck/main.go	370f4caa90b3	own	-	-	whole	-
+script/citecheck/main.go	0e8be1c17922	own	-	-	whole	-
 script/citecheck/registers.go	db258a9a52d9	own	-	-	whole	-
 script/closecheck/testdata/fixture/fixture.go	1c281c52876f	own	-	-	whole	-
 script/clustergen/clusters.go	dbdb0a37c9f3	own	-	-	whole	-

@@ -286,10 +286,10 @@ func TestReadParity_ChunkingSessionNotRequired(t *testing.T) {
 // Matter Core Spec §10.2.3 requires the server to wait for a
 // StatusResponse(Success) from the client after each non-final ReportData
 // chunk (i.e. every ReportData with MoreChunkedMessages=true). chip's
-// ReadHandler::SendReportData expects a response to every chunk but the last
-// and waits in AwaitingReportResponse (ReadHandler.cpp:333-344). Without this wait the bridge
-// floods the controller's IM receive queue; Apple Home drops chunks when its
-// MRP layer sees a datagram before it has processed the previous one.
+// ReadHandler::SendReportData expects a response to every report of a
+// subscription and, for a read, to every chunk that has more to follow, and
+// then waits in AwaitingReportResponse (ReadHandler.cpp:333-344). Without this
+// wait the bridge floods the controller's IM receive queue.
 //
 // The invariant this test pins: a chunk that announces more chunks always asks
 // for a response, its SuppressResponse is false. The final chunk's is true: the
