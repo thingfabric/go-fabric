@@ -178,9 +178,9 @@ func (s *standing) classCell(name string) (cell, error) {
 	switch {
 	case s.tree.StatesPort(name) && !taken && !rows && len(s.parallels[name]) == 0:
 		return cell{open, "it says that it is a port, and the read found it to be " + string(row.Class)}, nil
-	case class == fileheader.ClassPortedTest && !taken && !rows:
+	case class == fileheader.ClassPortedTest && !taken && !rows && row.Reason == "":
 		return cell{open, "it is attributed as a ported test, and the read found it to be " + string(row.Class)}, nil
-	case row.Class == fileheader.ClassPortedTest && class != fileheader.ClassPortedTest && class != fileheader.ClassParallel:
+	case row.Class == fileheader.ClassPortedTest && class != fileheader.ClassPortedTest && class != fileheader.ClassParallel && row.Reason == "":
 		return cell{open, "the read found cases of " + row.File + ", which it does not name"}, nil
 	}
 	return cell{read, string(class)}, nil
@@ -235,7 +235,12 @@ func (s *standing) undeclared(name string) (left map[string]string, compared boo
 func (s *standing) structure(name string) (cell, error) {
 	if !structure.Readable(name) {
 		if path.Ext(name) == ".sh" {
-			return cell{open, "the functions of a shell script are not measured, and nobody read it"}, nil
+			row, ok, _, err := s.current(name)
+			if err != nil || ok {
+				return cell{read, "read as " + string(row.Class)}, err
+			}
+			src, err := s.source(name)
+			return cell{open, "the functions of a shell script are not measured: read it and give reads.tsv its row, for the code with the hash " + fileheader.CodeHash(name, src)}, err
 		}
 		return cell{notApplicable, "no functions"}, nil
 	}
@@ -250,7 +255,11 @@ func (s *standing) structure(name string) (cell, error) {
 	if row.Class == fileheader.ClassParallel && (ok || stale) {
 		why := "by a read"
 		if stale {
-			why = "by a read of earlier code: read it again"
+			src, err := s.source(name)
+			if err != nil {
+				return cell{}, err
+			}
+			why = "by a read of earlier code: read it again, the code has the hash " + fileheader.CodeHash(name, src) + " now"
 		}
 		left[row.Source+" "+row.File] = why
 	}
@@ -285,7 +294,15 @@ func (s *standing) structure(name string) (cell, error) {
 		return cell{read, row.Reason}, nil
 	}
 	at := sortedKeys(left)[0]
-	return cell{open, fmt.Sprintf("parallel to %s, %s: declare it, or read it and give reads.tsv the reason why not", at, left[at])}, nil
+	return cell{open, fmt.Sprintf("it follows %s, %s, and does not say so. %s", at, left[at], ruleFour(at))}, nil
+}
+
+// ruleFour says what to do with a file that follows the source file at, a
+// project and a path.
+func ruleFour(at string) string {
+	project, file, _ := strings.Cut(at, " ")
+	return "Rule 4 of docs/reference/provenance.md: declare it, `// Structure: parallel to " + file + " (" + project + ") — <reason>.`, " +
+		"or read it and give script/headercheck/reads.tsv the reason why it is not"
 }
 
 func isPortion(r fileheader.ComparedRow) bool { return r.Class == fileheader.ClassPortion }

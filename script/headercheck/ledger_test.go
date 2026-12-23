@@ -40,8 +40,18 @@ func TestHeadercheckLedger(t *testing.T) {
 		t.Errorf("the ledger has %d rows, git tracks %d files", len(rows), len(s.names))
 	}
 	for c, n := range count(rows) {
-		if n[open] != headercheckOpen[c] {
-			t.Errorf("%s: %d open files, the ratchet is %d", check(c), n[open], headercheckOpen[c]) //nolint:gosec // G115: an index of the checks
+		if n[open] == headercheckOpen[c] {
+			continue
+		}
+		t.Errorf("%s: %d open files, the ratchet is %d", check(c), n[open], headercheckOpen[c]) //nolint:gosec // G115: an index of the checks
+		if n[open] < headercheckOpen[c] {
+			continue
+		}
+		for i, named := 0, 0; i < len(rows) && named < 20; i++ {
+			if cell := rows[i].cells[c]; cell.state == open {
+				t.Logf("%s: %s", rows[i].name, cell.why)
+				named++
+			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.reads)) {
@@ -62,26 +72,29 @@ func TestLedgerStates(t *testing.T) {
 	)
 	root, _, put, _ := fixture(t)
 	files := map[string]string{
-		"a/plain.go":     "package a\n\n" + function,
-		"a/text.go":      "package a\n\n// A port of matter.js X.ts.\n\n" + function,
-		"a/measured.go":  "package a\n\n" + function,
-		"a/declared.go":  lifts + "package a\n\n" + function,
-		"a/nothing.go":   lifts + "package a\n\n" + function,
-		"a/notest.go":    declared + "the order of its steps is the behaviour, held by TestGone.\n\npackage a\n\n" + function,
-		"a/read.go":      "package a\n\n" + function,
-		"a/noreason.go":  "package a\n\n" + function,
-		"a/stale.go":     "package a\n\n" + function,
-		"a/staleown.go":  "package a\n\n" + function,
-		"a/layout.go":    "package a\n\n" + function,
-		"a/untrue.go":    "package a\n\n// A port of matter.js X.ts.\n\n" + function,
-		"a/true.go":      "package a\n\n// A port of matter.js X.ts.\n\n" + function,
-		"a/case_test.go": "// Cases of matter.js packages/x/test/XTest.ts.\npackage a\n\n" + function,
-		"a/said_test.go": "package a\n\n" + function,
-		"a/run.sh":       "exit\n",
-		"a/page.md":      "Text.\n",
-		"a/judges.md":    "The server of matter.js is clumsy here.\n",
+		"a/plain.go":      "package a\n\n" + function,
+		"a/text.go":       "package a\n\n// A port of matter.js X.ts.\n\n" + function,
+		"a/measured.go":   "package a\n\n" + function,
+		"a/declared.go":   lifts + "package a\n\n" + function,
+		"a/nothing.go":    lifts + "package a\n\n" + function,
+		"a/notest.go":     declared + "the order of its steps is the behaviour, held by TestGone.\n\npackage a\n\n" + function,
+		"a/read.go":       "package a\n\n" + function,
+		"a/noreason.go":   "package a\n\n" + function,
+		"a/stale.go":      "package a\n\n" + function,
+		"a/staleown.go":   "package a\n\n" + function,
+		"a/layout.go":     "package a\n\n" + function,
+		"a/untrue.go":     "package a\n\n// A port of matter.js X.ts.\n\n" + function,
+		"a/true.go":       "package a\n\n// A port of matter.js X.ts.\n\n" + function,
+		"a/case_test.go":  "// Cases of matter.js packages/x/test/XTest.ts.\npackage a\n\n" + function,
+		"a/said_test.go":  "package a\n\n" + function,
+		"a/named_test.go": "// Cases of matter.js packages/x/test/XTest.ts.\npackage a\n\n" + function,
+		"a/run.sh":        "exit\n",
+		"a/seen.sh":       "exit 0\n",
+		"a/page.md":       "Text.\n",
+		"a/judges.md":     "The server of matter.js is clumsy here.\n",
 	}
 	hash := func(name string) string { return fileheader.CodeHash(name, []byte(goHead+files[name])) }
+	hash0 := func(name string) string { return fileheader.CodeHash(name, []byte(files[name])) }
 	for name, text := range files {
 		if strings.HasSuffix(name, ".go") {
 			text = goHead + text
@@ -103,6 +116,8 @@ func TestLedgerStates(t *testing.T) {
 		row("a/untrue.go", hash("a/untrue.go"), "mirrors behaviour", x, "-"),
 		row("a/true.go", hash("a/true.go"), "parallel structure", x, "-"),
 		row("a/case_test.go", hash("a/case_test.go"), "own", x, "-"),
+		row("a/seen.sh", hash0("a/seen.sh"), "own", "-", "-"),
+		row("a/named_test.go", hash("a/named_test.go"), "mirrors behaviour", "packages/x/test/XTest.ts", "it names the test whose cases it follows"),
 		row("a/said_test.go", hash("a/said_test.go"), "ported test", "packages/x/test/XTest.ts", "-"))
 	run := `{"carriedRuns":{"a/text.go":[{"hash":"h","words":10,"source":"matter.js","file":"` + x + `"}]},"carriedShort":{},"carriedTexts":{}}`
 	put(snapshotFile, run)
@@ -124,6 +139,8 @@ func TestLedgerStates(t *testing.T) {
 		"a/case_test.go":     {open, measured, read, open, measured, open},
 		"a/said_test.go":     {open, measured, read, notApplicable, measured, open},
 		"a/run.sh":           {measured, measured, open, notApplicable, measured, open},
+		"a/seen.sh":          {read, measured, read, notApplicable, measured, open},
+		"a/named_test.go":    {read, measured, read, open, measured, open},
 		"a/page.md":          {measured, measured, notApplicable, notApplicable, measured, open},
 		"a/judges.md":        {measured, measured, notApplicable, notApplicable, open, open},
 		"parity/schema.json": {measured, notApplicable, notApplicable, notApplicable, notApplicable, open},

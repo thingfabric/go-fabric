@@ -50,7 +50,7 @@ const (
 )
 
 var reasonNames = [reasonCount]string{
-	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept until it is read",
+	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept",
 	Registered: "register of ported tests", Declared: "declaration of structure", Follows: "a read",
 }
 
