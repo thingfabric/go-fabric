@@ -173,7 +173,7 @@ with connectedhomeip's tool at the pin (`src/app/ota_image_tool.py`):
 
 ```sh
 python3 src/app/ota_image_tool.py create \
-    -v 0xFFF1 -p 0x8001 -vn 2 -vs "2.0" -da sha256 \
+    -da sha256 -vn 2 -vs "2.0" -v 0xFFF1 -p 0x8001 \
     <payload-file> <out>.ota
 ```
 

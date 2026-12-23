@@ -239,7 +239,7 @@ Also listed by `git grep -l MockTime`: packages/testing/src/{global-declarations
 | `export const MockTime = {` | 324 |
 | `activeImplementation` get | 327 |
 | `disable()` | 334 |
-| `enable()` ("Reverts to disabled for each test file") | 342 |
+| `enable()` (off again with the next test file) | 342 |
 | `reset(time = epoch)` (sets time, enables) | 350 |
 | `init()` (enable + reset if not enabled) | 363 |
 | `forceMacrotasks` get/set (default microtasks) | 375 / 379 |

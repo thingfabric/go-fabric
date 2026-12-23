@@ -49,7 +49,7 @@ func (o *Operator) Remove(ctx, Link, func(Step)) (Result, error)
   `docs/getting-started/controller.md`; `docs/reference/software-map.md` row; `CHANGELOG.md` `### Added`
   (package, facade method) and `### Changed` (the CLI's `bind`: ACL first, no duplicate entry, rollback);
   `by_design.md` *Ahead of matter.js* row: marker file `packages/node/src/behaviors/binding/BindingServer.ts`,
-  presence marker `"Reads, writes, and invocations may be rejected by the peer; handle errors at"`, source
+  presence marker `"may be rejected by the peer"`, source
   followed chip `ContentAppPlatform.cpp:668-853` (F6), plus the entry; `make ahead-check`.
 - Guards: `make ci`, `make ci-net` before the pull request. Skipped: the chip-tool fixture run (the daemon's
   composition does not move). Parity tests: none to port for the compound (F6); U1 keeps its parity cases.

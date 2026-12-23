@@ -17,8 +17,7 @@ go-fabric wave-bc2 28adf5141. Pfade matter.js relativ zu `packages/protocol/src/
      über genau diesen Weg auf einer Session, die schon closing ist (`Session.ts:311` vor `:319`).
 2. **Nur eingehende neue Exchanges werden abgelehnt:** `ExchangeManager.ts:435-438`
    (`session.isClosing` → "Declining new exchange because session … is closing", return).
-3. **`isClosing`** = `#closing.value || deferredClose` (`Session.ts:190-192`; Doc :188 "Once set this flag
-   prevents establishment of new exchanges").
+3. **`isClosing`** = `#closing.value || deferredClose` (`Session.ts:190-192`; Doc :188: danach entsteht kein neuer Exchange).
 4. **Peer-Close:** `securechannel/SecureChannelProtocol.ts:82` → `NodeSession.ts:406-410` `handlePeerClose`:
    `#isPeerLost = true`, `closedByPeer.emit`, `handlePeerLoss({cause: new PeerInitiatedCloseError(), currentExchange})`
    → `:412-415` → `:450-453` `initiateForceClose` → `Session.ts:331-343`: `initiateClose` (setzt closing, :305-311),
@@ -31,8 +30,7 @@ go-fabric wave-bc2 28adf5141. Pfade matter.js relativ zu `packages/protocol/src/
    - `peer/Peer.ts:571-589` `newestSession`: überspringt `isClosing || isPeerLost` (:578-580); `hasSession` :562-564.
    - `peer/PeerExchangeProvider.ts:74-143`: ohne Session → neu verbinden (`continue`, :120-122) oder bei
      `requireExistingSession` `throw new SessionClosedError("No existing session to …")` (:115-119).
-6. **Fehlertyp:** `SessionClosedError extends MatterError` (`protocol/errors.ts:46-49`, "Thrown for communication
-   attempts on closed sessions"). Weitere Quelle: `Session.ts:361-366` (`channel`-Getter nach dem Schließen).
+6. **Fehlertyp:** `SessionClosedError extends MatterError` (`protocol/errors.ts:46-49`, bei Verkehr auf einer geschlossenen Session). Weitere Quelle: `Session.ts:361-366` (`channel`-Getter nach dem Schließen).
    Abgebrochene laufende Exchanges tragen dagegen die Ursache `PeerInitiatedCloseError`
    (`peer/PeerCommunicationError.ts:81-85`, Transient…).
 7. **Lücke auch in matter.js:** `protocol/ExchangeProvider.ts:123-139` `DedicatedChannelExchangeProvider`
@@ -41,14 +39,13 @@ go-fabric wave-bc2 28adf5141. Pfade matter.js relativ zu `packages/protocol/src/
 ## Gemessen — connectedhomeip
 
 - `messaging/ExchangeMgr.cpp:115-129` `NewContext`: `if (!session->IsActiveSession())` → Log
-  "NewContext failed: session … is inactive", `return nullptr` ("Disallow creating exchange on an inactive session").
+  "NewContext failed: session … is inactive", `return nullptr`.
 - `transport/SecureSession.h:121` `IsActiveSession() { return mState == State::kActive; }` — also falsch für
   kDefunct und kPendingEviction (:123-124, :315, :324).
 - CloseSession vom Peer: `protocols/secure_channel/UnsolicitedStatusHandler.cpp:52-56` → `MarkForEviction()`;
   `transport/SecureSession.cpp:130-155`: Active/Defunct → kPendingEviction + `NotifySessionReleased()`.
 - Aufruferfehler ist kein eigener Typ: `app/ReadClient.cpp:352-353` → `CHIP_ERROR_NO_MEMORY` (Read);
-  `:1281-1291` (Subscribe) → `CHIP_ERROR_NO_MEMORY` bei aktiver, sonst `CHIP_ERROR_INCORRECT_STATE`
-  ("Trying to subscribe with a defunct session somehow").
+  `:1281-1291` (Subscribe) → `CHIP_ERROR_NO_MEMORY` bei aktiver, sonst `CHIP_ERROR_INCORRECT_STATE`.
 
 ## Gemessen — go-fabric (wave-bc2)
 

@@ -600,7 +600,7 @@ the entry is 15 ported / 2 missing (the full-flow pair cannot reach
 
 | Production file | matter.js (pin lines) | What |
 | --- | --- | --- |
-| `controller/dcl/revocation.go` | `dcl/DclCertificateService.ts:706-710` | `IsRevoked` refuses with `ErrStoreClosed` while and after the store closes, instead of answering "not revoked" for a lookup it never ran. Added by the implementing agent after the porting agent named it. |
+| `controller/dcl/revocation.go` | `dcl/DclCertificateService.ts:706-710` | `IsRevoked` refuses with `ErrStoreClosed` while and after the store closes, where it answered "not revoked" without a lookup. Added by the implementing agent after the porting agent named it. |
 | `controller/dcl/revocation.go`, `certstore.go` | `DclCertificateService.ts:328-330,640-687,713-724,1767-1800` | Revocation information from outside the DCL: `InstallRevocations`, `InstalledRevocations`, `ParseRevocationSet`, `CertificateOptions.Revocations`, `ErrInvalidRevocationSet`; consulted by `IsRevoked` before the ledger and in an offline store; serials matched without leading zeros. About 230 lines, in memory only. |
 | `controller/dcl/certstore.go` | `DclCertificateService.ts:387-394,400-407,433-480,556-559,604-617,747-812` | `Certificate`, `CertificatePEM`, `CertificateDER` (with the self-heal `PAA` now uses), `GetOrFetchCertificate`, `DeleteCertificate`, `GetCertificateOptions.ConsiderTestCertificates`, `ErrCertificateNotFound`. About 180 lines. |
 | `controller/dcl/client.go`, `types.go` | `dcl/DclClient.ts:229-265,305-321,360-381` | `Client.ComplianceInfo` (vid/pid/version/program checked, schema 0 and 1) and `Client.Vendors` (paginated, schema 0) with their records. About 90 lines. |

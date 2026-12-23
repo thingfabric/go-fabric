@@ -183,8 +183,8 @@ Gemessen (`packages/protocol/src/action/server/AttributeReadResponse.ts`):
 - `:463-485` `#authorize`: `session.authorityAt(level, location)`; `Unauthorized` → `addStatus(path,
   Status.UnsupportedAccess)` (`:474-476`).
 - `packages/node/src/behavior/context/server/RemoteActorContext.ts:219-246` `authorityAt` (liefert nur Granted
-  oder Unauthorized; „TODO - Matter 1.4 - add support for ARLs" `:218`), `:263-285` `aclEndpointContextFor`: für
-  einen fehlenden Endpoint `{ id: number, deviceTypes: [] }` („to still do basic endpoint-based ACL checks").
+  oder Unauthorized; ARLs sind dort ein TODO, `:218`), `:263-285` `aclEndpointContextFor`: für
+  einen fehlenden Endpoint `{ id: number, deviceTypes: [] }` (damit die ACL-Prüfung je Endpoint noch läuft).
 - `:255-257` UnsupportedEndpoint, `:259-261` UnsupportedCluster, `:263-266` UnsupportedAttribute, `:267-270`
   UnsupportedRead, `:272` die Prüfung auf `limits.readLevel`.
 - chip `src/app/reporting/Engine.cpp:159` `ValidateReadAttributeACL(…, Privilege::kView)` vor `:163`

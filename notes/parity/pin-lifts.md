@@ -649,8 +649,8 @@ the waves' port lists.
 #4853, #4855, #4857, #4866, #4870, #4875, #4876, #4877: cert cases and
 chip-testing adapters of matter.js's own harness — **not applicable**;
 the cases they add (TC-CADMIN-1.1/1.2/1.18, TC-DA-1.3/1.4/1.8, TC-DD-1.9/
-2.2/3.5, TC-CC-x.4/x.5, TC-TSTAT-3.2, TC-DRLK-3.2, TC-OO-3.2, TC-I-3.2,
-TC-MOD-2.2, TC-LOWPOWER-2.2, TC-WNCV-6.1/7.1, TC-DGETH/DGSW/DGTHREAD/DGWIFI
+2.2/3.5, TC-CC-x.4/x.5, the 3.2 cases of TSTAT, DRLK, OO and I, the 2.2 cases of
+MOD and LOWPOWER, TC-WNCV-6.1/7.1, TC-DGETH/DGSW/DGTHREAD/DGWIFI
 3.x) are the Go-TH leg's next candidates (`internal/chiptool/gocert_*`),
 tracked in `docs/certifiability.md` and, since review II's phase 4, held
 there by `TestCertifiabilityDocument` against

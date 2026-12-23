@@ -107,7 +107,7 @@ flowchart TD
   L7["facade (3)"]
   L6["roles (25)"]
   L5["endpoints (6)"]
-  L4["servers (34)"]
+  L4["servers (35)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -133,14 +133,14 @@ flowchart TD
   L6 -->|40| L2
   L6 -->|22| L1
   L6 -->|83| L0
-  L5 -->|32| L4
+  L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|289| L3
+  L4 -->|290| L3
   L4 -->|14| L2
   L4 -->|128| L0
-  L3 -->|24| L2
+  L3 -->|25| L2
   L3 -->|13| L1
   L3 -->|478| L0
   L2 -->|5| L1
@@ -279,7 +279,7 @@ flowchart TD
 
 ### servers
 
-34 packages.
+35 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -309,7 +309,7 @@ flowchart TD
 | `cluster/pump` | Package pump contains the Matter PumpConfigurationAndControl cluster server (0x0200), the cluster the Pump device type (0x0303) mandates next to OnOff. |
 | `cluster/sensing` | Package sensing contains the server of the AmbientContextSensing cluster (0x0431, milestone 6, concept v10 §C wave 26-C): a sensor that reports detected human activity, identified objects and sounds, an object count against a threshold, and predicted activity. |
 | `cluster/servicearea` | Package servicearea contains the Matter ServiceArea cluster server (0x0150): the areas a robotic vacuum cleaner (or any device that serves areas) knows, the maps they lie on, which of them a controller selected, where the device is now and how far it got. |
-| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B): a port of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the server that derives every Switch event from one stream of switch positions. |
+| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B), with the behaviour of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the server that derives every Switch event from one stream of switch positions. |
 | `cluster/thermo` | Package thermo provides the Matter Thermostat cluster server (0x0201). |
 | `cluster/threadbr` | Package threadbr holds the servers of a Thread Border Router endpoint (device type 0x0091, ADR 0027): ThreadBorderRouterManagement (0x0452) and ThreadNetworkDiagnostics (0x0035), both over one \[tbrm.BorderRouter\] — the existing OpenThread Border Router the host manages, which thread/otbr reaches over its REST API. |
 | `cluster/tls` | Package tls holds the kit's servers of the two TLS clusters a camera's push transport depends on: TlsCertificateManagement (\[CertificateManagement\]) keeps the root certificates and the client certificates of every fabric, TlsClientManagement (\[ClientManagement\]) the TLS endpoints they provision. |
@@ -317,6 +317,7 @@ flowchart TD
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
 | `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
+| `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
 
 ### model-and-protocol
 

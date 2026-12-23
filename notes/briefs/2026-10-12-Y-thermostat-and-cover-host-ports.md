@@ -61,8 +61,7 @@ on. One commit per item, reachability in each.
   `:518-530` `upOrOpen` (target := open, then `handleMovement`), `:542-554`
   `downOrClose`, `:566-570` `stopMotion` → `handleStopMovement`
   (`:486-496`: target := current per axis), `:338` `handleMovement` (the
-  host override; "do not invoke super.handleMovement() from your
-  implementation", `:328`), `:378-392` (movement runs as a worker; the
+  host override; which is not to call the base method, `:328`), `:378-392` (movement runs as a worker; the
   command returns before the device moved).
 - Must: `type Mover interface { GoTo(ctx, lift, tilt *uint16) error;
   Stop(ctx) error }`. When set: `MatterInvoke` validates, computes the

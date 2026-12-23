@@ -5,12 +5,14 @@ package levelcontrol
 
 import (
 	"context"
+	"time"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
 // scenesRef boxes the scenes port for the atomic pointer.
@@ -135,4 +137,34 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype
 	s.observeLevel(ctx, nil, contract.OriginCommand)
 	s.invalidateScenes()
 	return nil
+}
+
+func init() { onoffseam.RecallOn = recallOn }
+
+// recallOn implements [onoffseam.RecallOn] for a [NativeSource] whose device
+// gets On/Off and level as one ramp: the recall's CurrentLevel over no time,
+// with the switch-on the scene's OnOff asks for. A [lvldef.NativeSwitcher]
+// keeps its two calls: its OnOff is the device's report, not this server's.
+func recallOn(ctx context.Context, srv contract.ClusterServer, level uint8) (joined bool, err error) {
+	s, ok := srv.(*Server)
+	if !ok {
+		return false, nil
+	}
+	n, ok := s.src.(nativeDriven)
+	if !ok || level <= n.minLevel || level > lvldef.LevelMax {
+		return false, nil
+	}
+	_, switches := n.dev.(lvldef.NativeSwitcher)
+	if _, joins := n.onOff.(onoffseam.Joiner); !joins || switches || n.onOff.OnOff() {
+		return false, nil
+	}
+	s.forwarding.Add(1)
+	err = n.ramp(ctx, level, func(uint8) time.Duration { return 0 }, true)
+	s.forwarding.Add(-1)
+	if err != nil {
+		return true, err
+	}
+	s.observeLevel(ctx, nil, contract.OriginCommand)
+	s.invalidateScenes()
+	return true, nil
 }

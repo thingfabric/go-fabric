@@ -480,6 +480,11 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 // source, or only another file of it.
 func needed(r *run) bool { return (!r.named || r.quoted) && r.size != shortWords }
 
+// exemptible reports whether a row of [exemptFile] may be for the run: one that
+// needs it, or one of a note, whose runs the ledger counts until a row says why
+// they stay, whatever the note names.
+func exemptible(r *run) bool { return needed(r) || isNote(r.file) }
+
 // dropExempt takes the rows out of [exemptFile] that no run needs any more,
 // and returns the others: a file that got an attribution needs none.
 func dropExempt(w *bytes.Buffer, root string, m *measurement) ([]exemption, error) {
@@ -488,7 +493,7 @@ func dropExempt(w *bytes.Buffer, root string, m *measurement) ([]exemption, erro
 		used[e] = true
 	}
 	for i := range m.found {
-		if r := &m.found[i]; needed(r) {
+		if r := &m.found[i]; exemptible(r) {
 			used[r.exemption()] = true
 		}
 	}
@@ -777,11 +782,11 @@ func judge(found []run, exempt, settled []exemption, noted func(*run) bool) []st
 	}
 	for i := range found {
 		r := &found[i]
-		if !needed(r) || noted(r) {
+		if e := r.exemption(); exemptible(r) && slices.Contains(exempt, e) {
+			used[e] = true
 			continue
 		}
-		if e := r.exemption(); slices.Contains(exempt, e) {
-			used[e] = true
+		if !needed(r) || noted(r) {
 			continue
 		}
 		findings = append(findings, fmt.Sprintf("the file does not name the source of %s", r))

@@ -17,6 +17,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
 )
@@ -366,6 +367,10 @@ func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
 // (Promise.all(...).then(..., error => logger.warn(...))) and :461-462
 // (recallScene marks the scene active after the apply), not chip's
 // fail-fast SceneApplyEFS.
+//
+// A scene that switches a device on at a level, at once, is one call of a
+// device that ramps by itself ([onoffseam.RecallOn]), so it does not come on
+// at another brightness first; refused, it changes neither cluster.
 func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneClusterValues, transitionMs uint32) {
 	if s.cfg.Siblings == nil {
 		return
@@ -374,9 +379,13 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 	for _, srv := range s.cfg.Siblings() {
 		servers[srv.MatterDescribe().ID] = srv
 	}
+	joined, refused := recallOnAtLevel(ctx, servers, values, transitionMs)
+	if refused != nil {
+		s.cfg.State.logger().WarnContext(ctx, "scenes: the device refused to switch on at the recalled level", "err", refused)
+	}
 	for _, cv := range values {
 		srv := servers[cv.ClusterID]
-		if srv == nil {
+		if srv == nil || joined && (cv.ClusterID == lvldef.ClusterID || cv.ClusterID == onoffdef.ClusterID && refused != nil) {
 			continue
 		}
 		applier, ok := srv.(SceneValuesApplier)
@@ -388,6 +397,24 @@ func (s *ScenesManagement) applyValues(ctx context.Context, values []SceneCluste
 			s.cfg.State.logger().WarnContext(ctx, "scenes: a cluster refused the recalled scene values", "cluster", cv.ClusterID, "err", err)
 		}
 	}
+}
+
+// recallOnAtLevel is [onoffseam.RecallOn] for a recall at once of a scene
+// that holds OnOff on and a CurrentLevel; joined is false for any other.
+func recallOnAtLevel(ctx context.Context, servers map[datatype.ClusterID]contract.ClusterServer, values []SceneClusterValues, transitionMs uint32) (joined bool, err error) {
+	srv := servers[lvldef.ClusterID]
+	if transitionMs != 0 || srv == nil || onoffseam.RecallOn == nil {
+		return false, nil
+	}
+	recalled := map[datatype.ClusterID]map[datatype.AttributeID]uint64{}
+	for _, cv := range values {
+		recalled[cv.ClusterID] = presentValues(cv)
+	}
+	level, ok := recalled[lvldef.ClusterID][lvldef.AttrCurrentLevel]
+	if !ok || level > math.MaxUint8 || recalled[onoffdef.ClusterID][onoffdef.AttrOnOff] != 1 {
+		return false, nil
+	}
+	return onoffseam.RecallOn(ctx, srv, uint8(level))
 }
 
 // recallByCommand recalls values, a scene's non-null ones, on a host's own

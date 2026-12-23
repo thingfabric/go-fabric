@@ -44,7 +44,7 @@ Each Go-changing commit carries its regenerated reachability inventory.
 - **Must 7 — SU and BDX.** SU already had a row (core). BDX added next to
   it (core). The plumbing (`otaplumbing_test.go`, untagged; `prepareOta`
   in `familyrun_test.go`, tagged):
-  - the image: `python3 /src/app/ota_image_tool.py create -v 0xfff1 -p 0x8001 -vn 2 -vs 2.0 -da sha256 <payload> <image>`,
+  - the image: `python3 /src/app/ota_image_tool.py create -da sha256 -vn 2 -vs 2.0 -v 0xfff1 -p 0x8001 <payload> <image>`,
     transcribed from chip's own caller `scripts/build/build_ota_images.sh:106`
     (argument set: `src/app/ota_image_tool.py:326-345`); vendor/product
     from `examples/reference-bridge/main.go:53-54`, version = BasicInformation

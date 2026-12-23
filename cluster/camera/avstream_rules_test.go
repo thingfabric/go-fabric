@@ -278,3 +278,66 @@ func TestAvStreamHostRules(t *testing.T) {
 		t.Fatalf("no audio stream: %v", err)
 	}
 }
+
+// TestUnstatedValuesFollowTheStatedOnes: a configuration that names a sensor
+// and no Viewport starts with the whole sensor, and a volume it does not name
+// starts within the levels it does. What it states is held to the rule.
+func TestUnstatedValuesFollowTheStatedOnes(t *testing.T) {
+	t.Parallel()
+	full := csdef.ViewportStruct{X2: 1920, Y2: 1080}
+	for _, tc := range []struct {
+		name string
+		edit func(p *csdef.Patch)
+		vp   csdef.ViewportStruct
+		// speaker and microphone are the volume levels.
+		speaker, microphone uint8
+		refused             bool
+	}{
+		{name: "nothing stated", edit: func(p *csdef.Patch) {
+			p.Viewport, p.SpeakerVolumeLevel, p.MicrophoneVolumeLevel = nil, nil, nil
+		}, vp: full, speaker: 1, microphone: 1},
+		{name: "another sensor", edit: func(p *csdef.Patch) {
+			p.Viewport, p.VideoSensorParams = nil, &csdef.VideoSensorParamsStruct{SensorWidth: 1280, SensorHeight: 960, MaxFps: 30, MaxHdrfps: new(uint16(30))}
+		}, vp: csdef.ViewportStruct{X2: 1280, Y2: 960}, speaker: 1, microphone: 1},
+		{name: "a volume within the levels", edit: func(p *csdef.Patch) {
+			p.SpeakerVolumeLevel, p.SpeakerMinLevel = nil, new(uint8(0))
+		}, vp: full, speaker: 0, microphone: 1},
+		{name: "a stated part of the sensor", edit: func(p *csdef.Patch) {
+			p.Viewport = &csdef.ViewportStruct{X1: 640, Y1: 360, X2: 1920, Y2: 1080}
+		}, vp: csdef.ViewportStruct{X1: 640, Y1: 360, X2: 1920, Y2: 1080}, speaker: 1, microphone: 1},
+		{name: "a stated empty one", edit: func(p *csdef.Patch) { p.Viewport = &csdef.ViewportStruct{} }, refused: true},
+		{name: "a stated one beyond the sensor", edit: func(p *csdef.Patch) {
+			p.Viewport = &csdef.ViewportStruct{X2: 3840, Y2: 2160}
+		}, refused: true},
+		{name: "no sensor", edit: func(p *csdef.Patch) { p.Viewport, p.VideoSensorParams = nil, nil }, refused: true},
+		{name: "a sensor below the minimum", edit: func(p *csdef.Patch) {
+			p.Viewport, p.VideoSensorParams = nil, &csdef.VideoSensorParamsStruct{SensorWidth: 320, SensorHeight: 240, MaxFps: 30, MaxHdrfps: new(uint16(30))}
+		}, refused: true},
+		{name: "a stated volume below the levels", edit: func(p *csdef.Patch) { p.SpeakerVolumeLevel = new(uint8(0)) }, refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := chipAvStreamConfig(&mockStreams{})
+			tc.edit(&cfg.Initial)
+			a, err := camera.NewAvStream(cfg)
+			if tc.refused {
+				if !errors.Is(err, camera.ErrAvStreamConfig) {
+					t.Fatalf("err %v, want ErrAvStreamConfig", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if vp := readStream[csdef.ViewportStruct](t, a, csdef.AttrViewport); vp != tc.vp {
+				t.Errorf("Viewport %+v, want %+v", vp, tc.vp)
+			}
+			if v := readStream[uint8](t, a, csdef.AttrSpeakerVolumeLevel); v != tc.speaker {
+				t.Errorf("SpeakerVolumeLevel %d, want %d", v, tc.speaker)
+			}
+			if v := readStream[uint8](t, a, csdef.AttrMicrophoneVolumeLevel); v != tc.microphone {
+				t.Errorf("MicrophoneVolumeLevel %d, want %d", v, tc.microphone)
+			}
+		})
+	}
+}

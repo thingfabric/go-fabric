@@ -61,7 +61,6 @@ type effective struct {
 type value struct {
 	ID          *uint32         `json:"id"`
 	Name        string          `json:"name"`
-	Title       string          `json:"title"`
 	Type        string          `json:"type"`
 	Metatype    string          `json:"metatype"`
 	Primitive   string          `json:"primitive"`

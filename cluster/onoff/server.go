@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
@@ -333,6 +334,9 @@ type state struct {
 	// date ([Server.setOnOff]): the baseline that tells a host's
 	// [Server.Set] apart from the operation's own, not yet stored, change.
 	stored bool
+	// device is asked in the Sink's place, nil for the Sink itself
+	// (internal/onoffseam).
+	device *onoffseam.Device
 }
 
 // load reads the stored state; the caller holds s.op (the timers' running
@@ -419,17 +423,31 @@ func (s *Server) command(fn func(ctx context.Context, st *state, fields any) err
 // change waits in the queue (s.op) the caller holds. The caller holds
 // neither s.mu nor anything [Server.Set] takes.
 func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
-	if s.sink == nil {
+	switch {
+	case st.device != nil:
+		if err := st.device.Call(ctx); err != nil {
+			return err
+		}
+	case s.sink == nil:
 		return nil
+	default:
+		if err := s.tellSink(ctx, on); err != nil {
+			return err
+		}
 	}
+	if now := s.OnOff(); now != st.stored {
+		st.onOff, st.stored = now, now
+	}
+	return nil
+}
+
+// tellSink hands the change to the host's Sink; its refusal is the answer.
+func (s *Server) tellSink(ctx context.Context, on bool) error {
 	if err := s.sink.SetOnOff(ctx, on); err != nil {
 		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return spec.Errorf(contract.StatusFailure, "OnOff: change to %t refused: %w", on, err)
-	}
-	if now := s.OnOff(); now != st.stored {
-		st.onOff, st.stored = now, now
 	}
 	return nil
 }
@@ -524,6 +542,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 	if st.globalSceneControl {
 		return nil
 	}
+	wasOn := st.onOff
 	if sc := s.scenesPort(); sc != nil {
 		if fabric := accessingFabric(ctx); fabric != 0 {
 			sc.RecallGlobalScene(context.WithValue(ctx, inCommandKey{}, &inCommand{srv: s, st: st}), datatype.FabricIndex(fabric))
@@ -532,6 +551,12 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 	st.globalSceneControl = true
 	if st.onTime == 0 {
 		st.offWaitTime = 0
+	}
+	if !wasOn && st.onOff {
+		// The recall switched the device on, at the scene's level; a second
+		// call could take it to another one.
+		st.device = &onoffseam.Device{Call: func(context.Context) error { return nil }}
+		defer func() { st.device = nil }()
 	}
 	return s.on(ctx, st)
 }
@@ -843,12 +868,21 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // host's handler for the command ([Server.Handle]), which runs only when the
 // command is invoked.
 func (s *Server) Switch(ctx context.Context, on bool) error {
-	_, err := s.command(func(ctx context.Context, st *state, _ any) error {
+	ctx, device := onoffseam.Take(ctx)
+	run := func(ctx context.Context, st *state, _ any) error {
+		st.device = device
+		defer func() { st.device = nil }()
 		if on {
 			return s.on(ctx, st)
 		}
 		return s.off(ctx, st)
-	})(ctx, nil)
+	}
+	// Inside a command of this server — the recall of
+	// OnWithRecallGlobalScene — the switch is that command's.
+	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic != nil && ic.srv == s {
+		return run(ctx, ic.st, nil)
+	}
+	_, err := s.command(run)(ctx, nil)
 	return err
 }
 

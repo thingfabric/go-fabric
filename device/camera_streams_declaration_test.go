@@ -104,3 +104,30 @@ func (zonePort) RemoveZone(context.Context, uint16) error                       
 func (zonePort) CreateTrigger(context.Context, zmdef.ZoneTriggerControlStruct) error { return nil }
 func (zonePort) UpdateTrigger(context.Context, zmdef.ZoneTriggerControlStruct) error { return nil }
 func (zonePort) RemoveTrigger(context.Context, uint16) error                         { return nil }
+
+// TestCameraWithoutAViewport: a Camera that states its sensor and no Viewport
+// shows the whole sensor.
+func TestCameraWithoutAViewport(t *testing.T) {
+	t.Parallel()
+	p := streamPorts{}
+	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("cam-sensor"), Name: "cam"},
+		csdef.Declare{
+			Initial: csdef.Patch{
+				SupportedStreamUsages: &[]csdef.StreamUsageEnum{csdef.StreamUsageLiveView},
+				VideoSensorParams:     &csdef.VideoSensorParamsStruct{SensorWidth: 1920, SensorHeight: 1080, MaxFps: 120},
+				MinViewportResolution: &csdef.VideoResolutionStruct{Width: 640, Height: 480},
+				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
+					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
+					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{24},
+				},
+			},
+			VideoStreamPort: p, AudioStreamPort: p, SnapshotStreamPort: p, SnapshotCapturePort: p,
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := d.Server(csdef.ClusterID).MatterRead(contract.WithSubject(t.Context(), contract.InternalSubject()), csdef.AttrViewport)
+	if want := (csdef.ViewportStruct{X2: 1920, Y2: 1080}); !ok || v != any(want) {
+		t.Fatalf("Viewport %+v, want %+v", v, want)
+	}
+}

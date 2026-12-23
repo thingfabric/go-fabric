@@ -5,7 +5,7 @@
     {"name": "transport", "packages": ["transport/...", "mdns", "internal/memnet"]},
     {"name": "security-and-storage", "packages": ["secure/...", "icd", "icd/...", "store", "store/memstore", "bdx/...", "diagevent", "diag", "internal/sessionseam", "internal/sealseam", "internal/storeseam", "internal/writetx"]},
     {"name": "model-and-protocol", "packages": ["im", "im/...", "internal/subscriptionseam", "groups", "cluster", "cluster/spec", "cluster/spec/...", "cluster/specserver", "cluster/wire", "contract", "eligibility", "surface", "internal/surfaceseam", "internal/thobserve", "internal/changetx", "internal/moved", "internal/vocabseam", "internal/wrapseam", "internal/exchangeseam", "internal/interactionseam", "internal/valuejson", "internal/commissionbound", "internal/reportchunk", "internal/caseauth", "internal/aclrule", "internal/tracing", "internal/metriclabel", "client/...", "thread/brdiscovery", "dcl", "internal/dclseam"]},
-    {"name": "servers", "packages": ["cluster/...", "binding", "internal/coreseam", "internal/facadeseam"]},
+    {"name": "servers", "packages": ["cluster/...", "binding", "internal/coreseam", "internal/facadeseam", "internal/onoffseam"]},
     {"name": "endpoints", "packages": ["endpoint", "endpoint/...", "device", "device/...", "internal/deviceseam", "internal/fabrictestseam"]},
     {"name": "roles", "packages": ["bridge", "controller/...", "internal/bridgeseam", "internal/controllerseam", "internal/nodeseam", "internal/dclcert", "internal/dclfetch", "internal/diagrecord"]},
     {"name": "facade", "packages": ["node", "node/metrics/...", "node/tracing/..."]},
