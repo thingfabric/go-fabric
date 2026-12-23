@@ -666,7 +666,7 @@ func TestPaseAdapter_PBKDFSaltDefensiveCopy(t *testing.T) {
 // session via operational.Manager and verifies Lookup can retrieve it.
 func TestOperationalSessionLookup_ManagerIntegration(t *testing.T) {
 	t.Parallel()
-	mgr := operational.NewManager(bridgeNoopResumptionStore{})
+	mgr := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 1)

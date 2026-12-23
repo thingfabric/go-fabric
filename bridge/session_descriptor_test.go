@@ -187,7 +187,7 @@ func TestSessionSubjectWithoutAWiredResolver(t *testing.T) {
 // changes the fabric index alone.
 func TestSessionDescriptorOfAnAdoptedPASEEntry(t *testing.T) {
 	t.Parallel()
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	secret := make([]byte, 16)
 	for i := range secret {
 		secret[i] = byte(i + 3)

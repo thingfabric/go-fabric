@@ -49,7 +49,7 @@ func TestResponderSessionParamsCarryIntervals(t *testing.T) {
 				t.Errorf("advertised %+v", a)
 			}
 
-			sessions := operational.NewManager(testStore(t))
+			sessions := operational.NewManager()
 			ca, err := buildCaseAdapter(context.Background(), sessions, newCaseIdentities(slog.Default(), nil), p, slog.New(slog.DiscardHandler), nil)
 			if err != nil {
 				t.Fatal(err)

@@ -218,7 +218,7 @@ func TestPASEMissingPBKDFParamsAnswersInvalidParamAndCounts(t *testing.T) {
 // session stays, under the id staked for it.
 func TestPASEStakeNotReleasedWhenProviderDropsDuringPickup(t *testing.T) {
 	t.Parallel()
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	stake, err := mgr.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestPASEStakeNotReleasedWhenProviderDropsDuringPickup(t *testing.T) {
 		a := newPaseAdapterWithVerifier(t)
 		a.setOnUnfinished(func(datatype.SessionID) { mgr.ReleaseStake(stake) })
 		a.setOnEstablished(func(est PaseEstablished) error {
-			_, openErr := mgr.OpenFromPase(stake, 0, 0, est.PeerSessionID, est.SharedSecret, est.PeerParameters)
+			_, openErr := mgr.OpenFromPase(stake, operational.PASESession{PeerSessionID: est.PeerSessionID, SharedSecret: est.SharedSecret, PeerParameters: est.PeerParameters})
 			provider.Forget(key)
 			return openErr
 		})

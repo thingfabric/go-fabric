@@ -84,7 +84,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	})
 	mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	mgr.SetClock(clk)
 	b.AttachSessionRegistry(mgr)
 	r.mgr = mgr
@@ -106,7 +106,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.paseSession = uint16(paseStake.ID)
-	if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(r.pasePeerSession), secret, nil); err != nil {
+	if _, err := mgr.OpenFromPase(paseStake, operational.PASESession{LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID + 1, PeerSessionID: datatype.SessionID(r.pasePeerSession), SharedSecret: secret}); err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
 	if adopt {

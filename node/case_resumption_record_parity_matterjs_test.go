@@ -63,7 +63,7 @@ func newRecordRig(t *testing.T) *recordRig {
 	t.Helper()
 	fx := newCaseFabricFixture(t)
 	st := &failingUpserts{Store: fabricStore(t, fx)}
-	r := &recordRig{fx: fx, st: st, sessions: operational.NewManager(st)}
+	r := &recordRig{fx: fx, st: st, sessions: operational.NewManager()}
 	fx.ids.resumptions = st
 	fx.ids.testEstablishment = func(e *caseEstablishment) {
 		r.mu.Lock()

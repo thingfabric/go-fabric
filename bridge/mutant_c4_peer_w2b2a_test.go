@@ -35,7 +35,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 				t.Fatal(err)
 			}
 			if tc.registry {
-				b.AttachSessionRegistry(operational.NewManager(nil))
+				b.AttachSessionRegistry(operational.NewManager())
 			}
 			defer func() {
 				if p := recover(); p != nil {

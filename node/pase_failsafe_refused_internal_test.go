@@ -54,7 +54,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	}
 	clk.StepWall(2 * time.Second) // the fail-safe is due; its watcher has not run
 
-	sessions = operational.NewManager(testStore(t))
+	sessions = operational.NewManager()
 	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)
 	if err != nil {
 		t.Fatal(err)

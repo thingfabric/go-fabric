@@ -141,7 +141,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
-		mgr := operational.NewManager(nil)
+		mgr := operational.NewManager()
 		mgr.SetClock(clk)
 		b.AttachSessionRegistry(mgr)
 		get := func(id uint16) (*operational.Entry, bool) {
@@ -168,7 +168,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret, nil); err != nil {
+		if _, err := mgr.OpenFromPase(paseStake, operational.PASESession{LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID + 1, PeerSessionID: datatype.SessionID(pasePeerSession), SharedSecret: secret}); err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {

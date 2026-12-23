@@ -64,7 +64,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		t.Fatal(err)
 	}
 	r.b = b
-	r.sessions = operational.NewManager(nil)
+	r.sessions = operational.NewManager()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
@@ -129,7 +129,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 		}
 		install := func(est bridge.PaseEstablished) error {
 			defer clear(est.SharedSecret)
-			e, err := sessions.OpenFromPase(stake, 0, 0, est.PeerSessionID, est.SharedSecret, est.PeerParameters)
+			e, err := sessions.OpenFromPase(stake, operational.PASESession{PeerSessionID: est.PeerSessionID, SharedSecret: est.SharedSecret, PeerParameters: est.PeerParameters})
 			if err != nil {
 				sessions.ReleaseStake(stake)
 				return err
@@ -328,7 +328,7 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 				return sessions.CompleteEstablishment(e)
 			}
 			cfg.OnEstablished = func(est sigma.Established) error {
-				e, err := sessions.OpenEstablishing(stake, est.FabricIndex, est.LocalNodeID, est.PeerNodeID, est.PeerSessionID, est.PeerCATs, est.Keys, nil)
+				e, err := sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: est.FabricIndex, LocalNodeID: est.LocalNodeID, PeerNodeID: est.PeerNodeID, PeerSessionID: est.PeerSessionID, PeerCATs: est.PeerCATs, Keys: est.Keys})
 				if err != nil {
 					return err
 				}

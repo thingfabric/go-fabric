@@ -38,7 +38,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 	}
 	wire := func(t *testing.T) (m *operational.Manager, c *calls) {
 		t.Helper()
-		m, _ = newTestManager()
+		m = operational.NewManager()
 		c = &calls{}
 		m.OnSessionClose(func(datatype.SessionID) {
 			c.mu.Lock()

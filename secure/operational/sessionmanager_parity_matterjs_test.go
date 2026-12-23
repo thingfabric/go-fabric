@@ -28,7 +28,7 @@ const (
 // isInitiator picks who established it.
 func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID datatype.SessionID, isInitiator bool) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false, nil, nil)
+	e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: peerSessionID, Keys: closeParityKeys(byte(id))}, isInitiator, false)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -51,7 +51,7 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 	t.Parallel()
 	t.Run("verify that existing session ids are skipped", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		firstStake, err := m.AllocateStake()
 		if err != nil {
 			t.Fatal(err)
@@ -62,7 +62,7 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := m.openFromPase(firstStake.ID+1, nil, 0, 0, 0x8d4b, []byte{1}, nil); err != nil {
+		if _, err := openBarePASE(m, firstStake.ID+1, PASESession{PeerSessionID: 0x8d4b, SharedSecret: []byte{1}}); err != nil {
 			t.Fatal(err)
 		}
 		if nextStake, err := m.AllocateStake(); err != nil || nextStake.ID != firstStake.ID+2 {
@@ -72,7 +72,7 @@ func TestSessionManagerGetNextAvailableSessionID(t *testing.T) {
 
 	t.Run("never allocates 0 when the random seed is 0", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		m.nextID = 0 // nextSessionId = crypto.randomUint16 = 0
 		for _, want := range []uint16{1, 2} {
 			if gotStake, err := m.AllocateStake(); err != nil || gotStake.ID != datatype.SessionID(want) {
@@ -87,7 +87,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 	t.Run("never evicts a session we initiated, even when it is the least recently used", func(t *testing.T) {
 		t.Parallel()
 		const peer uint64 = 0x9abc
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		ours := sessionManagerOpen(t, m, 0x0300, peer, 0x0021, true)
@@ -114,7 +114,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 	t.Run("leaves sessions we initiated alone; peer loss reclaims those", func(t *testing.T) {
 		t.Parallel()
 		const peer uint64 = 0x5678
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		for i := range uint16(6) {
@@ -135,7 +135,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 func TestSessionManagerEvictsOnlyForSessionsThePeerEstablished(t *testing.T) {
 	t.Parallel()
 	const peer uint64 = 0x1234
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	for i := range uint16(MaxSessionsPerPeer) {
@@ -158,7 +158,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	t.Parallel()
 	t.Run("reports a peer never heard from with a last active time of 0", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		e := sessionManagerOpen(t, m, 0x0100, 0x1234, 0x0100, false)
@@ -184,8 +184,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	active, idle := activeMs*time.Millisecond, idleMs*time.Millisecond
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
 		t.Helper()
-		e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), 0x1234, datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, false,
-			&sessionparams.Parameters{SessionIdleInterval: idleMs, SessionActiveInterval: activeMs, SessionActiveThreshold: thresholdMs}, nil)
+		e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: 0x1234, PeerSessionID: datatype.SessionID(id), Keys: closeParityKeys(byte(id)), PeerParameters: &sessionparams.Parameters{SessionIdleInterval: idleMs, SessionActiveInterval: activeMs, SessionActiveThreshold: thresholdMs}}, false, false)
 		if err != nil {
 			t.Fatalf("open session %#x: %v", id, err)
 		}
@@ -194,7 +193,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	t.Run("keeps a peer heard from just now active across a forward step", func(t *testing.T) {
 		// SessionManagerTest.ts:1273-1280 at effbe2151.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		e := open(t, m, 0x0100)
@@ -209,7 +208,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	t.Run("keeps a peer silent beyond the active threshold idle across a backward step", func(t *testing.T) {
 		// SessionManagerTest.ts:1282-1290 at effbe2151.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		e := open(t, m, 0x0100)
@@ -229,7 +228,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		// monotonic reading the newest — and the sixth session evicts the
 		// second, not the first.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		sessions := make([]*Entry, 0, MaxSessionsPerPeer)
@@ -250,7 +249,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	t.Run("closes a session on peer loss after the clock stepped back", func(t *testing.T) {
 		// SessionManagerTest.ts:1320-1328 at effbe2151.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		open(t, m, 0x0100)
@@ -275,7 +274,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		// packages/protocol/src/peer/RebootResubscribeArmer.ts:158); the
 		// device side has no such trigger.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		open(t, m, 0x0100)
@@ -291,7 +290,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		// shutdown was observed spares the session registered after it,
 		// and the backward step between the two does not condemn it.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		open(t, m, 0x0100)
@@ -308,7 +307,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	t.Run("closes a session on peer loss when the clock stepped forward before it was created", func(t *testing.T) {
 		// SessionManagerTest.ts:1330-1338 at effbe2151.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		clk.StepWall(time.Hour)
@@ -324,7 +323,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		// (Session.ts:154-165), so a step since the traffic moves the
 		// reported time with the clock.
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		clk.Advance(400 * time.Millisecond)

@@ -55,7 +55,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		t.Helper()
 		fx := newCaseFabricFixture(t)
 		st := fabricStore(t, fx)
-		sessions := operational.NewManager(st)
+		sessions := operational.NewManager()
 		fx.ids.resumptions = st
 		install(fx, func() { fx.updateWithRecords(t, st, sessions) })
 		var est *caseEstablishment
@@ -106,7 +106,7 @@ func TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit(t *testing.T) {
 		t.Parallel()
 		fx := newCaseFabricFixture(t)
 		st := fabricStore(t, fx)
-		sessions := operational.NewManager(st)
+		sessions := operational.NewManager()
 		fx.ids.resumptions = st
 		provider := caseInitiatorProvider(st, sessions, fx.ids, slog.New(slog.DiscardHandler), func(datatype.SessionID) { fx.updateWithRecords(t, st, sessions) })
 		init, err := provider(context.Background(), 1, fx.peer.NodeID)
@@ -133,7 +133,7 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
 	st := fabricStore(t, fx)
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	fx.ids.resumptions = st
 	ctx := context.Background()
 	gen := fx.ids.byIdx[1].gen
@@ -142,7 +142,7 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 		id[0] = b
 		return store.ResumptionRecord{FabricIndex: 1, PeerNodeID: fx.peer.NodeID, ResumptionID: id, SharedSecret: make([]byte, 32)}
 	}
-	if err := fx.ids.persistAdmitted(ctx, sessions, gen, rec(1)); err != nil {
+	if err := fx.ids.persistAdmitted(ctx, gen, rec(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := st.GetResumptionByPeer(ctx, 1, fx.peer.NodeID); err != nil || got.ResumptionID[0] != 1 {
@@ -151,7 +151,7 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 	// An update, then a later handshake's record under the new identity;
 	// the earlier handshake's check finds a record that is not its own.
 	fx.updateIdentity(sessions)
-	if err := sessions.PersistResumption(ctx, rec(2)); err != nil {
+	if err := st.UpsertResumption(ctx, rec(2)); err != nil {
 		t.Fatal(err)
 	}
 	fx.ids.dropIfReplaced(ctx, gen, rec(1))

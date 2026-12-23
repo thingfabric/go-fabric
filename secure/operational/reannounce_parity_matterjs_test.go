@@ -23,7 +23,7 @@ import (
 
 func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 	t.Run("resumes commissioning advertisement when a PASE session closes", func(t *testing.T) {
-		m := NewManager(nil)
+		m := NewManager()
 		var fired atomic.Int32
 		var fabric atomic.Int32
 		fabric.Store(-1)
@@ -46,7 +46,7 @@ func TestDeviceAdvertiserSessionDeletedHandler(t *testing.T) {
 		}
 	})
 	t.Run("does NOT resume commissioning advertisement when a CASE session for a deleted fabric closes", func(t *testing.T) {
-		m := NewManager(nil)
+		m := NewManager()
 		var fired atomic.Int32
 		m.SetReannounceTrigger(func(datatype.FabricIndex) { fired.Add(1) })
 		var keys sigma.SessionKeys

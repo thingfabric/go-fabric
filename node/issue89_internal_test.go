@@ -57,7 +57,7 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 				t.Errorf("MaxTCPMessageSize %d with TCP, want %d", p.MaxTCPMessageSize, sessionparams.DefaultMaxTCPMessageSize)
 			}
 
-			sessions := operational.NewManager(testStore(t))
+			sessions := operational.NewManager()
 			// CASE: Sigma2's responderSessionParams (CaseServer.ts:280).
 			ca, err := buildCaseAdapter(context.Background(), sessions, newCaseIdentities(slog.Default(), nil), p, slog.New(slog.DiscardHandler), nil)
 			if err != nil {

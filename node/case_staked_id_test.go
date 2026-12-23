@@ -24,7 +24,7 @@ import (
 // for [operational.PlaceholderIDTTL] (review II, R2-P3-lan-dev-02).
 func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 	t.Parallel()
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	ids := newCaseIdentities(slog.New(slog.DiscardHandler), nil)
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
 		adapter, err := buildCaseAdapter(context.Background(), sessions, ids, nil, slog.New(slog.DiscardHandler), nil)
@@ -62,7 +62,7 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
 		adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 		if err != nil {

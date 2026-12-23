@@ -33,7 +33,7 @@ type supersessionLog struct {
 
 func recordSupersession(m *Manager) *supersessionLog {
 	l := &supersessionLog{newer: map[uint16][]uint16{}}
-	m.SetOnSessionSuperseded(func(olderID, newerID datatype.SessionID) {
+	m.OnSessionSuperseded(func(olderID, newerID datatype.SessionID) {
 		l.mu.Lock()
 		l.newer[uint16(olderID)] = append(l.newer[uint16(olderID)], uint16(newerID))
 		l.events = append(l.events, "superseded")
@@ -65,7 +65,7 @@ func supersessionOpen(t *testing.T, m *Manager, next *uint16, o supersessionOpts
 	if peer == 0 {
 		peer = establishingPeer
 	}
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing, nil, nil)
+	e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: datatype.SessionID(id), PeerCATs: o.cats, Keys: closeParityKeys(byte(id))}, o.initiator, o.establishing)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -138,11 +138,11 @@ func TestSessionManagerSupersession(t *testing.T) {
 		// index and node id (SessionManager.ts:1242-1244 at effbe2151); the
 		// test above varies only the node id.
 		m, log, _ := setup(t)
-		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false, nil, nil)
+		older, err := openBare(m, 0x0100, CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(establishingPeer), PeerSessionID: 1, Keys: closeParityKeys(1)}, false, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := m.openFromSigma(0x0101, nil, sessionManagerFabric+1, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, nil, closeParityKeys(2), false, false, nil, nil); err != nil {
+		if _, err := openBare(m, 0x0101, CASESession{FabricIndex: sessionManagerFabric + 1, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(establishingPeer), PeerSessionID: 2, Keys: closeParityKeys(2)}, false, false); err != nil {
 			t.Fatal(err)
 		}
 		expectSupersededBy(t, log.of(older))

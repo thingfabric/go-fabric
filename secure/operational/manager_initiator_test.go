@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -26,8 +27,8 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	}
 	const deviceNode, controllerNode = datatype.NodeID(0xD0D0), uint64(0xC0C0)
 
-	device, _ := newTestManager()
-	controller, _ := newTestManager()
+	device := operational.NewManager()
+	controller := operational.NewManager()
 	initStake, err := device.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +37,7 @@ func TestOpenFromSigmaAsInitiator_TalksToResponderSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys, nil, nil)
+	initEntry, err := device.OpenFromSigmaAsInitiator(initStake, operational.CASESession{FabricIndex: 1, LocalNodeID: deviceNode, PeerNodeID: datatype.NodeID(controllerNode), PeerSessionID: respStake.ID, Keys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}

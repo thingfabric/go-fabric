@@ -36,7 +36,7 @@ func (e *evictions) snapshot() ([]datatype.SessionID, []EvictionCause) {
 // names it with EvictedPerPeer before its close.
 func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	ev := &evictions{}
 	var order []string
 	var mu sync.Mutex
@@ -94,7 +94,7 @@ func TestOnSessionEvictedNamesThePerPeerCap(t *testing.T) {
 // session, named EvictedTableFull.
 func TestOnSessionEvictedNamesTheFullTable(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	ev := &evictions{}
 	m.OnSessionEvicted(ev.hook)
 	keys := lifecycleKeys(1)

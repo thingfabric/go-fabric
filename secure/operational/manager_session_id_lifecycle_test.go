@@ -40,7 +40,7 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 // effbe2151, where getNextAvailableSessionId closes a session before reusing its id.
 func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -55,7 +55,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
 	// on the same pre-allocated id.
-	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false, nil, nil)
+	second, err := openBare(m, stake.ID, CASESession{FabricIndex: 2, LocalNodeID: 0xB0B, PeerNodeID: 0xB0B0B, PeerSessionID: 0x2222, Keys: lifecycleKeys(0x50)}, false, false)
 	if err != nil {
 		t.Fatalf("openFromSigma second peer: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 // silently either.
 func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -94,8 +94,8 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openStaked: %v", err)
 	}
-	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret"), nil); err != nil {
-		t.Fatalf("openFromPase: %v", err)
+	if _, err := openBarePASE(m, stake.ID, PASESession{LocalNodeID: 0xB0B, PeerNodeID: 0xB0B0B, PeerSessionID: 0x2222, SharedSecret: []byte("shared-secret")}); err != nil {
+		t.Fatal(err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
@@ -115,7 +115,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 // the 65534 session-id slots for the lifetime of the daemon.
 func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	rec := &closeRecorder{}
 	rec.wire(m)
 
@@ -162,7 +162,7 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 // (`getNextAvailableSessionId` → `findOldestInactiveSession`).
 func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 
 	base := time.Hour
 	const maxID = uint16(0xFFFE)

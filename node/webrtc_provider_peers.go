@@ -76,7 +76,7 @@ type cameraPeerGone struct {
 // wireCameraPeerGone has the session table report a lost peer to the
 // camera queue. Called at Start.
 func (n *Node) wireCameraPeerGone() {
-	n.sec.sessions.SetOnPeerGone(n.bridgePeerGone)
+	n.sec.sessions.OnPeerGone(n.bridgePeerGone)
 }
 
 // bridgePeerGone is the session table's peer-gone hook: a pair the

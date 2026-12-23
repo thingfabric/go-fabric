@@ -21,7 +21,7 @@ import (
 // facade — holding one PASE session that AddNOC adopted onto fabric 1.
 func paseCloseBridge(t *testing.T) (*Bridge, *operational.Manager, *clocktest.Fake) {
 	t.Helper()
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	e, err := openPaseFresh(mgr, 1, 2, 7, []byte("pase-shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)

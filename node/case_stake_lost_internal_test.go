@@ -42,7 +42,7 @@ func fillSessionIDsAndTakeOldest(t *testing.T, sessions *operational.Manager) op
 func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 func TestCASEInitiatorWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	provider := caseInitiatorProvider(testStore(t), sessions, fx.ids, slog.New(slog.DiscardHandler), nil)
 	init, err := provider(context.Background(), 1, fx.peer.NodeID)
 	if err != nil {
@@ -127,7 +127,7 @@ func TestCASEInitiatorWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 func TestAdmitSessionClosesOnlyTheSessionItOpened(t *testing.T) {
 	t.Parallel()
 	fx := newCaseFabricFixture(t)
-	sessions := operational.NewManager(testStore(t))
+	sessions := operational.NewManager()
 	var own operational.Stake
 	for range operational.SessionIDSpace {
 		s, err := sessions.AllocateStake()
