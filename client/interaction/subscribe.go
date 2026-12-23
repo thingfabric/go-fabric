@@ -107,7 +107,8 @@ type SubscribeRequest struct {
 	Updated func(ctx context.Context, r *Report) error
 	// KeepaliveReceived is called for an empty report (Subscribe.ts:33-37).
 	KeepaliveReceived func(ctx context.Context)
-	// Closed is called when the subscription closed (Subscribe.ts:28-31).
+	// Closed is called when the subscription closed (Subscribe.ts:28-31). The
+	// Closed of two subscriptions may run at the same time.
 	Closed func(ctx context.Context)
 	// Sustain, when set, keeps the subscription alive: when the underlying
 	// subscription is lost it is re-established, the peer's reachability

@@ -15,30 +15,33 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestSubscriptionsTimeoutsInRegistrationOrder: several subscriptions that
-// time out together, or that an address change or a close ends, close in the
-// order they were added, and Active lists them in it — the order matter.js
-// walks its tables in
-// (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:166,
-// :236-249 and packages/protocol/src/action/client/ClientInteraction.ts:294-299
-// at effbe2151).
-func TestSubscriptionsTimeoutsInRegistrationOrder(t *testing.T) {
+// TestSubscriptionsCloseInRegistrationOrder: the subscriptions an address change
+// or a close ends close in the order they were added, and Active lists them in
+// it — the order matter.js walks its tables in
+// (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:166
+// and packages/protocol/src/action/client/ClientInteraction.ts:294-299
+// at effbe2151). Of those that time out together the test holds only that each
+// closes, once: each has a timer of its own, and on the system clock their
+// order is open.
+func TestSubscriptionsCloseInRegistrationOrder(t *testing.T) {
 	t.Parallel()
 	ids := []uint32{9, 2, 7, 1, 8, 3}
 	for _, tc := range []struct {
 		name string
+		// unordered: the order they close in is not part of the case.
+		unordered bool
 		end  func(s *scripted, reg *interaction.Subscriptions, c *interaction.Interaction, sub *interaction.Subscription, timeout time.Duration)
 	}{
-		{"timeout", func(s *scripted, _ *interaction.Subscriptions, _ *interaction.Interaction, _ *interaction.Subscription, timeout time.Duration) {
+		{"timeout", true, func(s *scripted, _ *interaction.Subscriptions, _ *interaction.Interaction, _ *interaction.Subscription, timeout time.Duration) {
 			s.clock.Advance(timeout)
 		}},
-		{"address change", func(_ *scripted, reg *interaction.Subscriptions, _ *interaction.Interaction, sub *interaction.Subscription, _ time.Duration) {
+		{"address change", false, func(_ *scripted, reg *interaction.Subscriptions, _ *interaction.Interaction, sub *interaction.Subscription, _ time.Duration) {
 			reg.CloseForPeer(sub.Peer())
 		}},
-		{"close", func(_ *scripted, reg *interaction.Subscriptions, _ *interaction.Interaction, _ *interaction.Subscription, _ time.Duration) {
+		{"close", false, func(_ *scripted, reg *interaction.Subscriptions, _ *interaction.Interaction, _ *interaction.Subscription, _ time.Duration) {
 			_ = reg.Close(context.Background())
 		}},
-		{"close of the interaction", func(_ *scripted, _ *interaction.Subscriptions, c *interaction.Interaction, _ *interaction.Subscription, _ time.Duration) {
+		{"close of the interaction", false, func(_ *scripted, _ *interaction.Subscriptions, c *interaction.Interaction, _ *interaction.Subscription, _ time.Duration) {
 			c.Close(nil)
 		}},
 	} {
@@ -70,8 +73,13 @@ func TestSubscriptionsTimeoutsInRegistrationOrder(t *testing.T) {
 				for id := range closed {
 					got = append(got, id)
 				}
-				if !slices.Equal(got, ids) {
-					t.Errorf("closed %v, want %v", got, ids)
+				want := slices.Clone(ids)
+				if tc.unordered {
+					slices.Sort(got)
+					slices.Sort(want)
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("closed %v, want %v", got, want)
 				}
 			})
 		})

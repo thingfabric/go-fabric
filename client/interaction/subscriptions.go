@@ -58,7 +58,9 @@ type SubscriptionsConfig struct {
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
 // at effbe2151): tables that are walked in the order the subscriptions were
 // added. There one timer is armed for the earliest deadline of all; here each
-// peer subscription has its own.
+// peer subscription has its own, so that on the system clock subscriptions whose
+// timeouts are due together end in no fixed order and their Closed callbacks may
+// overlap (notes/parity/by_design.md BD-Matter-SubscriptionTimeoutPerSubscription).
 type Subscriptions struct {
 	clock         clock.Clock
 	log           *slog.Logger
