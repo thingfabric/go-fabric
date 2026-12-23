@@ -1095,11 +1095,14 @@ func (b *Bridge) answerResume(m handshakeRequest, stage caseStage, res stepResul
 		return err
 	}
 	w := b.awaitResume(m.key, res.adapter, res.session, connectionOf(m.src) != nil)
+	if w == nil {
+		return nil // the handshake is over, and so is its answer
+	}
 	_, err := b.answerStep(m, stage.String(), res, 0)
-	if err != nil && b.sc.endResume(m.key, w) {
+	if err != nil {
 		// matter.js closes the session when the Sigma2_Resume cannot
 		// be sent (CaseServer.ts:216-219 at effbe2151).
-		w.fail()
+		b.sc.takeResume(m.key, w).fail()
 	}
 	return err
 }

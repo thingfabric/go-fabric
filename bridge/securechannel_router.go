@@ -304,9 +304,9 @@ func (b *Bridge) sigma1BeganNothingOverRecord(key HandshakeKey, hash [32]byte) {
 // and ends their handshakes as evicted ones end
 // ([Bridge.ForgetSigma1Replied]).
 func (b *Bridge) boundSigma1Records(key HandshakeKey) {
-	evicted, traces := b.sc.evictPast(maxCaseHandshakes, key)
-	for _, t := range traces {
-		t.end(errHandshakeEvicted)
+	evicted, held := b.sc.evictPast(maxCaseHandshakes, key)
+	for _, h := range held {
+		h.end(errHandshakeEvicted)
 	}
 	for _, k := range evicted {
 		b.releaseCASEHandshakeEverywhere(k)
@@ -338,6 +338,10 @@ type sigma1Record struct {
 	// sigma2Acked is set once the Sigma2's acknowledgement re-armed the
 	// deadline ([Bridge.unsecuredReplyAcknowledged]), which happens once.
 	sigma2Acked bool
+	// resume is the wait of the session a resumption installed for the
+	// initiator's Success, nil for none. It ends with the record
+	// ([endedSigma1]).
+	resume *resumeWait
 	// deadline is the record's one armed deadline
 	// ([scRouter.arm]); nil until the Sigma1 began a
 	// handshake or its Sigma2 was acknowledged. It stops with the record
@@ -389,7 +393,9 @@ func oldestSigma1Record(records map[HandshakeKey]sigma1Record, except HandshakeK
 // established, or failed — for the caller to end with what it knows of the
 // outcome ([Bridge.endCaseTraceEstablished]); nil otherwise.
 func (b *Bridge) sigma3Handled(key HandshakeKey, outcome stepOutcome) *handshakeTrace {
-	return b.sc.sigma3Handled(b, key, outcome)
+	ended := b.sc.sigma3Handled(b, key, outcome)
+	ended.resume.fail()
+	return ended.trace
 }
 
 // sigma1RecordHeld reports whether the router holds a Sigma1 record of the
@@ -557,11 +563,11 @@ func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
 // endSigma1RecordFor is [Bridge.endSigma1Record] whose cause, the reason
 // the handshake ends, fails the span of a handshake still in progress.
 func (b *Bridge) endSigma1RecordFor(key HandshakeKey, rec sigma1Record, cause error) bool {
-	cur, ended := b.sc.endIfUnchanged(key, rec)
+	cur, held, ended := b.sc.endIfUnchanged(key, rec)
 	if !ended {
 		return false
 	}
-	cur.trace.end(cause)
+	held.end(cause)
 	if !cur.completed {
 		b.releaseCASEHandshakeEverywhere(key)
 		b.abandonHandshakeReplies(key)
@@ -688,11 +694,11 @@ func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 // resolved for key after it let the evicted one go, which this eviction
 // does not end.
 func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
-	forgotten, t := b.sc.forgetUnlessHeld(key)
+	forgotten, held := b.sc.forgetUnlessHeld(key)
 	if !forgotten {
 		return
 	}
-	t.end(errHandshakeEvicted)
+	held.end(errHandshakeEvicted)
 	b.releaseCASEHandshakeEverywhere(key)
 	// A Sigma2 or StatusReport still waiting for its acknowledgement
 	// goes with the responder it came from.

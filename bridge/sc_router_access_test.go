@@ -39,14 +39,6 @@ func (r *scRouter) putRecord(key HandshakeKey, rec sigma1Record) {
 	r.sigma1Replied[key] = rec
 }
 
-// dropRecord removes the Sigma1 record of key without stopping its
-// deadline, as a record lost by another path would be.
-func (r *scRouter) dropRecord(key HandshakeKey) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.sigma1Replied, key)
-}
-
 // paseClaimHeld reports whether a handshake holds the single-active-PASE
 // claim, whatever its age.
 func (r *scRouter) paseClaimHeld() bool {
@@ -98,12 +90,18 @@ func (r *scRouter) paseStepsRunning() int {
 func (r *scRouter) resumeWaitOf(key HandshakeKey) *resumeWait {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.resumes[key]
+	return r.sigma1Replied[key].resume
 }
 
 // resumeWaits is the number of resumed sessions that wait.
 func (r *scRouter) resumeWaits() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.resumes)
+	n := 0
+	for _, rec := range r.sigma1Replied {
+		if rec.resume != nil {
+			n++
+		}
+	}
+	return n
 }

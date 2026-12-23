@@ -110,8 +110,6 @@ type scRouter struct {
 	// alone, :593-596), and a message whose id the pending reply
 	// acknowledges gets that reply again (:525-533).
 	sigma1Replied map[HandshakeKey]sigma1Record
-	// resumes holds the resumed sessions that wait for the initiator's Success.
-	resumes map[HandshakeKey]*resumeWait
 	// sigma1Seq numbers the Sigma1 records in the order they were made,
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
 	// by mu.
@@ -138,7 +136,6 @@ func (r *scRouter) init() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sigma1Replied = make(map[HandshakeKey]sigma1Record)
-	r.resumes = make(map[HandshakeKey]*resumeWait)
 }
 
 // hasStandingPase reports that the PASE acceptor is one the host attached
@@ -409,9 +406,10 @@ func (r *scRouter) freeClaimLocked() *handshakeTrace {
 
 // resumeWait is the wait of a resumed session, which the host installed
 // establishing ([CaseAdapter.completesEstablishment]), for the initiator's
-// Success on the exchange its Sigma2_Resume went out on. Every wait has a
-// deadline ([Bridge.awaitResume]), so none stays. The router's mu guards timer and
-// acked.
+// Success on the exchange its Sigma2_Resume went out on. It is part of the
+// handshake's record ([sigma1Record].resume): it ends with the Success or
+// another message, at its deadline ([Bridge.awaitResume]) or with the record.
+// The router's mu guards timer and acked.
 type resumeWait struct {
 	// adapter is the one whose step installed session.
 	adapter *CaseAdapter
@@ -422,62 +420,58 @@ type resumeWait struct {
 	acked bool
 }
 
+// stopLocked stops the wait's deadline; a nil wait has none.
 func (w *resumeWait) stopLocked() {
-	if w.timer != nil {
+	if w != nil && w.timer != nil {
 		w.timer.Stop()
 	}
 }
 
-// awaitSuccess makes w the wait of the handshake key and returns the one it
-// replaces, nil for none.
-func (r *scRouter) awaitSuccess(key HandshakeKey, w *resumeWait) (replaced *resumeWait) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	replaced = r.resumes[key]
-	if replaced != nil {
-		replaced.stopLocked()
-	}
-	r.resumes[key] = w
-	return replaced
+// endedSigma1 is what a deleted record held, for whoever had it deleted to end
+// once the router's mu is released.
+type endedSigma1 struct {
+	trace  *handshakeTrace
+	resume *resumeWait
 }
 
-// resumeOfRecordLocked is the wait of the handshake key while the router holds
-// its record, nil for none. The caller holds r.mu.
-func (r *scRouter) resumeOfRecordLocked(key HandshakeKey) *resumeWait {
-	if _, held := r.sigma1Replied[key]; !held {
+// end ends the span of the handshake with cause and closes the resumed session
+// that still waited.
+func (e endedSigma1) end(cause error) {
+	e.trace.end(cause)
+	e.resume.fail()
+}
+
+// awaitSuccess makes w the wait of the handshake key and returns the one it
+// replaces, nil for none. held is false, and nothing waits, when the record of
+// the handshake ended.
+func (r *scRouter) awaitSuccess(key HandshakeKey, w *resumeWait) (replaced *resumeWait, held bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec, held := r.sigma1Replied[key]
+	if !held {
+		return nil, false
+	}
+	replaced = rec.resume
+	replaced.stopLocked()
+	rec.resume = w
+	r.sigma1Replied[key] = rec
+	return replaced, true
+}
+
+// takeResume ends the wait of the handshake key and returns it, once; nil for
+// none. With only set, it ends that one alone.
+func (r *scRouter) takeResume(key HandshakeKey, only *resumeWait) *resumeWait {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec := r.sigma1Replied[key]
+	w := rec.resume
+	if w == nil || (only != nil && w != only) {
 		return nil
 	}
-	return r.resumes[key]
-}
-
-// endResumeLocked takes key's wait out. The caller holds r.mu.
-func (r *scRouter) endResumeLocked(key HandshakeKey, w *resumeWait) {
 	w.stopLocked()
-	delete(r.resumes, key)
-}
-
-// takeResume ends the wait of the handshake key, whose record the router holds,
-// and returns it, once; nil for none.
-func (r *scRouter) takeResume(key HandshakeKey) *resumeWait {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	w := r.resumeOfRecordLocked(key)
-	if w != nil {
-		r.endResumeLocked(key, w)
-	}
+	rec.resume = nil
+	r.sigma1Replied[key] = rec
 	return w
-}
-
-// endResume ends the wait w of the handshake key and reports whether it was
-// still that.
-func (r *scRouter) endResume(key HandshakeKey, w *resumeWait) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.resumes[key] != w {
-		return false
-	}
-	r.endResumeLocked(key, w)
-	return true
 }
 
 // resumeAcked is the wait of the handshake key at the first acknowledgement of
@@ -485,7 +479,7 @@ func (r *scRouter) endResume(key HandshakeKey, w *resumeWait) bool {
 func (r *scRouter) resumeAcked(key HandshakeKey) *resumeWait {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	w := r.resumeOfRecordLocked(key)
+	w := r.sigma1Replied[key].resume
 	if w == nil || w.acked {
 		return nil
 	}
@@ -498,7 +492,7 @@ func (r *scRouter) resumeAcked(key HandshakeKey) *resumeWait {
 func (r *scRouter) awaitsSuccess(key HandshakeKey) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.resumes[key] != nil
+	return r.sigma1Replied[key].resume != nil
 }
 
 // armResume (re)starts the deadline of the wait w of the handshake key: once d
@@ -506,12 +500,12 @@ func (r *scRouter) awaitsSuccess(key HandshakeKey) bool {
 func (r *scRouter) armResume(key HandshakeKey, w *resumeWait, clk clock.Clock, d time.Duration, expire func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.resumes[key] != w {
+	if r.sigma1Replied[key].resume != w {
 		return
 	}
 	w.stopLocked()
 	w.timer = clk.AfterFunc(d, func() {
-		if r.endResume(key, w) {
+		if r.takeResume(key, w) != nil {
 			expire()
 		}
 	})
@@ -611,18 +605,20 @@ func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overReco
 // ([Bridge.sigma1BeganHandshake]); d is the deadline it arms when the
 // record has none and is not completed. Over the record of another
 // handshake the new record takes t, the Sigma1's span, and the span of the
-// record it replaces is returned (replaced) for the caller to end. Reports
+// record it replaces is returned (replaced) for the caller to end; a wait for
+// the initiator's Success goes over with it, since the one of the handshake
+// before ended when this Sigma1 came ([Bridge.dispatchSecureChannel]) and what
+// waits is this one's. Reports
 // whether a record holds the handshake.
 func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if overRecord {
-		if old, ok := r.sigma1Replied[key]; ok {
-			stopSigma1Deadline(&old)
-			replaced = old.trace
-		}
+		old := r.sigma1Replied[key]
+		stopSigma1Deadline(&old)
+		replaced = old.trace
 		r.sigma1Seq++
-		r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq, trace: t}
+		r.sigma1Replied[key] = sigma1Record{hash: hash, seq: r.sigma1Seq, trace: t, resume: old.resume}
 	}
 	rec, ok := r.sigma1Replied[key]
 	if !ok {
@@ -649,8 +645,8 @@ func (r *scRouter) unmarkJudged(key HandshakeKey, hash [32]byte) {
 }
 
 // evictPast deletes the oldest records past limit, never except's, and
-// returns their keys with the spans they held ([Bridge.boundSigma1Records]).
-func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []HandshakeKey, traces []*handshakeTrace) {
+// returns their keys with what each held ([Bridge.boundSigma1Records]).
+func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []HandshakeKey, held []endedSigma1) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for len(r.sigma1Replied) > limit {
@@ -658,35 +654,34 @@ func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []Handshak
 		if !found {
 			break
 		}
-		if t := r.deleteRecordLocked(oldest); t != nil {
-			traces = append(traces, t)
-		}
+		held = append(held, r.deleteRecordLocked(oldest))
 		evicted = append(evicted, oldest)
 	}
-	return evicted, traces
+	return evicted, held
 }
 
 // sigma3Handled records a Sigma3's outcome on key's record
-// ([Bridge.sigma3Handled]) and returns the span the record held when the
-// outcome ended the handshake — established, or failed — for the caller to
+// ([Bridge.sigma3Handled]) and returns what the record held when the
+// outcome ended the handshake — the span of one established, all of one that
+// failed — for the caller to
 // end; a completed record holds no span.
-func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) *handshakeTrace {
+func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch outcome {
 	case stepOfCompleted, stepOfEnded:
-		return nil
+		return endedSigma1{}
 	case stepEstablished:
 		rec, ok := r.sigma1Replied[key]
 		if !ok {
-			return nil
+			return endedSigma1{}
 		}
 		t := rec.trace
 		rec.completed = true
 		rec.trace = nil
 		r.armLocked(h, key, &rec, unsecuredEntryLifetime)
 		r.sigma1Replied[key] = rec
-		return t
+		return endedSigma1{trace: t}
 	default:
 		return r.deleteRecordLocked(key)
 	}
@@ -748,41 +743,42 @@ func (r *scRouter) rearm(h scHost, key HandshakeKey, seq uint64, d time.Duration
 	r.sigma1Replied[key] = rec
 }
 
-// deleteRecord deletes key's record and stops its deadline; it returns the
-// span the record held, for the caller to end.
-func (r *scRouter) deleteRecord(key HandshakeKey) *handshakeTrace {
+// deleteRecord deletes key's record; it returns what the record held, for the
+// caller to end.
+func (r *scRouter) deleteRecord(key HandshakeKey) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.deleteRecordLocked(key)
 }
 
-// deleteRecordLocked deletes key's record and stops its deadline: every
+// deleteRecordLocked deletes key's record and stops its deadlines: every
 // site that deletes a record goes through here, so no deadline outlives its
-// record. It returns the span the record held — nil for none — which the
-// caller ends once mu is released, so no span outlives its record either.
+// record. It returns the span and the wait the record held, which the
+// caller ends once mu is released, so neither outlives its record.
 // The caller holds mu.
-func (r *scRouter) deleteRecordLocked(key HandshakeKey) *handshakeTrace {
+func (r *scRouter) deleteRecordLocked(key HandshakeKey) endedSigma1 {
 	rec, ok := r.sigma1Replied[key]
 	if !ok {
-		return nil
+		return endedSigma1{}
 	}
 	stopSigma1Deadline(&rec)
+	rec.resume.stopLocked()
 	delete(r.sigma1Replied, key)
-	return rec.trace
+	return endedSigma1{rec.trace, rec.resume}
 }
 
 // endIfUnchanged deletes rec, the record of key, unless it changed since
 // it was read — replaced, or completed since — and returns the record it
-// deleted ([Bridge.endSigma1Record]).
-func (r *scRouter) endIfUnchanged(key HandshakeKey, rec sigma1Record) (cur sigma1Record, ended bool) {
+// deleted with what that held ([Bridge.endSigma1Record]).
+func (r *scRouter) endIfUnchanged(key HandshakeKey, rec sigma1Record) (cur sigma1Record, held endedSigma1, ended bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cur, held := r.sigma1Replied[key]
-	ended = held && cur.seq == rec.seq && cur.completed == rec.completed
+	cur, ok := r.sigma1Replied[key]
+	ended = ok && cur.seq == rec.seq && cur.completed == rec.completed
 	if ended {
-		r.deleteRecordLocked(key)
+		held = r.deleteRecordLocked(key)
 	}
-	return cur, ended
+	return cur, held, ended
 }
 
 // stopDeadline stops the deadline of key's record seq, which stays
@@ -798,12 +794,12 @@ func (r *scRouter) stopDeadline(key HandshakeKey, seq uint64) {
 
 // forgetUnlessHeld deletes key's record unless its adapter is still held by
 // its provider, and reports whether it did ([Bridge.ForgetSigma1Replied]),
-// with the span the record held.
-func (r *scRouter) forgetUnlessHeld(key HandshakeKey) (bool, *handshakeTrace) {
+// with what the record held.
+func (r *scRouter) forgetUnlessHeld(key HandshakeKey) (bool, endedSigma1) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if rec, ok := r.sigma1Replied[key]; ok && rec.adapter != nil && rec.adapter.heldByProvider() {
-		return false, nil
+		return false, endedSigma1{}
 	}
 	return true, r.deleteRecordLocked(key)
 }
