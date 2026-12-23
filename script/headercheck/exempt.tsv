@@ -122,10 +122,6 @@ notes/review/fact-pr-d-w2-d5.md	matter.js	support/chip-testing/test/cert/AGENTS.
 notes/review/fact-pr-d-w3-read.md	connectedhomeip	src/app/clusters/mode-base-server/README.md	889c68138ccc3829	the path of a source file
 notes/review/fact-pr-d-w5.md	matter.js	support/chip-testing/test/cert/AGENTS.md	6902cadbcd752831	the path of a source file
 notes/upstream/uc-04-chip-large-message-gate-generated-metadata.md	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	bbd952f62e87ba99	the path of a source file
-parity/schema.json	specification	§11.15.5.2	3da5c3e566bfaaea	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
-parity/schema.json	specification	§11.15.5.2	5748c4a2495fd07c	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
-parity/schema.json	specification	§11.15.5.2	65fd22b8bf92c886	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
-parity/schema.json	specification	§11.15.5.2	b5a7fab601fa2162	the title of an enum value in the snapshot of matter.js's model (wi-fi-network-diagnostics.element.ts:99-111 at effbe2151)
 schema/clusters.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 schema/devicetype_requirements_gen.go	connectedhomeip	examples/tv-casting-app/tv-casting-common/Accessors-override.cpp	6940b074a4ff0baf	cluster names in the order of their ids, which are data of the model
 secure/aesccm/aesccm_test.go	specification	§14.5.7.5	f50f73aa6a6de985	the bytes of the vectors of RFC 3610 §8, which count up
