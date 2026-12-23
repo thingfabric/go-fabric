@@ -17,7 +17,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Drift-checked (the sentence names a name the file contains) | 6465 |
 | Hard-checked only | 8239 |
 | **Hard errors** | 0 |
-| **Drift** | 138 |
+| **Drift** | 130 |
 
 ## Off the pin, by commit
 
@@ -84,4 +84,4 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … ambiguous | 12 |
 | … line beyond end of file | 0 |
 | **Chip hard errors** | 23 |
-| **Chip drift** | 130 |
+| **Chip drift** | 110 |

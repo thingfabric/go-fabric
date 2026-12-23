@@ -396,39 +396,6 @@
       "occurrences": 1
     },
     {
-      "file": "cluster/core/commissioner_control.go",
-      "tree": "connectedhomeip",
-      "line": 175,
-      "citation": "CommissionerControlCluster.cpp:175",
-      "resolved": "src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "CommissioningRequestResult",
-      "nearest": 126,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/core/commissioner_control.go",
-      "tree": "connectedhomeip",
-      "line": 183,
-      "citation": "TC_CCTRL_2_2.py:252-259",
-      "resolved": "src/python_testing/TC_CCTRL_2_2.py",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "ReverseOpenCommissioningWindow",
-      "nearest": 279,
-      "occurrences": 3
-    },
-    {
-      "file": "cluster/core/diagnostic_logs.go",
-      "tree": "connectedhomeip",
-      "line": 145,
-      "citation": "BDXDiagnosticLogsProvider.cpp:39",
-      "resolved": "src/app/clusters/diagnostic-logs-server/BDXDiagnosticLogsProvider.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SendInit",
-      "nearest": 68,
-      "occurrences": 2
-    },
-    {
       "file": "cluster/core/diagnostic_logs_test.go",
       "tree": "connectedhomeip",
       "line": 85,
@@ -462,17 +429,6 @@
       "occurrences": 6
     },
     {
-      "file": "cluster/core/general_commissioning_tc.go",
-      "tree": "connectedhomeip",
-      "line": 41,
-      "citation": "GeneralCommissioningCluster.cpp:662-669",
-      "resolved": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "CommissioningComplete",
-      "nearest": 462,
-      "occurrences": 6
-    },
-    {
       "file": "cluster/core/messages_test.go",
       "tree": "connectedhomeip",
       "line": 190,
@@ -495,17 +451,6 @@
       "occurrences": 1
     },
     {
-      "file": "cluster/core/network_commissioning_wifi_test.go",
-      "tree": "connectedhomeip",
-      "line": 368,
-      "citation": "NetworkCommissioningCluster.cpp:876-880",
-      "resolved": "src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "OnResult",
-      "nearest": 848,
-      "occurrences": 2
-    },
-    {
       "file": "cluster/core/operational_credentials.go",
       "tree": "connectedhomeip",
       "line": 844,
@@ -526,28 +471,6 @@
       "identifier": "UpdateNOC",
       "nearest": 1814,
       "occurrences": 4
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "tree": "connectedhomeip",
-      "line": 1911,
-      "citation": "crypto/OperationalKeystore.h:65",
-      "resolved": "src/crypto/OperationalKeystore.h",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "UpdateNOC",
-      "nearest": 87,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/core/operational_credentials.go",
-      "tree": "connectedhomeip",
-      "line": 2278,
-      "citation": "AccessControl.cpp:736",
-      "resolved": "src/access/AccessControl.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "GetCASEAuthTagVersion",
-      "nearest": 83,
-      "occurrences": 1
     },
     {
       "file": "cluster/core/operational_credentials.go",
@@ -638,72 +561,6 @@
       "occurrences": 2
     },
     {
-      "file": "cluster/core/time_synchronization_client.go",
-      "tree": "connectedhomeip",
-      "line": 283,
-      "citation": "TimeSynchronizationCluster.cpp:470-479",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeSource",
-      "nearest": 432,
-      "occurrences": 6
-    },
-    {
-      "file": "cluster/core/time_synchronization_client.go",
-      "tree": "connectedhomeip",
-      "line": 341,
-      "citation": "TimeSynchronizationCluster.cpp:405-406",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeSynchronization",
-      "nearest": 317,
-      "occurrences": 13
-    },
-    {
-      "file": "cluster/core/time_synchronization_client.go",
-      "tree": "connectedhomeip",
-      "line": 350,
-      "citation": "TimeSynchronizationCluster.cpp:512-525",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DefaultNTP",
-      "nearest": 597,
-      "occurrences": 7
-    },
-    {
-      "file": "cluster/core/time_synchronization_client_test.go",
-      "tree": "connectedhomeip",
-      "line": 262,
-      "citation": "TimeSynchronizationCluster.cpp:488-491",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "DefaultNTP",
-      "nearest": 597,
-      "occurrences": 7
-    },
-    {
-      "file": "cluster/core/time_synchronization_client_test.go",
-      "tree": "connectedhomeip",
-      "line": 264,
-      "citation": "TimeSynchronizationCluster.cpp:384-397",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeFailure",
-      "nearest": 149,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/core/time_synchronization_client_test.go",
-      "tree": "connectedhomeip",
-      "line": 343,
-      "citation": "TimeSynchronizationCluster.cpp:537",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeFailure",
-      "nearest": 149,
-      "occurrences": 1
-    },
-    {
       "file": "cluster/core/time_synchronization_features.go",
       "tree": "connectedhomeip",
       "line": 44,
@@ -713,72 +570,6 @@
       "identifier": "SetUTCTime",
       "nearest": 481,
       "occurrences": 7
-    },
-    {
-      "file": "cluster/core/time_synchronization_features.go",
-      "tree": "connectedhomeip",
-      "line": 166,
-      "citation": "TimeSynchronizationCluster.cpp:333-353",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeSynchronization",
-      "nearest": 317,
-      "occurrences": 13
-    },
-    {
-      "file": "cluster/core/time_synchronization_features.go",
-      "tree": "connectedhomeip",
-      "line": 665,
-      "citation": "TimeSynchronizationCluster.cpp:333-353",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "TimeSynchronization",
-      "nearest": 317,
-      "occurrences": 13
-    },
-    {
-      "file": "cluster/core/time_synchronization_features.go",
-      "tree": "connectedhomeip",
-      "line": 1017,
-      "citation": "TimeSynchronizationCluster.cpp:787-812",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SetDSTOffset",
-      "nearest": 752,
-      "occurrences": 6
-    },
-    {
-      "file": "cluster/core/time_synchronization_features.go",
-      "tree": "connectedhomeip",
-      "line": 1103,
-      "citation": "TimeSynchronizationCluster.cpp:33-39",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "IsNTPAddressDomain",
-      "nearest": 1261,
-      "occurrences": 1
-    },
-    {
-      "file": "cluster/core/time_synchronization_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 198,
-      "citation": "TimeSynchronizationCluster.cpp:1192-1203",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "SetTimeZone",
-      "nearest": 1169,
-      "occurrences": 6
-    },
-    {
-      "file": "cluster/core/time_synchronization_rules_test.go",
-      "tree": "connectedhomeip",
-      "line": 263,
-      "citation": "TimeSynchronizationCluster.cpp:954-1010",
-      "resolved": "src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "LocalTime",
-      "nearest": 877,
-      "occurrences": 4
     },
     {
       "file": "cluster/core/vid_verification.go",
@@ -1499,17 +1290,6 @@
       "file": "secure/mattercert/verify.go",
       "tree": "connectedhomeip",
       "line": 116,
-      "citation": "CHIPCert.cpp:1131",
-      "resolved": "src/credentials/CHIPCert.cpp",
-      "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
-      "identifier": "ChipDN",
-      "nearest": 1020,
-      "occurrences": 23
-    },
-    {
-      "file": "secure/mattercert/verify.go",
-      "tree": "connectedhomeip",
-      "line": 139,
       "citation": "CHIPCert.cpp:1131",
       "resolved": "src/credentials/CHIPCert.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

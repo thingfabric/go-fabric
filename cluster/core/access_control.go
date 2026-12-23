@@ -926,8 +926,8 @@ func (a *AccessControl) writeACL(ctx context.Context, value any) ([]datatype.Att
 	}
 	// An auxiliary entry is synthesised, never written. Mirrors
 	// matter.js AccessControlServer #validateAccessControlListChanges
-	// (AccessControlServer.ts:149-152 at effbe2151). No status is laid down
-	// for it; FAILURE is connectedhomeip's.
+	// (AccessControlServer.ts:149-152 at effbe2151). Its comment says
+	// that no status is laid down and that chip answers FAILURE.
 	for i, e := range written {
 		if e.AuxiliaryType != nil {
 			return nil, spec.Errorf(contract.StatusFailure, "core: AccessControl: ACL[%d] must not include AuxiliaryType", i)
