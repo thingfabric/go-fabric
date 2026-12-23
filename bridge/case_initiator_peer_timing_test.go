@@ -53,7 +53,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 			SessionParameters: cmp.Or(responderParams, &sessionparams.Parameters{}), // empty: it states none
 		}
 		adapter := NewCaseAdapter(CaseConfig{Responder: responder})
-		sessions := operational.NewManager(nil)
+		sessions := operational.NewManager()
 		var entry *operational.Entry
 		provider := func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 			stake, err := sessions.AllocateStake()
@@ -71,7 +71,7 @@ func runInitiatedTiming(t *testing.T, record *sessionparams.Parameters, txt sess
 				Initiator:           initiator,
 				KnownPeerParameters: record,
 				OnEstablished: func(_ context.Context, res sigma.InitiatorResult, known *sessionparams.Parameters) error {
-					e, oerr := sessions.OpenFromSigmaAsInitiator(stake, 1, 0xBBBB, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
+					e, oerr := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 0xBBBB, PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys, PeerParameters: res.PeerSessionParams, KnownParameters: known})
 					entry = e
 					return oerr
 				},

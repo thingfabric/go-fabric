@@ -13,7 +13,6 @@ import (
 	hkdfPkg "crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/asn1"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -150,12 +149,6 @@ type OperationalCredentials struct {
 	// the host brought its own.
 	keystore  contract.OperationalKeystore
 	storeKeys *storeKeystore
-	// nocContended, when set, runs when the rollback finds nocMu held by
-	// a NOC command and is about to wait for it: a test's observation
-	// point (export_test.go), so a race test decides on the wait itself
-	// rather than on a timeout (review II, R2-P1-dr-sec-05).
-	nocContended func()
-
 	// rolledBack are the fabrics construction rolled back: the rows an
 	// AddNOC installed that no CommissioningComplete committed before the
 	// node went down ([OperationalCredentials.RolledBackFabrics]).
@@ -165,10 +158,8 @@ type OperationalCredentials struct {
 	// ([OperationalCredentials.RolledBackUpdates]).
 	rolledBackUpdates []store.FabricRecord
 
-	// changeListeners receive [OperationalCredentials.OnMatterValueChanged]
-	// notifications.
-	changeListeners    map[uint64]func(context.Context)
-	nextChangeListener uint64
+	// changed are the listeners of [OperationalCredentials.OnMatterValueChanged].
+	changed observe.ContextListeners[struct{}]
 
 	// failSafe is the control of [GeneralCommissioning]'s fail-safe —
 	// armed, for which fabric, and AddNOC's re-stamp — given at
@@ -461,9 +452,9 @@ var opcredsDescription = describeWithGlobals(opcredsInst, opcredsAttrFabrics, op
 // argument — a wrong-length nonce, an unknown CertificateChainType, an
 // undecodable root certificate, or a mis-typed TLV payload — with IM
 // Status::InvalidCommand (0x85), NOT a generic Failure. Mirrors matter.js
-// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:98-100
-// (bad attestation-nonce length), :121-123 (bad CSR-nonce length),
-// :160-164 (unknown certificate type) and :456-469 (undecodable root
+// packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:99-101
+// (bad attestation-nonce length), :122-124 (bad CSR-nonce length),
+// :160-164 (unknown certificate type) and :457-470 (undecodable root
 // cert, :467) — each raises StatusResponseError(..., Status.InvalidCommand).
 //
 // A security-path server refuses a request whose payload is of the wrong
@@ -513,7 +504,7 @@ type OpcredsConfig struct {
 	// that returns no DAC key, DAC, PAI or Certification Declaration —
 	// answers that request with an error and is retried on the next. Mirrors
 	// matter.js packages/node/src/behaviors/operational-credentials/
-	// OperationalCredentialsServer.ts:560-572 (getCertification builds the
+	// OperationalCredentialsServer.ts:561-573 (getCertification builds the
 	// DeviceCertification on first use) and packages/protocol/src/
 	// certificate/DeviceCertification.ts:42-50 (a Definition may be an
 	// async provider).
@@ -1041,7 +1032,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // The node's [FailSafeContext].FailSafeExpired reaches it through the
 // control. It is idempotent and acquires its own lock.
 func (o *OperationalCredentials) onFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
-	o.lockNOCForRollback()
+	o.nocMu.Lock()
 	o.mu.Lock()
 	o.clearPendingState()
 	o.mu.Unlock()
@@ -1192,21 +1183,6 @@ func (o *OperationalCredentials) reportUpdateRolledBack(ctx context.Context, bef
 	o.fabricUpdated.emit(ctx, o.logger(), "fabric_updated", before.FabricIndex)
 }
 
-// lockNOCForRollback takes nocMu for the fail-safe's rollback, running
-// the nocContended hook first when a NOC command holds it.
-func (o *OperationalCredentials) lockNOCForRollback() {
-	if o.nocMu.TryLock() {
-		return
-	}
-	o.mu.RLock()
-	contended := o.nocContended
-	o.mu.RUnlock()
-	if contended != nil {
-		contended()
-	}
-	o.nocMu.Lock()
-}
-
 // OnMatterValueChanged implements [contract.ChangeNotifier]: cb fires when
 // the cluster's lists change outside a command on this cluster — a
 // fail-safe expiry or disarm (an ArmFailSafe command) rolling back an
@@ -1217,37 +1193,17 @@ func (o *OperationalCredentials) lockNOCForRollback() {
 // (TC-OPCREDS-3.8 step 24 waits for the reverted Fabrics). cb gets the
 // context of the change without its cancellation: the ArmFailSafe
 // command's or the fail-safe timer's for a rollback, the caller's for a
-// removal.
+// removal. The callbacks run in registration order, without the server's
+// locks; one that panics is logged and the next still runs.
 func (o *OperationalCredentials) OnMatterValueChanged(cb func(ctx context.Context)) (unsubscribe func()) {
 	if cb == nil {
 		return func() {}
 	}
-	o.mu.Lock()
-	if o.changeListeners == nil {
-		o.changeListeners = map[uint64]func(context.Context){}
-	}
-	o.nextChangeListener++
-	id := o.nextChangeListener
-	o.changeListeners[id] = cb
-	o.mu.Unlock()
-	return func() {
-		o.mu.Lock()
-		delete(o.changeListeners, id)
-		o.mu.Unlock()
-	}
+	return o.changed.Add(func(ctx context.Context, _ struct{}) { cb(ctx) })
 }
 
 func (o *OperationalCredentials) notifyChanged(ctx context.Context) {
-	ctx = committed(ctx)
-	o.mu.RLock()
-	fns := make([]func(context.Context), 0, len(o.changeListeners))
-	for _, fn := range o.changeListeners {
-		fns = append(fns, fn)
-	}
-	o.mu.RUnlock()
-	for _, fn := range fns {
-		fn(ctx)
-	}
+	o.changed.Emit(ctx, o.logger(), observerPanic, "fabrics_changed", struct{}{})
 }
 
 // errOpcredsFailsafeRequired is returned when AddNOC, UpdateNOC, or
@@ -1770,9 +1726,9 @@ type OpcredsAttestation struct {
 // no provider, or once resolved, it does nothing; material without a DAC
 // key, DAC, PAI or Certification Declaration is an error, retried on the
 // next request (matter.js
-// OperationalCredentialsServer.ts:560-572 getCertification, called by
-// attestationRequest :102, csrRequest :140 and certificateChainRequest
-// :153).
+// OperationalCredentialsServer.ts:561-573 getCertification, called by
+// attestationRequest :103, csrRequest :141 and certificateChainRequest
+// :154).
 func (o *OperationalCredentials) resolveAttestation(ctx context.Context) error {
 	o.attestationMu.Lock()
 	defer o.attestationMu.Unlock()
@@ -2011,10 +1967,6 @@ func encodeNOCSRElements(csr, nonce []byte) []byte {
 	return out
 }
 
-// _ swallow unused-import false-positives when only specific helpers
-// from `asn1` get exercised in tests.
-var _ = asn1.NullBytes
-
 // computeCompressedFabricID derives the 8-byte compressed fabric ID
 // per Matter §4.3.2.2. salt = fabricID big-endian, IKM = rootPubKey
 // without the 0x04 prefix, info = "CompressedFabric", L = 8.
@@ -2228,14 +2180,14 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// the add path, skipping the fabric-authentication guard on UpdateNOC.
 	// This is an IM-level Status::ConstraintError (0x87), NOT an in-band
 	// NOCResponse. Mirrors matter.js
-	// OperationalCredentialsServer.ts:247-252 (addNoc raises
+	// OperationalCredentialsServer.ts:248-253 (addNoc raises
 	// StatusResponseError("AddNoc is illegal after CsrRequest for UpdateNOC
 	// in same failsafe context", Status.ConstraintError)).
 	if pendingForUpdate {
 		return addNOCValidated{}, nil, spec.Errorf(contract.StatusConstraintError, "core: the CSRRequest of this fail-safe was for UpdateNOC, not for AddNOC")
 	}
 	// TableFull-Guard before persisting (matter.js
-	// OperationalCredentialsServer.ts:254-260), and before the fabric is
+	// OperationalCredentialsServer.ts:255-261), and before the fabric is
 	// built (CaseAdminSubject, the certificates). Without this, the store
 	// fails the AddFabric INSERT and we'd surface FabricConflict —
 	// semantically wrong: the fabric is not in conflict, the table is
@@ -2573,7 +2525,7 @@ func (o *OperationalCredentials) activateKey(ctx context.Context, fabricIndex da
 // (fabricID, root public key) identity pair. A fabric is identified by
 // exactly this pair; AddNOC must reject a duplicate install with
 // FabricConflict BEFORE the store INSERT. Mirrors matter.js
-// FailsafeContext.ts:243-249 — the builder's globalId (hash over fabricId +
+// FailsafeContext.ts:247-253 — the builder's globalId (hash over fabricId +
 // root public key) checked against the installed set →
 // MatterFabricConflictError.
 func fabricInstalled(fabrics []store.FabricRecord, fabricID datatype.FabricID, rootPub []byte) bool {
@@ -2625,7 +2577,7 @@ func nocVerifier(rcac, rootPublicKey []byte) (*mattercert.Verifier, error) {
 //     ValidateIncomingNOCChain). A non-operational node id is
 //     InvalidNodeOpId, every other failure InvalidNOC.
 //   - UpdateNOC SHALL NOT move the fabric to a different FabricID
-//     (Matter §11.18.6.9; Fabric.ts:581-585, CertificateError → InvalidNOC).
+//     (Matter §11.18.6.9; Fabric.ts:590-594, CertificateError → InvalidNOC).
 func (o *OperationalCredentials) validateUpdateNOCCert(ctx context.Context, fab store.FabricRecord, pendingKey, nocValue, icacValue []byte) (*mattercert.Certificate, *opcredsdef.NocResponse) {
 	noc, derr := mattercert.Decode(nocValue)
 	if derr != nil {
@@ -2700,7 +2652,7 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// matter.js forUpdateNoc===undefined); reaching here with pendingKey!=nil and
 	// !pendingForUpdate means a CSR was issued for AddNOC (forUpdateNoc===false),
 	// which is an IM-level Status::ConstraintError (0x87). Mirrors matter.js
-	// OperationalCredentialsServer.ts:329-332 (updateNoc raises
+	// OperationalCredentialsServer.ts:331-336 (updateNoc raises
 	// StatusResponseError("UpdateNoc is illegal after CsrRequest for AddNOC in
 	// same failsafe context", Status.ConstraintError)).
 	if !pendingForUpdate {
@@ -2709,14 +2661,14 @@ func (o *OperationalCredentials) handleUpdateNOC(ctx context.Context, fields any
 	// A root added in this fail-safe (AddTrustedRootCertificate) belongs
 	// to an AddNOC: in-band MissingCsr, matter.js's certification
 	// work-around for what should be a ConstraintError. Mirrors matter.js
-	// OperationalCredentialsServer.ts:337-345 (`timedOp.rootCertSet`).
+	// OperationalCredentialsServer.ts:338-346 (`timedOp.rootCertSet`).
 	if rootSet {
 		return *refuseNOC(opcredsdef.NodeOperationalCertStatusMissingCsr, "AddTrustedRootCertificate was invoked in this FailSafe context"), nil
 	}
 	// The session must belong to the fabric the fail-safe was armed for:
 	// another fabric's window (or one armed over PASE) answers
 	// ConstraintError. Mirrors matter.js
-	// OperationalCredentialsServer.ts:355-360
+	// OperationalCredentialsServer.ts:356-361
 	// (`session.associatedFabric.fabricIndex !==
 	// timedOp.associatedFabric?.fabricIndex`).
 	sessionFabric, _ := contract.SubjectOf(ctx).AccessingFabric()
@@ -2939,7 +2891,7 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 	}
 	if err := o.RemoveFabric(ctx, req.FabricIndex); err != nil {
 		// matter.js answers InvalidFabricIndex for a fabric it does not
-		// hold (OperationalCredentialsServer.ts:412-419). Any other error —
+		// hold (OperationalCredentialsServer.ts:413-420). Any other error —
 		// the store could not remove a fabric it holds — is the command's
 		// FAILURE: the fabric exists, and the controller may retry (review
 		// II, R2-P6-err-1027). FAILURE whatever the store's error

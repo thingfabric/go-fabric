@@ -8,52 +8,12 @@ package operational
 // exercise edge cases that require direct manipulation of unexported fields.
 
 import (
-	"context"
 	"errors"
-	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
-	mstore "thingfabric.dev/go-fabric/store"
 )
-
-// minimalFakeStore implements ResumptionStore without any data; the whitebox
-// tests below do not exercise the store — we just need a non-nil value to
-// satisfy NewManager.
-type minimalFakeStore struct {
-	mu      sync.RWMutex
-	records map[string]mstore.ResumptionRecord
-}
-
-func newMinimalFakeStore() *minimalFakeStore {
-	return &minimalFakeStore{records: make(map[string]mstore.ResumptionRecord)}
-}
-
-func (f *minimalFakeStore) UpsertResumption(_ context.Context, rec mstore.ResumptionRecord) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.records[string(rec.ResumptionID)] = rec
-	return nil
-}
-
-func (f *minimalFakeStore) GetResumptionByID(_ context.Context, id []byte) (mstore.ResumptionRecord, error) {
-	f.mu.RLock()
-	defer f.mu.RUnlock()
-	r, ok := f.records[string(id)]
-	if !ok {
-		return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-	}
-	return r, nil
-}
-
-func (f *minimalFakeStore) GetResumptionByPeer(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) (mstore.ResumptionRecord, error) {
-	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
-}
-
-func (f *minimalFakeStore) RemoveResumption(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
-	return nil
-}
 
 // TestAllocateIDLocked_WrapAround verifies that allocateIDLocked wraps
 // nextID from 0xFFFF back to 1 (i.e. the `m.nextID == 0 || m.nextID > maxID`
@@ -62,7 +22,6 @@ func TestAllocateIDLocked_WrapAround(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
-		store:    newMinimalFakeStore(),
 		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   0xFFFE, // next allocation will use 0xFFFE, then increment to 0xFFFF → wrap to 1
 	}
@@ -103,7 +62,6 @@ func TestAllocateIDLocked_Exhausted(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
-		store:    newMinimalFakeStore(),
 		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
@@ -130,7 +88,6 @@ func TestAllocateID_Exhausted(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
-		store:    newMinimalFakeStore(),
 		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
@@ -154,7 +111,6 @@ func TestOpenFromSigma_ExhaustedIDSpaceReturnsError(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
-		store:    newMinimalFakeStore(),
 		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}
@@ -185,7 +141,6 @@ func TestOpenFromPase_ExhaustedIDSpaceReturnsError(t *testing.T) {
 	t.Parallel()
 
 	m := &Manager{
-		store:    newMinimalFakeStore(),
 		sessions: make(map[datatype.SessionID]*Entry),
 		nextID:   1,
 	}

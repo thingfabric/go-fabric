@@ -15,7 +15,7 @@ import (
 // "Port am Manager"): with no Manager configured, the node builds the
 // default manager with its own session activity — the peer's last
 // activity on a session of the node's session manager, and no answer for
-// a session it does not hold — so the manager can tell a requestor's
+// an unknown session — so the manager can tell a requestor's
 // reboot from a query beside a live transfer (review II, F-db021da0-27).
 func TestDefaultOTAManagerJudgesBySessionActivity(t *testing.T) {
 	t.Parallel()

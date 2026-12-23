@@ -44,7 +44,7 @@ import (
 // peerConnectTimeout bounds reaching a peer: matter.js
 // PeerTimingParameters.defaultConnectionTimeout (packages/protocol/src/peer/
 // PeerTimingParameters.ts:190, Seconds(90)), which Peer.connect applies
-// when the caller names none (Peer.ts:467) — the OTA requestor's
+// when the caller names none (Peer.ts:458) — the OTA requestor's
 // `peers.forAddress` names none.
 const peerConnectTimeout = 90 * time.Second
 
@@ -306,11 +306,10 @@ type initiatedSecureExchange struct {
 	sessionID  datatype.SessionID
 	addr       net.Addr
 	exchangeID datatype.ExchangeID
-	// session is the session the exchange was opened on. A session id is
-	// handed out again once its session closed, so the id alone does not
-	// name it: a message or a send under the id finds another session
-	// object once the session closed, and the exchange ends instead of
-	// passing to that session ([initiatedSecureExchange.boundTo]). nil on
+	// session is the session the exchange was opened on, which its id does
+	// not settle: the registry gives the id out again after the close. A
+	// message or a send that finds another session object under it ends the
+	// exchange instead of passing to that session ([initiatedSecureExchange.boundTo]). nil on
 	// an exchange built without a session lookup (tests).
 	session *channel.Session
 	// lastActive orders the exchanges of a session by their latest
@@ -434,7 +433,7 @@ var (
 
 // fail ends the exchange because a message it sent was never
 // acknowledged: a pending Receive and every later Send return err.
-// Mirrors matter.js MessageExchange.send (MessageExchange.ts:604-624),
+// Mirrors matter.js MessageExchange.send (MessageExchange.ts:648-668),
 // whose await of the reliable send throws once the retransmissions are
 // exhausted — a BDX transfer whose peer went away fails within the MRP
 // backoff instead of waiting out the 5-minute transfer idle timeout
@@ -461,7 +460,7 @@ func (e *initiatedSecureExchange) touch() {
 
 // boundTo reports whether sess — what the session lookup holds under the
 // exchange's session id now — is the session the exchange was opened on.
-// When it is not, the session closed and its id went to another session:
+// When it is not, the id was given out again after a close:
 // the exchange ends ([errExchangeSessionGone]) rather than take that
 // session's messages or seal its own under that session's keys (review II,
 // R2-P6-sec-0302).
@@ -544,8 +543,7 @@ type PeerLossOrder interface {
 // matter.js packages/protocol/src/protocol/MessageExchange.ts:656-666 at
 // effbe2151 (send: a peer communication error → context.peerLost, only
 // when #reportsPeerLoss) and :670-681 (#reportsPeerLoss: only while
-// #messageReceivedCounter === 0, "Only if we never heard from it on this
-// exchange") → ExchangeManager.ts:630-652 (a commissioned peer:
+// #messageReceivedCounter === 0) → ExchangeManager.ts:630-652 (a commissioned peer:
 // SessionManager.handlePeerLoss for the peer address; otherwise the
 // session alone) → SessionManager.ts:742-748, :812-838: the sessions
 // registered after the exchange context was created are kept
@@ -702,8 +700,7 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // acknowledgement owed on the exchange.
 //
 // A reliable send first waits until the exchange's previous message is
-// acknowledged: an exchange has one message in flight, and the newer one
-// never takes the older one's retransmissions (a ReceiveAccept lost before
+// acknowledged, so a newer message never takes the older one's retransmissions (a ReceiveAccept lost before
 // the first Block of a sender-driven transfer is retransmitted). A give-up
 // of the previous message ends the send unsent with
 // [mrp.ErrMaxRetransmissionsReached] (or the ended exchange's error), and so

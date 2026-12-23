@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 )
 
 // litTimings are SustainedSubscriptionTest.ts:46-50.
@@ -110,17 +111,18 @@ func newICDRig(t *testing.T, fail func(n int) error) *icdRig {
 			}
 		}
 		peer, _ := r.prov.PeerAddress()
-		inner := r.c.subs.newSubscription(peer, req, r.c.log)
-		inner.id, inner.maxInterval = uint32(n), 60
-		gate := r.closeGate
-		inner.closed = func() {
+		gate, closed := r.closeGate, req.Closed
+		req.Closed = func(ctx context.Context) {
 			if n == 1 && gate != nil {
 				<-gate
 			}
 			r.mu.Lock()
 			r.closes++
 			r.mu.Unlock()
+			closed(ctx)
 		}
+		inner := r.c.subs.newSubscription(peer, req, r.c.log)
+		inner.id, inner.maxInterval = uint32(n), 60
 		r.mu.Lock()
 		r.last = inner
 		r.mu.Unlock()
@@ -133,7 +135,7 @@ func (r *icdRig) start(w func() *icd.PeerWakefulness, fed func(func(datatype.Nod
 	r.t.Helper()
 	sub, err := r.c.Subscribe(context.Background(), SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{{}}, Sustain: &SustainOptions{
-			Wakefulness: w, PeerFed: fed,
+			node: interactionseam.SustainNode{Wakefulness: w, PeerFed: fed},
 			ActiveChanged: func(_ context.Context, v bool) {
 				r.mu.Lock()
 				r.emissions = append(r.emissions, v)

@@ -64,7 +64,7 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 // Subscribe's exchange, is answered StatusResponse(FAILURE) and the
 // subscription is not established. matter.js (fable-6a-w3 H2):
 // InteractionServer.ts:828-834 closes the subscription and rethrows;
-// InteractionMessenger.ts:431, :458-463 send Failure and close the
+// InteractionMessenger.ts:431, :472-477 send Failure and close the
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
@@ -147,7 +147,7 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 
 // TestUndecodableAnswerToAReadChunkFails (owner decision 176, the read on
 // the request's own exchange as the priming report — fable-6a-w3 H2,
-// InteractionMessenger.ts:431, :458-463): the read ends with
+// InteractionMessenger.ts:431, :472-477): the read ends with
 // StatusResponse(FAILURE).
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()

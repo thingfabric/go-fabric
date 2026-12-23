@@ -1583,7 +1583,7 @@ func (s *ThermostatServer) askSink(ctx context.Context, what string, moves []tde
 // applyCommandSetpoints stores the setpoints a command moved (next against
 // cur): what moves goes to the [Sink] in one call first — the heating
 // setpoint as the primary, matter.js's assignment order for
-// setActivePresetRequest (ThermostatServer.ts:550-555 at effbe2151) — and a
+// setActivePresetRequest (#applyPresetSetpoints, ThermostatServer.ts:545-556 at effbe2151) — and a
 // refusal stores nothing. The caller holds s.op.
 //
 // The Sink runs without s.mu. Once it consented, the server stores on the
@@ -1653,7 +1653,7 @@ func (s *ThermostatServer) occupiedLocked() bool {
 }
 
 // SetOccupied records the occupancy the host measured — matter.js's
-// externallyMeasuredOccupancy (ThermostatServer.ts:1042 at effbe2151; the
+// externallyMeasuredOccupancy (ThermostatServer.ts:1034-1042 at effbe2151; the
 // handler #handleExternalOccupancyChange, ThermostatServer.ts:1047-1049 at effbe2151):
 // Occupancy follows and is announced, and the setpoints in
 // effect for SetpointRaiseLower and SetActivePresetRequest become the

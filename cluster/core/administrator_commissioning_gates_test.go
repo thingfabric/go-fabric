@@ -83,34 +83,32 @@ func TestAdmComm_OpenGates(t *testing.T) {
 	}
 }
 
-// TestAdmComm_OpenTakesTheWireFieldsAlone: whatever a caller in process hands
-// over beside the command's own fields, the server states it itself: the
-// administrator is the session's fabric with its vendor, the kind of window
+// TestAdmComm_OpenTakesTheWireFieldsAlone: the server states the rest of the
+// window itself: the administrator is the session's fabric with its vendor, the kind of window
 // is the command's, and the node's commissioned state is the counter's.
 func TestAdmComm_OpenTakesTheWireFieldsAlone(t *testing.T) {
 	t.Parallel()
-	preset := core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 180, PAKEPasscodeVerifier: make([]byte, 97), Discriminator: 0xABC, Iterations: 1000, Salt: make([]byte, 16),
-		AdminFabricIndex: 9, AdminVendorID: 0xABCD, IsUncommissioned: true, JointFabric: true,
-	}
 	enhanced := core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 180, PAKEPasscodeVerifier: make([]byte, 97), Discriminator: 0xABC, Iterations: 1000, Salt: make([]byte, 16),
 		AdminFabricIndex: 4, AdminVendorID: 0x1349,
 	}
-	basic := core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true, AdminFabricIndex: 4, AdminVendorID: 0x1349}
+	basic := core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic, AdminFabricIndex: 4, AdminVendorID: 0x1349}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 4, FabricFiltered: true})
 	for _, tc := range []struct {
-		cmd   datatype.CommandID
-		basic bool
-		want  core.OpenWindowParams
-	}{{admCommCmdOpenWindow, true, enhanced}, {admCommCmdOpenBasicWindow, false, basic}} {
+		cmd  datatype.CommandID
+		req  any
+		want core.OpenWindowParams
+	}{
+		{admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
+			CommissioningTimeout: 180, PakePasscodeVerifier: make([]byte, 97), Discriminator: 0xABC, Iterations: 1000, Salt: make([]byte, 16),
+		}, enhanced},
+		{admCommCmdOpenBasicWindow, admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 180}, basic},
+	} {
 		ac := newBasicAdmComm()
 		ctrl := &fakeWindowController{}
 		ac.SetControllerForTest(ctrl)
 		ac.SetVendorIDResolverForTest(func(context.Context, datatype.FabricIndex) datatype.VendorID { return 0x1349 })
-		in := preset
-		in.IsBasicWindow = tc.basic
-		if _, err := ac.MatterInvoke(ctx, tc.cmd, in); err != nil {
+		if _, err := ac.MatterInvoke(ctx, tc.cmd, tc.req); err != nil {
 			t.Fatalf("command %#x: %v", tc.cmd, err)
 		}
 		if !reflect.DeepEqual(ctrl.capturedParams, tc.want) {

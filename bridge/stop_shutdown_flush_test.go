@@ -31,7 +31,7 @@ func TestStopFlushesTheSubscriptionsBeforeTheSessionsEnd(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		opMgr := operational.NewManager(nil)
+		opMgr := operational.NewManager()
 		b.AttachSessionRegistry(opMgr)
 		mgr := subscription.NewManager(subscription.Config{}, nil)
 		attachSpied(b, mgr)

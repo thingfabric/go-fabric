@@ -48,7 +48,7 @@ func TestAdmComm_FailSafeProbeRequired(t *testing.T) {
 func TestAdmComm_FailSafeArmedBusyOrder(t *testing.T) {
 	t.Parallel()
 	badEnhanced := validOpenWindowParams()
-	badEnhanced.PAKEPasscodeVerifier = make([]byte, 10)
+	badEnhanced.PakePasscodeVerifier = make([]byte, 10)
 	badBasic := admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 0}
 	for _, tc := range []struct {
 		name   string
@@ -142,11 +142,11 @@ func caseSubject(fabric datatype.FabricIndex) context.Context {
 	return contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true})
 }
 
-func validOpenWindowParams() core.OpenWindowParams {
-	return core.OpenWindowParams{
-		CommissioningTimeoutSeconds: 300,
-		PAKEPasscodeVerifier:        make([]byte, 97),
-		Iterations:                  1000,
-		Salt:                        make([]byte, 16),
+func validOpenWindowParams() admdef.OpenCommissioningWindowRequest {
+	return admdef.OpenCommissioningWindowRequest{
+		CommissioningTimeout: 300,
+		PakePasscodeVerifier: make([]byte, 97),
+		Iterations:           1000,
+		Salt:                 make([]byte, 16),
 	}
 }

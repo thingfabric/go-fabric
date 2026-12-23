@@ -102,7 +102,7 @@ func (rec *otaRecorder) event(_ context.Context, ev softwareupdate.UpdateEvent) 
 	e := diagreport.OTAEvent{Version: ev.Target.TargetSoftwareVersion}
 	switch ev.Kind {
 	case softwareupdate.UpdateStatus:
-		rec.book.Status(k, ev.Status.String(), ev.Version)
+		rec.book.Status(k, ev.Status, ev.Version)
 		return
 	case softwareupdate.UpdateQueued:
 		e.Kind = diagreport.OTAEventQueued

@@ -90,13 +90,13 @@ func TestScenesAddAndRecallOnOff(t *testing.T) {
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 			{AttributeId: 0, ValueUnsigned8: new(uint8(1))},
 		}}},
-	}).(core.SceneStatusResponse)
+	}).(scenesdef.AddSceneResponse)
 	if add.Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %v", add.Status)
 	}
-	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.ViewSceneResponse)
-	if view.Status != contract.StatusSuccess || view.SceneName != "Evening" || len(view.ExtensionFieldSets) != 1 ||
-		view.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
+	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.ViewSceneResponse)
+	if view.Status != contract.StatusSuccess || *view.SceneName != "Evening" || len(*view.ExtensionFieldSetStructs) != 1 ||
+		*(*view.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
 		t.Fatalf("ViewScene: %+v", view)
 	}
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
@@ -122,52 +122,52 @@ func TestScenesCommandRules(t *testing.T) {
 	var saved []byte
 	s, st := newScenes(t, light, func(b []byte) { saved = b })
 
-	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 7, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusInvalidCommand {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{GroupId: 7, SceneId: 1}).(scenesdef.AddSceneResponse); r.Status != contract.StatusInvalidCommand {
 		t.Errorf("unknown group: %v, want INVALID_COMMAND", r.Status)
 	}
-	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{SceneId: 255}).(core.SceneStatusResponse); r.Status != contract.StatusConstraintError {
+	if r := invoke(t, s, 0x00, scenesdef.AddSceneRequest{SceneId: 255}).(scenesdef.AddSceneResponse); r.Status != contract.StatusConstraintError {
 		t.Errorf("SceneId 255: %v, want CONSTRAINT_ERROR", r.Status)
 	}
-	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 9}).(core.ViewSceneResponse); r.Status != contract.StatusNotFound {
+	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 9}).(scenesdef.ViewSceneResponse); r.Status != contract.StatusNotFound {
 		t.Errorf("missing scene: %v, want NOT_FOUND", r.Status)
 	}
 	wrongWidth := scenesdef.AddSceneRequest{SceneId: 2, ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{
 		ClusterId:          6,
 		AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned16: new(uint16(1))}},
 	}}}
-	if r := invoke(t, s, 0x00, wrongWidth).(core.SceneStatusResponse); r.Status != contract.StatusInvalidCommand {
+	if r := invoke(t, s, 0x00, wrongWidth).(scenesdef.AddSceneResponse); r.Status != contract.StatusInvalidCommand {
 		t.Errorf("ValueUnsigned16 for a bool: %v, want INVALID_COMMAND", r.Status)
 	}
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 3}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene: %v", r.Status)
 	}
-	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.ViewSceneResponse)
-	if len(view.ExtensionFieldSets) != 1 || view.ExtensionFieldSets[0].AttributeValueList[0].Unsigned != 1 {
-		t.Fatalf("StoreScene captured %+v, want OnOff=1", view.ExtensionFieldSets)
+	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 3}).(scenesdef.ViewSceneResponse)
+	if len(*view.ExtensionFieldSetStructs) != 1 || *(*view.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8 != 1 {
+		t.Fatalf("StoreScene captured %+v, want OnOff=1", view.ExtensionFieldSetStructs)
 	}
 	if saved == nil {
 		t.Error("a stored scene was not persisted")
 	}
-	m := invoke(t, s, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0101}).(core.GetSceneMembershipResponse)
-	if m.Status != contract.StatusSuccess || len(m.SceneList) != 1 || m.Capacity == nil || *m.Capacity != 62 {
+	m := invoke(t, s, 0x06, scenesdef.GetSceneMembershipRequest{GroupId: 0x0101}).(scenesdef.GetSceneMembershipResponse)
+	if m.Status != contract.StatusSuccess || len(*m.SceneList) != 1 || m.Capacity.Null || m.Capacity.Value != 62 {
 		t.Fatalf("GetSceneMembership: %+v (capacity %v), want one scene and 62 left of 63", m, m.Capacity)
 	}
-	if r := invoke(t, s, 0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 3, GroupIdentifierTo: 0, SceneIdentifierTo: 4}).(core.CopySceneResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x40, scenesdef.CopySceneRequest{GroupIdentifierFrom: 0x0101, SceneIdentifierFrom: 3, GroupIdentifierTo: 0, SceneIdentifierTo: 4}).(scenesdef.CopySceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("CopyScene: %v", r.Status)
 	}
-	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0, SceneId: 4}).(core.ViewSceneResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0, SceneId: 4}).(scenesdef.ViewSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("copied scene: %v", r.Status)
 	}
 	st.RemoveScenesForGroup(1, 0x0101)
-	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 3}).(core.ViewSceneResponse); r.Status != contract.StatusNotFound {
+	if r := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{GroupId: 0x0101, SceneId: 3}).(scenesdef.ViewSceneResponse); r.Status != contract.StatusNotFound {
 		t.Fatalf("scene of a removed group: %v, want NOT_FOUND", r.Status)
 	}
 	for i := range 63 {
-		if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: uint8(10 + i)}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess && i < 62 {
+		if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: uint8(10 + i)}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusSuccess && i < 62 {
 			t.Fatalf("StoreScene %d: %v", i, r.Status)
 		}
 	}
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: 200}).(core.SceneStatusResponse); r.Status != contract.StatusResourceExhausted {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{SceneId: 200}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusResourceExhausted {
 		t.Fatalf("scene beyond the fabric capacity: %v, want RESOURCE_EXHAUSTED", r.Status)
 	}
 }
@@ -182,8 +182,8 @@ func TestScenesOutOfRangeValues(t *testing.T) {
 		ClusterId:          6,
 		AttributeValueList: []scenesdef.AttributeValuePairStruct{{AttributeId: 0, ValueUnsigned8: new(uint8(7))}},
 	}}})
-	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 5}).(core.ViewSceneResponse)
-	if got := view.ExtensionFieldSets[0].AttributeValueList[0].Unsigned; got != 0 {
+	view := invoke(t, s, 0x01, scenesdef.ViewSceneRequest{SceneId: 5}).(scenesdef.ViewSceneResponse)
+	if got := *(*view.ExtensionFieldSetStructs)[0].AttributeValueList[0].ValueUnsigned8; got != 0 {
 		t.Fatalf("OnOff 7 stored as %d, want 0 (FALSE)", got)
 	}
 }
@@ -203,7 +203,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := invoke(t, s2, 0x01, scenesdef.ViewSceneRequest{SceneId: 1}).(core.ViewSceneResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s2, 0x01, scenesdef.ViewSceneRequest{SceneId: 1}).(scenesdef.ViewSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("restored scene: %v", r.Status)
 	}
 }
@@ -238,7 +238,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.(core.SceneStatusResponse).Status
+		return resp.(scenesdef.AddSceneResponse).Status
 	}
 	remaining := func(fabric datatype.FabricIndex) uint8 {
 		v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: fabric, FabricFiltered: true}), 0x0002)
@@ -325,7 +325,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusSuccess {
 		t.Fatalf("StoreScene: %v", r.Status)
 	}
 	invoke(t, s, 0x05, scenesdef.RecallSceneRequest{GroupId: 0x0101, SceneId: 1})
@@ -342,7 +342,7 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 		t.Fatalf("after the recall: %+v", si)
 	}
 	refuse = true
-	if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusFailure {
+	if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.RemoveSceneResponse); r.Status != contract.StatusFailure {
 		t.Fatalf("RemoveScene with the store refusing = %v, want FAILURE", r.Status)
 	}
 	if si := info(); !si.SceneValid || si.SceneCount != 1 || si.CurrentScene != 1 || si.CurrentGroup != 0x0101 {
@@ -372,7 +372,7 @@ func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(core.SceneStatusResponse); r.Status != contract.StatusFailure {
+	if r := invoke(t, s, 0x04, scenesdef.StoreSceneRequest{GroupId: 0x0101, SceneId: 1}).(scenesdef.StoreSceneResponse); r.Status != contract.StatusFailure {
 		t.Fatalf("StoreScene with the store refusing = %v, want FAILURE", r.Status)
 	}
 	if got := st.Fabrics(); len(got) != 0 {

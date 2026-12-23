@@ -47,7 +47,7 @@ func (l *teardownLog) hook(m *Manager) {
 	m.OnSessionClose(func(id datatype.SessionID) { l.add(id, "closed") })
 	m.SetOnPaseSessionClose(func(id datatype.SessionID) { l.add(id, "pase-closed") })
 	m.SetReannounceTrigger(func(f datatype.FabricIndex) { l.note(fmt.Sprintf("reannounce:%d", f)) })
-	m.SetOnPeerGone(func(_ datatype.FabricIndex, _ datatype.NodeID, c PeerGoneCause) { l.note("gone:" + c.String()) })
+	m.OnPeerGone(func(_ datatype.FabricIndex, _ datatype.NodeID, c PeerGoneCause) { l.note("gone:" + c.String()) })
 }
 
 // TestManagerTeardownMatrix pins which effects each way a session ends has,
@@ -133,7 +133,7 @@ func TestManagerTeardownMatrix(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := m.openFromSigma(s.ID, &s, fabric, local, peer, 0, nil, closeParityKeys(9), false, false, nil, nil); err != nil {
+			if _, err := openBare(m, s.ID, CASESession{FabricIndex: fabric, LocalNodeID: local, PeerNodeID: peer, Keys: closeParityKeys(9)}, false, false); err != nil {
 				t.Fatal(err)
 			}
 		}, []string{"evicted:evicted-per-peer", "closed"}},
@@ -155,13 +155,13 @@ func TestManagerTeardownMatrix(t *testing.T) {
 		}, []string{"notice+keys", "evicted:idle", "closed", "reannounce:1", "gone:closed"}},
 		{"displaced by a CASE install", caseSession, func(t *testing.T, m *Manager, e *Entry) {
 			t.Helper()
-			if _, err := m.openFromSigma(e.sessionID, nil, fabric, local, peer+1, 0, nil, closeParityKeys(9), false, false, nil, nil); err != nil {
+			if _, err := openBare(m, e.sessionID, CASESession{FabricIndex: fabric, LocalNodeID: local, PeerNodeID: peer + 1, Keys: closeParityKeys(9)}, false, false); err != nil {
 				t.Fatal(err)
 			}
 		}, []string{"notice+keys", "closed"}},
 		{"displaced by a PASE install", caseSession, func(t *testing.T, m *Manager, e *Entry) {
 			t.Helper()
-			if _, err := m.openFromPase(e.sessionID, nil, 0, 0, 0x2000, secret, nil); err != nil {
+			if _, err := openBarePASE(m, e.sessionID, PASESession{PeerSessionID: 0x2000, SharedSecret: secret}); err != nil {
 				t.Fatal(err)
 			}
 		}, []string{"notice+keys", "closed"}},
@@ -169,7 +169,7 @@ func TestManagerTeardownMatrix(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				m := NewManager(newMinimalFakeStore())
+				m := NewManager()
 				log := &teardownLog{}
 				log.hook(m)
 				log.victim = tc.open(t, m)

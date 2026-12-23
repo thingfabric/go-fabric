@@ -227,7 +227,7 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 				t.Fatalf("Decode: %v", err)
 			}
 			id := bytes.Repeat([]byte{0xA5}, tc.n)
-			c.Extensions.SubjectKeyID, c.Extensions.AuthorityKeyID = id, append([]byte(nil), id...)
+			c.Extensions = c.Extensions.With(mattercert.SubjectKeyID(id)).With(mattercert.AuthorityKeyID(id))
 			c.TBSDER = nil
 			tbs, err := mattercert.TBSToDER(c)
 			if err != nil {
@@ -247,8 +247,8 @@ func TestValidateRCACRefusesAKeyIdentifierOfAnotherLengthParityMatterJS(t *testi
 			if err != nil {
 				t.Fatalf("DecodeDER: %v", err)
 			}
-			if len(back.Extensions.SubjectKeyID) != tc.n {
-				t.Fatalf("DecodeDER kept a %d-byte subjectKeyIdentifier, want %d", len(back.Extensions.SubjectKeyID), tc.n)
+			if len(back.Extensions.SubjectKeyID()) != tc.n {
+				t.Fatalf("DecodeDER kept a %d-byte subjectKeyIdentifier, want %d", len(back.Extensions.SubjectKeyID()), tc.n)
 			}
 			err = mattercert.ValidateRCAC(back)
 			if tc.ok {
@@ -280,12 +280,12 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		eku  []uint8
+		eku  mattercert.ExtendedKeyUsage
 		ok   bool
 	}{
 		{"no extendedKeyUsage (control)", nil, true},
-		{"clientAuth", []uint8{2}, false},
-		{"serverAuth and clientAuth", []uint8{1, 2}, false},
+		{"clientAuth", mattercert.ExtendedKeyUsage{2}, false},
+		{"serverAuth and clientAuth", mattercert.ExtendedKeyUsage{1, 2}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -294,13 +294,8 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 				t.Fatalf("Decode: %v", err)
 			}
 			if tc.eku != nil {
-				c.Extensions.HasExtendedKeyUsage, c.Extensions.ExtendedKeyUsage = true, tc.eku
-				// The encoding order: extendedKeyUsage (3) after keyUsage (2).
-				i := slices.Index(c.Extensions.Order, 2)
-				if i < 0 {
-					t.Fatalf("no keyUsage in the extension order %v", c.Extensions.Order)
-				}
-				c.Extensions.Order = slices.Insert(c.Extensions.Order, i+1, 3)
+				// The encoding order: behind the key usage.
+				c.Extensions = slices.Insert(c.Extensions, 2, mattercert.Extension(tc.eku))
 			}
 			c.TBSDER = nil
 			tbs, err := mattercert.TBSToDER(c)
@@ -321,8 +316,8 @@ func TestValidateRCACRefusesAnExtendedKeyUsageParityMatterJS(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DecodeDER: %v", err)
 			}
-			if back.Extensions.HasExtendedKeyUsage != (tc.eku != nil) {
-				t.Fatalf("DecodeDER extendedKeyUsage present %v, want %v", back.Extensions.HasExtendedKeyUsage, tc.eku != nil)
+			if _, has := back.Extensions.ExtendedKeyUsage(); has != (tc.eku != nil) {
+				t.Fatalf("DecodeDER extendedKeyUsage present %v, want %v", has, tc.eku != nil)
 			}
 			err = mattercert.ValidateRCAC(back)
 			if tc.ok {

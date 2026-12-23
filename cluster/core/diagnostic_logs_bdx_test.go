@@ -128,11 +128,11 @@ type dlCollector struct {
 	gate     chan struct{} // when set, CollectLog waits for it
 }
 
-func (c *dlCollector) GetSizeForIntent(context.Context, uint8) (uint64, error) {
+func (c *dlCollector) LogSize(context.Context, diaglogsdef.IntentEnum) (uint64, error) {
 	return uint64(len(c.logs)), c.sizeErr
 }
 
-func (c *dlCollector) GetLogForIntent(_ context.Context, _ uint8, maxBytes int) ([]byte, core.LogTimestamps, error) {
+func (c *dlCollector) NewestLogs(_ context.Context, _ diaglogsdef.IntentEnum, maxBytes int) ([]byte, core.LogTimestamps, error) {
 	b := c.logs
 	if len(b) > maxBytes {
 		b = b[len(b)-maxBytes:]
@@ -140,7 +140,7 @@ func (c *dlCollector) GetLogForIntent(_ context.Context, _ uint8, maxBytes int) 
 	return b, core.LogTimestamps{UTC: c.utc, SinceBoot: c.boot}, nil
 }
 
-func (c *dlCollector) StartLogCollection(context.Context, uint8) (core.LogSession, core.LogTimestamps, error) {
+func (c *dlCollector) StartLogCollection(context.Context, diaglogsdef.IntentEnum) (core.LogSession, core.LogTimestamps, error) {
 	if c.startErr != nil {
 		return nil, core.LogTimestamps{}, c.startErr
 	}
@@ -406,7 +406,7 @@ type dlDeafCollector struct {
 	entered, release chan struct{}
 }
 
-func (c *dlDeafCollector) StartLogCollection(ctx context.Context, intent uint8) (core.LogSession, core.LogTimestamps, error) {
+func (c *dlDeafCollector) StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (core.LogSession, core.LogTimestamps, error) {
 	close(c.entered)
 	<-c.release
 	return nil, core.LogTimestamps{}, ctx.Err()

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // Kind is what a binding entry resolved to.
@@ -215,8 +216,14 @@ func (b *bindingPeriod) connect(link peerLink, p *peer.Peer) error {
 	return nil
 }
 
-// handler is one OnEstablished or OnRemoved registration.
-type handler struct{ fn func(Resolution) }
+// event is one emission to the OnEstablished or OnRemoved handlers: the
+// resolution, and what a handler that panics is logged with.
+type event struct {
+	res    Resolution
+	item   *item
+	reason string
+	level  slog.Level
+}
 
 // attachment is a Binding server the manager listens to.
 type attachment struct {
@@ -247,27 +254,26 @@ type Manager struct {
 	// workerOnce starts the worker with the first queued work (startWorker).
 	workerOnce sync.Once
 
-	// mu guards the queue, the handlers, the attachments, the rechecks,
-	// closing and closed.
-	mu          sync.Mutex
-	queue       []func()
-	wake        chan struct{}
-	closing     bool
-	closed      bool
-	established []*handler
-	removed     []*handler
-	attached    map[datatype.EndpointNumber]attachment
-	rechecks    map[datatype.FabricIndex]bool
+	established observe.Listeners[event]
+	removed     observe.Listeners[event]
 
-	// stateMu guards the tables below. The entries' states change on the
-	// worker only; the registered group entries of the table change where
-	// Register, Unregister, Attach and Detach are called, so a resolution
-	// under way on the worker sees an unregister or a disposal that came in
-	// meanwhile, as in matter.js
+	// mu guards everything below. No handler, peer or set is called with it
+	// held; a Binding server is, for the registration of its listener alone
+	// (Attach).
+	mu       sync.Mutex
+	queue    []func()
+	wake     chan struct{}
+	closing  bool
+	closed   bool
+	attached map[datatype.EndpointNumber]attachment
+	rechecks map[datatype.FabricIndex]bool
+	// The entries' states in table change on the worker only; its registered
+	// group entries change where Register, Unregister, Attach and Detach are
+	// called, so a resolution under way on the worker sees an unregister or
+	// a disposal that came in meanwhile, as in matter.js
 	// (packages/node/src/behaviors/binding/BindingManager.ts:119-136,
-	// :191-195, :527-532 at effbe2151). It is taken inside mu.
-	stateMu sync.Mutex
-	table   table
+	// :191-195, :527-532 at effbe2151).
+	table table
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
 	// their binding periods (releaseUnbound).
@@ -380,7 +386,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 	})
 	m.attached[endpoint] = attachment{b: b, stop: stop}
 	if had {
-		m.unregisterAll(endpoint)
+		m.table.unregisterAll(endpoint)
 	}
 	m.mu.Unlock()
 	if had {
@@ -398,7 +404,7 @@ func (m *Manager) Detach(endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	a, had := m.attached[endpoint]
 	delete(m.attached, endpoint)
-	m.unregisterAll(endpoint)
+	m.table.unregisterAll(endpoint)
 	m.mu.Unlock()
 	if had {
 		a.stop()
@@ -426,9 +432,7 @@ func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry binding
 	it := &item{source: sourceEndpoint, entry: entry, key: mattercore.BindingKey(entry)}
 	m.mu.Lock()
 	if entry.Group != nil && entry.Node == nil && !m.closing {
-		m.stateMu.Lock()
 		m.table.register(it)
-		m.stateMu.Unlock()
 	}
 	m.mu.Unlock()
 	m.post(func() {
@@ -441,16 +445,9 @@ func (m *Manager) Register(sourceEndpoint datatype.EndpointNumber, entry binding
 
 // known reports whether an entry of key is in a state.
 func (m *Manager) known(source datatype.EndpointNumber, key string) bool {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	return m.table.get(source, key).state != 0
-}
-
-// unregisterAll forgets the registered group entries of a source endpoint.
-func (m *Manager) unregisterAll(source datatype.EndpointNumber) {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
-	m.table.unregisterAll(source)
 }
 
 // Unregister forgets entry of the Binding server on sourceEndpoint in the
@@ -459,9 +456,9 @@ func (m *Manager) Unregister(sourceEndpoint datatype.EndpointNumber, entry bindi
 	key := mattercore.BindingKey(entry)
 	// The group entry is no longer registered from now on, also for a
 	// resolution under way.
-	m.stateMu.Lock()
+	m.mu.Lock()
 	m.table.unregister(sourceEndpoint, key)
-	m.stateMu.Unlock()
+	m.mu.Unlock()
 	m.post(func() { m.forget(sourceEndpoint, key) })
 }
 
@@ -472,44 +469,41 @@ func (m *Manager) OnEstablished(fn func(Resolution)) (stop func()) {
 	if fn == nil {
 		return func() {}
 	}
-	h := &handler{fn: fn}
-	m.mu.Lock()
-	first := len(m.established) == 0
-	m.established = append(m.established, h)
-	m.mu.Unlock()
-	if first {
-		m.post(m.wakeAll)
-	}
-	return func() {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		m.established = slices.DeleteFunc(m.established, func(x *handler) bool { return x == h })
-	}
+	stop = m.established.Add(m.handler(fn))
+	m.post(m.wakeAll) // nothing to do unless this handler is the first
+	return stop
 }
 
 // OnRemoved registers fn to learn every established binding that is
 // removed, also those a [Manager.Detach] or [Manager.Close] ends, and
 // returns the function that removes it.
 func (m *Manager) OnRemoved(fn func(Resolution)) (stop func()) {
+	return m.removed.Add(m.handler(fn))
+}
+
+// handler is fn as a listener; a panic of it is logged with the event's reason
+// and goes no further: the next handler and the entry's state do not depend on
+// it. A nil fn is no listener.
+func (m *Manager) handler(fn func(Resolution)) func(event) {
 	if fn == nil {
-		return func() {}
+		return nil
 	}
-	h := &handler{fn: fn}
-	m.mu.Lock()
-	m.removed = append(m.removed, h)
-	m.mu.Unlock()
-	return func() {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		m.removed = slices.DeleteFunc(m.removed, func(x *handler) bool { return x == h })
+	return func(ev event) {
+		defer func() {
+			if r := recover(); r != nil {
+				m.log.Log(m.life, ev.level, "binding.handler.failed",
+					append([]any{slog.String("reason", ev.reason), slog.String("kind", ev.res.Kind.String()), slog.Any("panic", r)}, m.entryAttrs(ev.item)...)...)
+			}
+		}()
+		fn(ev.res)
 	}
 }
 
 // Established returns the established bindings, by source endpoint and
 // entry key.
 func (m *Manager) Established() []Resolution {
-	m.stateMu.Lock()
-	defer m.stateMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	var out []Resolution
 	for _, endpoint := range slices.Sorted(m.table.sources.Keys()) {
 		s, _ := m.table.sources.Get(endpoint)
@@ -558,16 +552,14 @@ func (m *Manager) Close() {
 	m.attached = map[datatype.EndpointNumber]attachment{}
 	// The disposal is the last work: post refuses everything from here on.
 	m.queue = append(m.queue, func() {
-		m.stateMu.Lock()
+		m.mu.Lock()
 		eps := slices.Sorted(m.table.sources.Keys())
-		m.stateMu.Unlock()
+		m.mu.Unlock()
 		for _, ep := range eps {
 			m.disposeServer(ep)
 		}
-		m.stateMu.Lock()
-		m.table.sources.Clear()
-		m.stateMu.Unlock()
 		m.mu.Lock()
+		m.table.sources.Clear()
 		m.closed = true
 		m.mu.Unlock()
 		m.cancel()

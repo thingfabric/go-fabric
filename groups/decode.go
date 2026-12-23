@@ -248,7 +248,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 	}
 	// With no candidate that opened it, the group id is the plain
 	// header's, without a fabric; behind privacy there is none
-	// (GroupSession.ts:454-456).
+	// (GroupSession.ts:455-457).
 	if !rejected.HasGroupID && !privacy {
 		if hdr, _, err := message.UnmarshalHeader(datagram); err == nil && hdr.DestSize == message.DestGroup {
 			rejected.GroupID, rejected.HasGroupID = datatype.GroupID(hdr.DestGroupID), true

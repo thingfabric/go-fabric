@@ -250,7 +250,7 @@ func TestCodecParity_OctetString(t *testing.T) {
 }
 
 // TestCodecParity_OctetString_Decode locks decoding of 10 02 0001 → {0x00, 0x01}.
-// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:158 (TlvByteString decode)
+// Mirrors matter.js packages/types/test/tlv/TlvStringTest.ts:158-162 (TlvByteString decode)
 func TestCodecParity_OctetString_Decode(t *testing.T) {
 	t.Parallel()
 	dec := NewDecoder(hexBytes(t, "10020001"))

@@ -89,8 +89,8 @@ type scRouter struct {
 	// byte-identical Sigma2 bytes — but `sendReply` still fires for
 	// every invocation, putting 5 Sigma2 datagrams on the wire. Apple
 	// processes the first, advances to AwaitingStatusReport, sends
-	// Sigma3, and then receives our late Sigma2 copies in state 3 with
-	// `CASESession.cpp:2507: CHIP Error 0x0000002A: Invalid message
+	// Sigma3, and then receives our late Sigma2 copies in state 3, where
+	// its CASESession.cpp logs `CHIP Error 0x0000002A: Invalid message
 	// type` → commissioning aborts with "General error: 42".
 	//
 	// This map gates `sendReply` in the SC-router's Sigma1 branch: the

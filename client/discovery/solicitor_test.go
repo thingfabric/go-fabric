@@ -89,7 +89,7 @@ func TestSolicitor_DiscoverRunsOneScheduleForAllCallers(t *testing.T) {
 	go func() { done2 <- s.Discover(ctx2, d) }()
 	waitFor(t, func() bool {
 		joined := false
-		inTurn(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
+		inTurn(t, n, func() { joined = s.discovering[name].callers == 2 })
 		return joined
 	})
 	if got := len(conn.queries(t)); got != 1 {

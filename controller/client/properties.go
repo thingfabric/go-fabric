@@ -56,14 +56,27 @@ type Properties struct {
 // at effbe2151).
 func (p Properties) Medium() peer.Medium {
 	m := peer.Medium{
-		SupportsThread: p.SupportsThread, SupportsWifi: p.SupportsWifi, SupportsEthernet: p.SupportsEthernet,
+		Thread:              networkInterface(p.SupportsThread, p.ThreadActive),
+		WiFi:                networkInterface(p.SupportsWifi, p.WifiActive),
+		Ethernet:            networkInterface(p.SupportsEthernet, p.EthernetActive),
 		RootEndpointServers: len(p.RootEndpointServerList),
-		ThreadActive:        p.ThreadActive, WifiActive: p.WifiActive, EthernetActive: p.EthernetActive,
 	}
 	if p.ThreadChannel != nil {
 		m.ThreadChannel = *p.ThreadChannel
 	}
 	return m
+}
+
+func networkInterface(supported bool, active *bool) peer.NetworkInterface {
+	ni := peer.NetworkInterface{Supported: supported}
+	switch {
+	case active == nil:
+	case *active:
+		ni.Link = peer.LinkUp
+	default:
+		ni.Link = peer.LinkDown
+	}
+	return ni
 }
 
 // Cluster and attribute ids the properties read: the generated
@@ -338,11 +351,8 @@ const (
 // in whole seconds. No ceiling is above 65535 s. Mirrors matter.js
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor
 // (PhysicalDeviceProperties.ts:77-177 at effbe2151).
-func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func() float64, log *slog.Logger) (floor, ceiling time.Duration) {
-	hasFloor := reqFloor != nil
-	if hasFloor {
-		floor = *reqFloor
-	}
+func intervalBounds(p Properties, reqFloor, reqCeiling peer.Setting[time.Duration], rand func() float64, log *slog.Logger) (floor, ceiling time.Duration) {
+	floor, hasFloor := reqFloor.Get()
 	if p.IntermittentlyConnected && (!hasFloor || floor != floorICD) {
 		if hasFloor {
 			log.Info("matter.controller.client.icd_floor", slog.Duration("floor", floorICD))
@@ -377,11 +387,8 @@ func intervalBounds(p Properties, reqFloor, reqCeiling *time.Duration, rand func
 	if isICDCeiling {
 		def = min(*p.IdleModeDuration, maxCeiling)
 	}
-	explicit := reqCeiling != nil
-	ceiling = def
-	if explicit {
-		ceiling = *reqCeiling
-	}
+	ceiling = reqCeiling.Or(def)
+	_, explicit := reqCeiling.Get()
 	if !isICDCeiling && ceiling < def {
 		log.Debug("matter.controller.client.ceiling_below_default", slog.Duration("ideal", def), slog.Duration("ceiling", ceiling))
 	}

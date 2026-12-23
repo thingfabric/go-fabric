@@ -309,6 +309,53 @@ func TestHandlerPanic(t *testing.T) {
 	}
 }
 
+// TestHandlerRegistrations: the handlers run in the order they registered; one
+// stopped by another during an event still hears that event and none after it;
+// each stop ends its own registration, also when called again; a nil handler is
+// none, so entries stay dormant beside it.
+func TestHandlerRegistrations(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.m.OnEstablished(nil)()
+	h.m.OnRemoved(nil)()
+	// Entries of this node's own, established at once.
+	own := func(endpoint datatype.EndpointNumber, cluster *datatype.ClusterID) bindingdef.TargetStruct {
+		return bindingdef.TargetStruct{FabricIndex: 1, Node: new(datatype.NodeID(100)), Endpoint: &endpoint, Cluster: cluster}
+	}
+	h.m.Register(1, own(2, nil))
+	h.flush()
+
+	// The handlers run on the worker; flush orders them before the reads.
+	var heard []string
+	var stopSecond func()
+	hear := func(name string) func(Resolution) {
+		return func(Resolution) { heard = append(heard, name) }
+	}
+	stopFirst := h.m.OnEstablished(func(r Resolution) {
+		hear("first")(r)
+		if stopSecond != nil {
+			stopSecond()
+		}
+	})
+	h.flush()
+	if !slices.Equal(heard, []string{"first"}) {
+		t.Fatalf("the first handler woke %q", heard)
+	}
+	stopSecond = h.m.OnEstablished(hear("second"))
+	h.m.OnEstablished(hear("third"))
+	for _, e := range []bindingdef.TargetStruct{own(2, new(datatype.ClusterID(0x0006))), own(1, nil)} {
+		h.m.Register(1, e)
+		h.flush()
+	}
+	stopFirst()
+	stopFirst()
+	h.m.Register(1, own(1, new(datatype.ClusterID(0x0003))))
+	h.flush()
+	if want := []string{"first", "first", "second", "third", "first", "third", "third"}; !slices.Equal(heard, want) {
+		t.Fatalf("heard %q, want %q", heard, want)
+	}
+}
+
 // TestAttachDetachClose: an attached Binding server's entries are
 // registered at once and on every write; a write that removes an entry
 // emits removed; Detach and Close emit removed for every live binding

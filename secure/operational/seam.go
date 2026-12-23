@@ -28,5 +28,12 @@ func openAt(m *Manager, id datatype.SessionID, initiator bool, fabricIndex datat
 	if m == nil {
 		return nil, errSeamManager
 	}
-	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, initiator, false, nil, nil)
+	e, err := m.caseEntry(CASESession{
+		FabricIndex: fabricIndex, LocalNodeID: localNodeID,
+		PeerNodeID: peerNodeID, PeerCATs: peerCATs, PeerSessionID: peerSessionID, Keys: keys,
+	}, initiator)
+	if err != nil {
+		return nil, err
+	}
+	return m.install(e, id, nil)
 }

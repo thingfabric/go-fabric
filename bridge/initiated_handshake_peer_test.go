@@ -76,8 +76,7 @@ func responderDatagram(counter datatype.MessageCounter, destNodeID datatype.Node
 // node opens is answered by the responder it addressed — a message on its
 // exchange id that names another initiator belongs to another unsecured
 // session and does not reach it. matter.js finds the unsecured session of
-// a response by the destination node id it carries, "Responses include our
-// ephemeral initiator nodeId as destNodeId"
+// a response by the destination node id it carries
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151),
 // and the exchange inside that session (:397-400); the responder side has
 // the same rule ([HandshakeKey], review II R2-P3-lan-dev-01).

@@ -1018,7 +1018,7 @@ func (b *Bridge) reportTarget(sub *subscription.Subscription) (target subTarget,
 // at effbe2151: an update is read as the remote actor of the exchange it opens on
 // the subscription's session.
 func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
-	s = b.describedSubject(target.sessionID, target.subject.FabricFiltered, target.src)
+	s = b.sessionSubjectOn(target.sessionID, target.subject.FabricFiltered, target.src)
 	switch subscriber := target.subject; {
 	case s.AuthMode != subscriber.AuthMode || !s.IsPeer():
 		return contract.Subject{}, false
@@ -1035,7 +1035,7 @@ func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
 // server-initiated exchange: the next value of a 16-bit counter that New
 // seeds at random and that wraps past 0xFFFF to 0. Mirrors matter.js
 // ExchangeCounter.getIncrementedCounter
-// (packages/protocol/src/protocol/ExchangeManager.ts:794-808) and
+// (packages/protocol/src/protocol/ExchangeManager.ts:803-817) and
 // connectedhomeip src/messaging/ExchangeMgr.cpp:67, :128
 // (`mNextExchangeId++` on a uint16). The exchange id is a full 16-bit
 // field; the Initiator flag is a separate bit of the exchange flags.
@@ -1289,7 +1289,7 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 		return 0, ErrUnsolicitedListenerMissing
 	}
 	// Over a reliable connection MRP is off: no R flag, no piggybacked
-	// acknowledgement (matter.js MessageExchange.ts:665, :685-691).
+	// acknowledgement (matter.js MessageExchange.ts:706, :685-691).
 	usesMRP := routeUsesMRP(dest)
 
 	// sendUnsolicitedIM is the low-level primitive that ships an IM

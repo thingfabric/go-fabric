@@ -449,7 +449,7 @@ func TestParseCRLIndirect(t *testing.T) {
 	if err != nil || r.unsupportedCriticalExtension != "" {
 		t.Fatalf("parse %v %q", err, r.unsupportedCriticalExtension)
 	}
-	if _, ok := r.serials["01"]; !ok || len(r.serials) != 1 {
+	if !r.serials.has([]byte{1}) || len(r.serials) != 1 {
 		t.Fatalf("serials %v, want 01 alone", r.serials)
 	}
 	r, _ = parseCRL(mk(false), pki.pai.cert.RawSubject)

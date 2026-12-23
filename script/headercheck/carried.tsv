@@ -1,13 +1,1 @@
 # path	source	source file
-bridge/handshake_retransmit_parity_matterjs_test.go	matter.js	packages/protocol/src/session/case/CaseServer.ts
-bridge/ota_provider_link.go	matter.js	packages/protocol/src/protocol/MessageExchange.ts
-bridge/outbound_reliable_unsecured_bound_test.go	matter.js	packages/protocol/src/session/SessionIntervals.ts
-bridge/receive.go	matter.js	packages/protocol/src/protocol/ExchangeManager.ts
-bridge/reply.go	matter.js	packages/protocol/src/session/NodeSession.ts
-bridge/subscribe_wiring.go	matter.js	packages/node/src/behaviors/power-source/PowerSourceServer.ts
-bridge/subscription_reestablish.go	matter.js	packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
-bridge/supersession.go	matter.js	packages/node/src/node/server/ServerSubscription.ts
-node/client.go	matter.js	packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts
-node/ota_provider.go	matter.js	packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
-node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts
-node/surface_stability.go	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts

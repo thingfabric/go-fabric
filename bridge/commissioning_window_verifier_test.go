@@ -43,7 +43,7 @@ func (a *fakeAcceptor) Opened(generation uint64) { a.window = generation }
 func (a *fakeAcceptor) Close() { a.closes++ }
 
 // newTestVerifier returns a dummy 97-byte Matter PAKE passcode verifier
-// (w0 || L per Matter §3.10.5). CommissioningWindow.OpenWindow does not
+// (w0 || L, Matter §3.10). CommissioningWindow.OpenWindow does not
 // length-validate the verifier itself — that is its acceptor source's job — so any non-empty byte slice exercises the wiring
 // path under test here.
 func newTestVerifier() []byte {
@@ -65,7 +65,7 @@ func TestWindowAsksForItsAcceptor(t *testing.T) {
 	w.SetPaseAcceptorSource(src)
 	enhanced := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, PAKEPasscodeVerifier: newTestVerifier(), Iterations: 1000, Salt: newTestSalt()}
 	basic := enhanced
-	basic.IsBasicWindow = true
+	basic.Kind = core.WindowKindBasic
 	for i, step := range []struct {
 		open     func() error
 		own      bool
@@ -136,25 +136,23 @@ func TestRefusedAcceptorLeavesTheOpenWindow(t *testing.T) {
 // TestEnhancedWindowIsNotJointFabricUnlessAsked holds which window reports
 // IsJointFabric (the CM=3 advertisement) (R2-P6-wire-0808): an enhanced
 // window with a verifier is joint only when the opener asks for it, and a
-// basic window never is, asked or not.
+// basic window never is.
 func TestEnhancedWindowIsNotJointFabricUnlessAsked(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name  string
-		basic bool
-		joint bool
-		want  bool
+		name string
+		kind core.WindowKind
+		want bool
 	}{
-		{name: "enhanced, not asked", joint: false, want: false},
-		{name: "enhanced, asked", joint: true, want: true},
-		{name: "basic, asked", basic: true, joint: true, want: false},
-		{name: "basic, not asked", basic: true, joint: false, want: false},
+		{name: "enhanced", kind: core.WindowKindEnhanced, want: false},
+		{name: "joint", kind: core.WindowKindJointFabric, want: true},
+		{name: "basic", kind: core.WindowKindBasic, want: false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := bridge.NewDisarmedWindowForTest()
-			p := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, IsBasicWindow: c.basic, JointFabric: c.joint}
-			if !c.basic {
+			p := core.OpenWindowParams{CommissioningTimeoutSeconds: 600, Kind: c.kind}
+			if c.kind != core.WindowKindBasic {
 				p.PAKEPasscodeVerifier, p.Iterations, p.Salt = newTestVerifier(), 1000, newTestSalt()
 			}
 			if err := w.OpenWindow(context.Background(), p); err != nil {

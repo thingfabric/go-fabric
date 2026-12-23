@@ -15,8 +15,8 @@ Read first: [ADR 0018](../../docs/adr/0018-device-layer-and-node-facade.md)
 matter.js `packages/node/src/behaviors/on-off/OnOffServer.ts` (345 lines,
 HEAD `4633bfd7`; cite the lines you read):
 - `OnOffBaseServer extends OnOffBehavior.with(Lighting)` (:17, :30); the
-  OffOnly and Lighting features are "automatically supported because the
-  commands are disabled by conformance" (:26).
+  OffOnly and Lighting features need no code, since
+  conformance removes their commands (:26).
 - `initialize` (:33-68): StartUpOnOff applied at boot unless the boot
   reason is SoftwareUpdateCompleted (:36-47: Toggle inverts, On / Off set);
   `onTime$Changed` / `offWaitTime$Changed` stop the held timers (:56-57,

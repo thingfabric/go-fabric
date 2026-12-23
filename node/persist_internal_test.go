@@ -17,6 +17,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -159,7 +160,7 @@ func TestRingLogs(t *testing.T) {
 	t.Parallel()
 	ring := diagevent.NewRing(4)
 	r := ringLogs{ring}
-	if b, _ := r.Logs(context.Background(), mattercore.IntentCrashLogs); b != nil {
+	if b, _ := r.Logs(context.Background(), diaglogsdef.IntentCrashLogs); b != nil {
 		t.Errorf("crash logs %q", b)
 	}
 	if b, _ := r.Logs(context.Background(), 0); !strings.Contains(string(b), "no diagnostic events") {
@@ -188,7 +189,7 @@ func TestRingLogsCarryNoPeerDetail(t *testing.T) {
 	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "A controller closed its secure session with the bridge.", Detail: map[string]string{"peer": addr, "session_id": "4711"}})
 	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "A commissioner tried to pair.", Detail: map[string]string{"peer": addr}})
 	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "Pairing was locked.", Detail: map[string]string{"max_errors": "20", "lockout_duration": "1m0s"}})
-	b, err := r.Logs(context.Background(), mattercore.IntentEndUserSupport)
+	b, err := r.Logs(context.Background(), diaglogsdef.IntentEndUserSupport)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestRingLogsServeTheAccessingFabricsOwnSessions(t *testing.T) {
 	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindSession, Message: "closed", Detail: map[string]string{"peer": other, "session_id": "22", "fabric_index": "2"}})
 	ring.Record(context.Background(), diagevent.Event{Kind: diagevent.KindPairing, Message: "busy", Detail: map[string]string{"peer": pase}})
 	read := func(ctx context.Context) string {
-		b, err := r.Logs(ctx, mattercore.IntentEndUserSupport)
+		b, err := r.Logs(ctx, diaglogsdef.IntentEndUserSupport)
 		if err != nil {
 			t.Fatal(err)
 		}

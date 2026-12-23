@@ -31,7 +31,7 @@ func TestNewManager_SeedsRandomInitialSessionID(t *testing.T) {
 	t.Parallel()
 	seen := make(map[uint16]bool)
 	for range 64 {
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		if m.nextID == 0 || m.nextID > 0xFFFE {
 			t.Fatalf("NewManager nextID = %d, want in [1, 0xFFFE]", m.nextID)
 		}

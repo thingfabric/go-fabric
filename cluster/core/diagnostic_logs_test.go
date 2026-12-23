@@ -118,7 +118,7 @@ type fakeLogProvider struct {
 	err     error
 }
 
-func (f *fakeLogProvider) Logs(_ context.Context, _ uint8) ([]byte, error) {
+func (f *fakeLogProvider) Logs(_ context.Context, _ diaglogsdef.IntentEnum) ([]byte, error) {
 	return f.payload, f.err
 }
 

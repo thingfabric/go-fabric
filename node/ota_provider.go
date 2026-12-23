@@ -46,10 +46,11 @@ type OTAProviderConfig struct {
 	// matter.js's default, Consent is asked. With a Manager it fails
 	// [New]: the manager decides the delegation.
 	DelegateConsentToRequestor bool
-	// ApplyDelay is how long a requestor allowed to apply an update waits
-	// before it applies, in whole seconds rounded up and at most a day
+	// ApplyDelay is the DelayedActionTime of an ApplyUpdateResponse that
+	// says Proceed: a part of a second counts as one, a longer time than a
+	// day as a day; zero is none
 	// (mattercore.OTAProviderConfig.ApplyDelay, matter.js
-	// State.applyDelay); zero applies at once.
+	// State.applyDelay).
 	ApplyDelay time.Duration
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers.
@@ -132,7 +133,7 @@ func (n *Node) buildOTAProvider() error {
 		// whichever manager runs.
 		OnAttemptStatus: func(ctx context.Context, peer OTAPeer, status OTAUpdateStatus, version uint32) {
 			if rec := n.otaRec; rec != nil {
-				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status.String(), version)
+				rec.prov.Status(diagrecord.OTAKey{Fabric: uint8(peer.FabricIndex), Node: uint64(peer.NodeID)}, status, version)
 			}
 			n.otaStatusListeners.Emit(n.logger, observerPanic, "ota_provider_status", otaProviderStatus{ctx, peer, status, version})
 		},

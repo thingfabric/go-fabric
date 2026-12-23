@@ -19,7 +19,7 @@ import (
 // identifier's: the responder matches a Sigma1 against every key of key
 // set 0 (Fabric.ts:403-408 destinationIdsFor), the initiator uses the
 // second-newest of three, else the only one (KeySets.ts:113-121
-// currentKeyForId, §4.14.2.6.1). The Go manager holds it apart from the
+// currentKeyForId). The Go manager holds it apart from the
 // operational key sets, as fabricGroups.ipk.
 
 // ipkKeys is matter.js KeySets.allKeysForId(0): the operational keys of
@@ -38,8 +38,8 @@ func (f *fabricGroups) ipkKeys() [][]byte {
 
 // currentIPK is matter.js KeySets.currentKeyForId(0): the key with the
 // second-newest EpochStartTime when the set holds three, else the first
-// — the originator's key for the destination identifier (§4.14.2.6.1;
-// KeySets.ts:113-121, `operationalKeys.length > 2 ? [1] : [0]`), without
+// — the originator's key for the destination identifier
+// (KeySets.ts:113-121, `operationalKeys.length > 2 ? [1] : [0]`), without
 // the start-time filter of the other key sets. Called with m.mu held.
 func (f *fabricGroups) currentIPK() ([]byte, error) {
 	keys := f.ipkKeys()

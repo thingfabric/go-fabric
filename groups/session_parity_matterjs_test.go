@@ -61,7 +61,7 @@ func secureSessionGroupFabric(t *testing.T) (*Manager, *memStore, *fakeTransport
 }
 
 // secureSessionGroupEncode is GroupSession.encode for the test's message
-// (SecureSessionTest.ts:287-312): counter, source node id, group 2, P flag
+// (SecureSessionTest.ts:289-326): counter, source node id, group 2, P flag
 // as given, an initiator payload header with exchange 0x1234, protocol 1,
 // opcode 5, and the payload 00112233.
 func secureSessionGroupEncode(t *testing.T, s *Sender, counter datatype.MessageCounter, source uint64, privacy bool) []byte {
@@ -109,8 +109,8 @@ func secureSessionUnmap(t *testing.T, m *Manager, st *memStore) {
 // secureSessionWantNoCandidate asserts the failure of a message whose
 // key set GroupKeyMap maps to nothing: the key set is never tried, so
 // there is no candidate fabric, and the group is the plain header's id
-// without a fabric — none behind privacy (SecureSessionTest.ts:453-458,
-// :510-515 at effbe2151).
+// without a fabric — none behind privacy (SecureSessionTest.ts:454-458,
+// :511-515 at effbe2151).
 func secureSessionWantNoCandidate(t *testing.T, err error, group datatype.GroupID, hasGroup bool) {
 	t.Helper()
 	var rejected *DecodeError

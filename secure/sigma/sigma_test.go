@@ -520,6 +520,15 @@ func (m *multiFabricResolver) ResolveSigma1Destination(dest [32]byte, rnd [Rando
 	return nil, nil, false
 }
 
+func (m *multiFabricResolver) ResolveFabricIndex(index datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
+	for _, id := range m.identities {
+		if id.FabricIndex == index {
+			return id, m.verifier, true
+		}
+	}
+	return nil, nil, false
+}
+
 func (*multiFabricResolver) CommitResolution() {}
 
 // TestResponder_MultiFabric_PicksByDestinationID asserts the resolver
@@ -573,7 +582,7 @@ func TestResponder_MultiFabric_PicksByDestinationID(t *testing.T) {
 	if _, err := sigma2Of(respWrongDefault.ProcessSigma1(sigma1A)); err != nil {
 		t.Fatalf("ProcessSigma1: %v", err)
 	}
-	fIdx, nodeID, ok := respWrongDefault.SessionIdentity()
+	fIdx, nodeID, ok := respWrongDefault.identityForTest()
 	if !ok {
 		t.Fatal("SessionIdentity ok=false after ProcessSigma1")
 	}

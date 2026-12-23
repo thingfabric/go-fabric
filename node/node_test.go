@@ -838,7 +838,7 @@ func TestAggregatorAfterStop(t *testing.T) {
 // mapping (matter.js's Node.js platform types every interface Ethernet
 // unless configured, NodeJsNetwork.ts:195-202) — and IsOperational holds
 // for the interfaces the node's advertiser is restricted to, every
-// interface without a restriction (:496-503). Read over the host's own
+// interface without a restriction (GeneralDiagnosticsServer.ts:496-503). Read over the host's own
 // interfaces.
 func TestNetworkInterfacesFollowTheRootNetworkAndTheAdvertiser(t *testing.T) {
 	t.Parallel()

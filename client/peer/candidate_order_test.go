@@ -23,10 +23,10 @@ import (
 func marked(c *connection) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.fallback == nil {
+	if c.candidates.fallback() == nil {
 		return ""
 	}
-	return c.fallback.String()
+	return c.candidates.fallback().String()
 }
 
 // started waits until the process attempts addr and returns the attempt.
@@ -304,7 +304,7 @@ func TestConnectionTwoInterfacesTwoAddresses(t *testing.T) {
 		if c.keptAsFallbackLocked(other, false) {
 			t.Error("the address on another interface counts as the operational one")
 		}
-		if advertised([]discovery.Address{other}, c.fallback.AddrPort()) {
+		if advertised([]discovery.Address{other}, c.candidates.fallback().AddrPort()) {
 			t.Error("the address on another interface advertises the operational one")
 		}
 	})

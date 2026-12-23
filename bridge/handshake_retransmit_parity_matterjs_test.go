@@ -30,10 +30,11 @@ func firstWaitRange(base time.Duration) (lo, hi time.Duration) {
 // The responder's Sigma2 retransmits at the initiator's stated active
 // interval: matter.js creates the responder's unsecured session with the
 // peer active (UnsecuredSession.ts:36 `setActiveTimestamp:
-// !isInitiator`), adopts the Sigma1 initiatorSessionParams before Sigma2
-// once Sigma1 names a local fabric or its resume MIC verified
-// (CaseServer.ts #adoptPeerTimingParameters :145-155, the params stored
-// from Sigma1 at :419, called at :181 and :247), as the bridge does in
+// !isInitiator`), and paces Sigma2 by the initiatorSessionParams of a Sigma1
+// it accepted — a resumption it can prove, or a fabric it is on
+// (packages/protocol/src/session/case/CaseServer.ts:145-155,
+// #adoptPeerTimingParameters, called at CaseServer.ts:181 and
+// CaseServer.ts:247) —, as the bridge does in
 // processSigma1 (bridge/handlers.go), and retransmissionIntervalOf picks
 // activeInterval for an active peer (MRP.ts:181, all at effbe2151). An initiator that
 // states none still counts active, so the spec default active interval

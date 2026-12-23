@@ -77,7 +77,7 @@ type Certificate struct {
 	PublicKeyAlgorithm uint64
 	EllipticCurveID    uint64
 	PublicKey          []byte // 65-byte uncompressed P-256
-	Extensions         CertificateExtensions
+	Extensions         Extensions
 	Signature          []byte // 64-byte r||s
 	Raw                []byte // full TLV bytes (for chain hashing)
 	// TBSDER is the X.509 TBSCertificate as [DecodeDER] read it, nil for a
@@ -85,50 +85,6 @@ type Certificate struct {
 	// signature of a DER certificate verifies over the bytes its issuer
 	// signed (matter.js Certificate.ts:187-190 asUnsignedDer).
 	TBSDER []byte
-}
-
-// CertificateExtensions captures the Matter-cert extension structure
-// (Matter §6.5.11). All fields are optional; presence is tracked via
-// the Has* booleans because zero-valued slices and IDs are legitimate
-// for real-world certs (e.g. KeyUsage = 0 is technically encodable).
-//
-// Field layout in the TLV List at top-level tag 10:
-//
-//	[1] basic-constraints   STRUCT { [1] is-ca BOOL, [2] path-len UINT8? }
-//	[2] key-usage           UINT16 (RFC-5280 KeyUsage bitmap)
-//	[3] extended-key-usage  ARRAY of UINT8 (1=serverAuth, 2=clientAuth, …)
-//	[4] subject-key-id      OCTET STRING (20 bytes, SHA-1-derived)
-//	[5] authority-key-id    OCTET STRING (20 bytes, SHA-1-derived)
-//	[6] future-extension    OCTET STRING (raw DER, 0+ instances)
-//
-// X.509 DER reconstruction (used by signature verification per
-// matter.js Certificate.verifyChain) requires every extension to ride
-// in the rebuilt TBS in the SAME order they appeared in the source TLV;
-// Order carries that sequence.
-type CertificateExtensions struct {
-	HasBasicConstraints        bool
-	BasicConstraintsIsCA       bool
-	BasicConstraintsHasPathLen bool
-	BasicConstraintsPathLen    uint8
-	HasKeyUsage                bool
-	KeyUsage                   uint16
-	HasExtendedKeyUsage        bool
-	ExtendedKeyUsage           []uint8
-	HasSubjectKeyID            bool
-	SubjectKeyID               []byte // 20 bytes
-	HasAuthorityKeyID          bool
-	AuthorityKeyID             []byte // 20 bytes
-	FutureExtensions           [][]byte
-	// Order records the extension tags in their original TLV arrival
-	// sequence, one entry per extension (tag 6 repeats once per future
-	// extension). TBSToDER emits the X.509 extension list in this
-	// order: matter.js's extensionsToAsn1 (Certificate.ts:199) iterates
-	// Object.entries(extensions), whose insertion order is the wire
-	// order TlvObject.decodeTlvInternalValue assigned the fields in.
-	// Amazon's and SmartThings' commissioner certificates carry
-	// basic-constraints, subject-key-id, key-usage, authority-key-id —
-	// not tag order — and a fixed order fails their signatures.
-	Order []uint8
 }
 
 // IsRoot reports whether the cert's Subject identifies a Root CA.
@@ -430,9 +386,8 @@ func validateMandatory(c *Certificate) error {
 	if n := len(c.Signature); n != 64 {
 		return fmt.Errorf("%w: signature length=%d (want 64)", ErrMalformed, n)
 	}
-	if ext := c.Extensions; !ext.HasBasicConstraints || !ext.HasKeyUsage || !ext.HasSubjectKeyID || !ext.HasAuthorityKeyID {
-		return fmt.Errorf("%w: a mandatory extension is missing (basicConstraints=%t, keyUsage=%t, subjectKeyId=%t, authorityKeyId=%t)",
-			ErrMalformed, ext.HasBasicConstraints, ext.HasKeyUsage, ext.HasSubjectKeyID, ext.HasAuthorityKeyID)
+	if err := c.Extensions.missing(); err != nil {
+		return err
 	}
 	if c.NotAfter != 0 && c.NotAfter <= c.NotBefore {
 		return fmt.Errorf("%w: NotAfter (%d) <= NotBefore (%d)", ErrMalformed, c.NotAfter, c.NotBefore)
@@ -445,198 +400,3 @@ func validateMandatory(c *Certificate) error {
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:47-48
 // at effbe2151).
 const keyIDSize = 20
-
-// Extension TLV tags inside the [tagExtensions] List per Matter
-// §6.5.11. Tag 6 (future-extension) is repeatable; the others are
-// each at most once.
-const (
-	extTagBasicConstraints uint8 = 1
-	extTagKeyUsage         uint8 = 2
-	extTagExtendedKeyUsage uint8 = 3
-	extTagSubjectKeyID     uint8 = 4
-	extTagAuthorityKeyID   uint8 = 5
-	extTagFutureExtension  uint8 = 6
-	extBCInnerTagIsCa      uint8 = 1
-	extBCInnerTagPathLen   uint8 = 2
-)
-
-// decodeExtensions reads the children of the top-level Extensions
-// container (the container marker has already been consumed by the
-// outer [Decode] loop). Each member is read at its own type — basic
-// constraints a structure, extended key usage an array of 8-bit values,
-// key usage a 16-bit value, the key ids and a future extension octet
-// strings — and every extension but a future one occurs at most once
-// (R2-P6-wire-0103). Mirrors matter.js's extensions schema
-// (packages/protocol/src/certificate/kinds/definitions/operational.ts:37-50
-// at effbe2151): basic constraints a TlvObject (:38-44), isCA a TlvBoolean
-// (:41; packages/types/src/tlv/TlvBoolean.ts:22-23), the extended key
-// usage a TlvArray(TlvUInt8) (definitions/operational.ts:46; TlvArray.ts:73-74), a member given
-// twice refused in an order-preserving list (TlvObject.ts:230-232), the
-// future extension a repeated field (definitions/operational.ts:49).
-func decodeExtensions(d *tlv.Decoder) (CertificateExtensions, error) {
-	var ext CertificateExtensions
-	var seen uint8 // bit n: extension n (1..5) already read
-	for {
-		el, err := d.Next()
-		if err != nil {
-			return ext, fmt.Errorf("%w: extension child: %w", ErrTruncated, err)
-		}
-		if el.IsEndContainer {
-			break
-		}
-		if el.Tag.Kind != tlv.TagKindContext {
-			return ext, fmt.Errorf("%w: extension entry with non-context tag", ErrMalformed)
-		}
-		tag := uint8(el.Tag.Number & 0xFF)
-		if tag >= extTagBasicConstraints && tag < extTagFutureExtension {
-			if seen&(1<<tag) != 0 {
-				return ext, fmt.Errorf("%w: extension %d repeated", ErrMalformed, tag)
-			}
-			seen |= 1 << tag
-		}
-		if tag >= extTagBasicConstraints && tag <= extTagFutureExtension {
-			ext.Order = append(ext.Order, tag)
-		}
-		if err := decodeExtension(d, el, tag, &ext); err != nil {
-			return ext, err
-		}
-	}
-	return ext, nil
-}
-
-// decodeExtension reads one member of the extensions list, el with its
-// context tag, into ext.
-func decodeExtension(d *tlv.Decoder, el tlv.Element, tag uint8, ext *CertificateExtensions) error {
-	switch tag {
-	case extTagBasicConstraints:
-		if el.Type != tlv.TypeStructure {
-			return fmt.Errorf("%w: basic-constraints not a structure (type 0x%02X)", ErrMalformed, el.Type)
-		}
-		if err := decodeBasicConstraints(d, ext); err != nil {
-			return fmt.Errorf("basic-constraints: %w", err)
-		}
-	case extTagKeyUsage:
-		v, err := uintField(el, 16, "key-usage")
-		if err != nil {
-			return err
-		}
-		ext.KeyUsage = uint16(v) //nolint:gosec // G115: uintField bounded v to 16 bits
-		ext.HasKeyUsage = true
-	case extTagExtendedKeyUsage:
-		if el.Type != tlv.TypeArray {
-			return fmt.Errorf("%w: extended-key-usage not an array (type 0x%02X)", ErrMalformed, el.Type)
-		}
-		eku, err := decodeUint8Array(d)
-		if err != nil {
-			return fmt.Errorf("extended-key-usage: %w", err)
-		}
-		ext.ExtendedKeyUsage = eku
-		ext.HasExtendedKeyUsage = true
-	case extTagSubjectKeyID:
-		v, err := octetsField(el, "subject-key-id")
-		if err != nil {
-			return err
-		}
-		if len(v) != keyIDSize {
-			return fmt.Errorf("%w: subject-key-id of %d bytes, want %d", ErrMalformed, len(v), keyIDSize)
-		}
-		ext.SubjectKeyID = v
-		ext.HasSubjectKeyID = true
-	case extTagAuthorityKeyID:
-		v, err := octetsField(el, "authority-key-id")
-		if err != nil {
-			return err
-		}
-		if len(v) != keyIDSize {
-			return fmt.Errorf("%w: authority-key-id of %d bytes, want %d", ErrMalformed, len(v), keyIDSize)
-		}
-		ext.AuthorityKeyID = v
-		ext.HasAuthorityKeyID = true
-	case extTagFutureExtension:
-		v, err := octetsField(el, "future-extension")
-		if err != nil {
-			return err
-		}
-		ext.FutureExtensions = append(ext.FutureExtensions, v)
-	default:
-		if el.IsContainer {
-			if err := skipContainer(d); err != nil {
-				return fmt.Errorf("unknown extension container tag %d: %w", tag, err)
-			}
-		}
-	}
-
-	return nil
-}
-
-// decodeBasicConstraints reads the inner struct (consumed marker) of
-// the basic-constraints extension.
-func decodeBasicConstraints(d *tlv.Decoder, ext *CertificateExtensions) error {
-	ext.HasBasicConstraints = true
-	seenIsCA := false
-	for {
-		el, err := d.Next()
-		if err != nil {
-			return fmt.Errorf("%w: bc child: %w", ErrTruncated, err)
-		}
-		if el.IsEndContainer {
-			if !seenIsCA { // written even when false (operational.ts:41 at effbe2151)
-				return fmt.Errorf("%w: basic-constraints: isCA is missing", ErrMalformed)
-			}
-			return nil
-		}
-		if el.Tag.Kind != tlv.TagKindContext {
-			return fmt.Errorf("%w: bc entry with non-context tag", ErrMalformed)
-		}
-		tag := uint8(el.Tag.Number & 0xFF)
-		switch tag {
-		case extBCInnerTagIsCa:
-			if el.Type != tlv.TypeBoolTrue && el.Type != tlv.TypeBoolFalse {
-				return fmt.Errorf("%w: basic-constraints: isCA: TLV type 0x%02X, want a boolean", ErrMalformed, uint8(el.Type))
-			}
-			ext.BasicConstraintsIsCA, seenIsCA = el.Type == tlv.TypeBoolTrue, true
-		case extBCInnerTagPathLen:
-			// pathLen is TlvUInt8 (operational.ts:42 at effbe2151): a wider
-			// value is refused, not cut to its low byte.
-			v, err := uintField(el, 8, "basic-constraints: pathLen")
-			if err != nil {
-				return err
-			}
-			ext.BasicConstraintsPathLen = uint8(v) //nolint:gosec // G115: uintField bounded v to 8 bits
-			ext.BasicConstraintsHasPathLen = true
-		default:
-			if el.IsContainer {
-				if err := skipContainer(d); err != nil {
-					return fmt.Errorf("unknown bc tag %d: %w", tag, err)
-				}
-			}
-		}
-	}
-}
-
-// decodeUint8Array reads a TLV array of UInt elements, returning each
-// as a uint8 (matter spec ExtendedKeyUsage uses 1..6 enum values); an
-// entry of another type or above 8 bits is refused.
-func decodeUint8Array(d *tlv.Decoder) ([]uint8, error) {
-	var out []uint8
-	for {
-		el, err := d.Next()
-		if err != nil {
-			return nil, fmt.Errorf("%w: array child: %w", ErrTruncated, err)
-		}
-		if el.IsEndContainer {
-			return out, nil
-		}
-		// An array's entries are anonymous; one with a tag is refused, as
-		// matter.js refuses it ("Array element tags should be anonymous",
-		// packages/types/src/tlv/TlvArray.ts:78 at effbe2151).
-		if el.Tag.Kind != tlv.TagKindAnonymous {
-			return nil, fmt.Errorf("%w: extended-key-usage entry with a tag", ErrMalformed)
-		}
-		v, err := uintField(el, 8, "extended-key-usage entry")
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, uint8(v)) //nolint:gosec // G115: uintField bounded v to 8 bits
-	}
-}

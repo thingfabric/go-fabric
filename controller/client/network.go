@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -129,24 +130,29 @@ func (n *Node) tellStatuses() (told <-chan struct{}) {
 func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
-	return n.syncAutoSubscribeLocked(ctx, nil)
+	return n.syncToSettings(ctx)
 }
 
-// syncAutoSubscribeLocked is NetworkClient.#syncAutoSubscribe
+// syncToSettings brings the default subscription to what the node's settings
+// ask for (desiredState, NetworkClient.ts:131 at effbe2151). The caller holds
+// subSync.
+func (n *Node) syncToSettings(ctx context.Context) error {
+	n.mu.RLock()
+	desired := n.settings.autoSubscribe && !n.settings.disabled
+	n.mu.RUnlock()
+	return n.syncSubscription(ctx, desired)
+}
+
+// syncSubscription is NetworkClient.#syncAutoSubscribe
 // (NetworkClient.ts:131-238 at effbe2151): a newly commissioned node reads
-// the default subscription's paths once (:143-153, unless NoInitialRead);
-// then, when a subscription is desired and none is held, the default
+// the default subscription's paths once (NetworkClient.ts:143-153, unless
+// NoInitialRead); then, when a subscription is desired and none is held, the default
 // subscription is established, sustained, with the event minimum past the
 // highest event seen and a bootstrap read unless the initial read ran
-// (:164-206); when none is desired the held one ends (:159-162). desire
-// overrides the node's autoSubscribe (desiredState, :131). The caller
-// holds subSync.
-func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error {
+// (NetworkClient.ts:164-206); when none is desired the held one ends
+// (NetworkClient.ts:159-162). The caller holds subSync.
+func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 	n.mu.Lock()
-	desired := n.settings.autoSubscribe && !n.settings.disabled
-	if desire != nil {
-		desired = *desire && !n.settings.disabled
-	}
 	newly := n.newlyCommissioned
 	if n.noInitialRead {
 		n.newlyCommissioned = false
@@ -157,7 +163,7 @@ func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error 
 	didRead := false
 	if newly && !n.noInitialRead {
 		// The newly-commissioned read emits its events and raises the
-		// cursor (NetworkClient.ts:303-308, emitEvents: true). The flag is
+		// cursor (NetworkClient.ts:304-308, emitEvents: true). The flag is
 		// cleared once the read succeeded: a read that failed is made
 		// again, as that read, by the next sync (SetAutoSubscribe,
 		// SetDefaultSubscription, or Stop and Start). A failed read applied
@@ -246,8 +252,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 		return notReplaced(err)
 	}
 	if started {
-		off := false
-		if err := n.syncAutoSubscribeLocked(ctx, &off); err != nil {
+		if err := n.syncSubscription(ctx, false); err != nil {
 			return notReplaced(err)
 		}
 	}
@@ -257,7 +262,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	if !started {
 		return nil
 	}
-	err := n.syncAutoSubscribeLocked(ctx, nil)
+	err := n.syncToSettings(ctx)
 	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
@@ -339,7 +344,7 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	n.adoptMu.Lock()
 	defer n.adoptMu.Unlock()
 	// The deferred report writes and a flush in hand land before a
-	// version is forgotten (DatasourceCache.ts:324-325).
+	// version is forgotten (DatasourceCache.ts:331-332).
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
@@ -439,9 +444,11 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		defer n.mu.RUnlock()
 		return n.defaultSub == d
 	}
+	part := n.icdSustainPart()
 	if !didRead {
-		sustain.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
+		part.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
+	sustainForNode(sustain, part)
 	// Once d is not the node's any more, its callbacks do nothing
 	// (NetworkClient.ts:164-237 at effbe2151).
 	alive := func(ctx context.Context) {
@@ -451,7 +458,6 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		n.noteICDActive()
 		n.queueAlive(ctx, d, true)
 	}
-	n.icdSustainHooks(sustain)
 	sreq.Updated = func(ctx context.Context, _ *Report) error { alive(ctx); return nil }
 	sreq.KeepaliveReceived = alive
 	sreq.Closed = func(ctx context.Context) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
@@ -477,7 +483,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	}
 	// A Stop (or Close) that ran during the initial read leaves the node
 	// stopped: no default subscription is established on it. Mirrors
-	// matter.js NetworkClient.ts:113-131 (each sync re-reads the node's
+	// matter.js NetworkClient.ts:114-132 (each sync re-reads the node's
 	// runtime) (W4-ctlim-09).
 	n.mu.Lock()
 	if !n.started || n.closing {
@@ -754,7 +760,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
 // packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
-func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
+func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing
 	n.mu.RUnlock()
@@ -784,12 +790,12 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 			n.log.Warn("matter.controller.client.event_undecodable", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)), slog.Any("err", err))
 		}
 	}
-	rec := RecordedEvent{EventData: *e, Decoded: value}
+	rec := RecordedEvent{EventData: *e, Decoded: value, live: live}
 	n.events.record(rec)
 	// The registry's own reactions run before the observers (D6 of brief
 	// AL).
 	if r := n.owner; r != nil {
-		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, live) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()
@@ -940,11 +946,16 @@ func (n *Node) Seeded() bool {
 	return n.seeded
 }
 
-// icdSustainHooks gives the default subscription the ICD branches of the
-// sustained subscription (ClientNodeInteraction.ts:174, :178).
-func (n *Node) icdSustainHooks(sustain *interaction.SustainOptions) {
-	if n.icd != nil {
-		sustain.Wakefulness = n.icd.Wakefulness
-		sustain.PeerFed = n.icd.peerFed
+// sustainForNode gives a sustained subscription the node's part in it.
+//
+//nolint:errcheck,forcetypeassert // the seam names the type; a mismatch fails at package start
+var sustainForNode = interactionseam.SustainForNode.(func(*interaction.SustainOptions, interactionseam.SustainNode))
+
+// icdSustainPart is the node's part in the ICD branches of the sustained
+// default subscription (ClientNodeInteraction.ts:174, :178).
+func (n *Node) icdSustainPart() interactionseam.SustainNode {
+	if n.icd == nil {
+		return interactionseam.SustainNode{}
 	}
+	return interactionseam.SustainNode{Wakefulness: n.icd.Wakefulness, PeerFed: n.icd.peerFed}
 }

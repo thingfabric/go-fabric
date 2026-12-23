@@ -121,6 +121,85 @@ type candidate struct {
 	// retention is set while the process keeps the address although
 	// discovery stopped advertising it (retainLocked).
 	retention *retention
+	// fallback is the address, with its host, while it is the one the process
+	// tries for want of a discovered one: at most one is.
+	fallback *discovery.Address
+	// besideAnchor and besideHint: the address started by that exemption from
+	// the stagger. One address may have both, one after the other, and a
+	// process grants each once.
+	besideAnchor, besideHint bool
+}
+
+// started reports whether the address started by the exemption e.
+func (k *candidate) started(e exemption) bool {
+	switch e {
+	case exemptAnchor:
+		return k.besideAnchor
+	case exemptHint:
+		return k.besideHint
+	case exemptNone:
+	}
+	return false
+}
+
+// exemption is a reason why a discovered address starts without waiting
+// DelayBeforeNextAddress.
+type exemption uint8
+
+const (
+	exemptNone exemption = iota
+	// exemptAnchor: beside the anchored operational address
+	// (anchorBesideLocked).
+	exemptAnchor
+	// exemptHint: beside hinted addresses alone (hintBesideLocked).
+	exemptHint
+)
+
+// fallback is the address marked as the fallback, nil for none.
+func (t *candidates) fallback() *discovery.Address {
+	for k := range t.known.Values() {
+		if k.fallback != nil {
+			return k.fallback
+		}
+	}
+	return nil
+}
+
+// isFallback reports whether the address ap is the fallback.
+func (t *candidates) isFallback(ap netip.AddrPort) bool { return t.at(ap).fallback != nil }
+
+// setFallback marks a as the fallback in place of the one there is; nil marks
+// none.
+func (t *candidates) setFallback(a *discovery.Address) {
+	if old := t.fallback(); old != nil {
+		t.note(old.AddrPort(), func(k *candidate) { k.fallback = nil })
+	}
+	if a != nil {
+		t.note(a.AddrPort(), func(k *candidate) { k.fallback = a })
+	}
+}
+
+// grant records that the address ap starts by the exemption e.
+func (t *candidates) grant(ap netip.AddrPort, e exemption) {
+	t.note(ap, func(k *candidate) {
+		switch e {
+		case exemptAnchor:
+			k.besideAnchor = true
+		case exemptHint:
+			k.besideHint = true
+		case exemptNone:
+		}
+	})
+}
+
+// granted reports whether an address has started by the exemption e.
+func (t *candidates) granted(e exemption) bool {
+	for k := range t.known.Values() {
+		if k.started(e) {
+			return true
+		}
+	}
+	return false
 }
 
 // at is what is known of the address ap, the zero value for nothing.

@@ -376,7 +376,7 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 
-		opMgr := operational.NewManager(nil)
+		opMgr := operational.NewManager()
 		b.AttachSessionRegistry(opMgr)
 
 		const (

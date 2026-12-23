@@ -42,7 +42,7 @@ const (
 func newReaperManager(t *testing.T) (*Manager, *clocktest.Fake, *closeRecorder) {
 	t.Helper()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	rec := &closeRecorder{}
 	rec.wire(m)
@@ -150,7 +150,7 @@ func TestStartReaper_ActiveSessionSurvivesSweeps(t *testing.T) {
 func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	rec := &closeRecorder{}
 	rec.wire(m)
@@ -183,7 +183,7 @@ func TestReapIdleTakesANeverUsedSessionAfterTheTimeout(t *testing.T) {
 func TestReapIdleIgnoresAWallClockStep(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	openReaperSession(t, m, 0xB0B)                // never carried a message
 	openReaperSession(t, m, 0xB0C).MarkActiveRx() // carried one
@@ -210,7 +210,7 @@ func TestReapIdleIgnoresAWallClockStep(t *testing.T) {
 func TestStopReaperWaitsForTheReaper(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	m.StopReaper() // safe without a reaper
 
@@ -243,7 +243,7 @@ func TestStopReaperWaitsForTheReaper(t *testing.T) {
 func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	m.SetClock(clk)
 	rec := &closeRecorder{}
 	rec.wire(m)

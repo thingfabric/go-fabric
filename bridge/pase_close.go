@@ -66,8 +66,8 @@ func (b *Bridge) failSafeSessionsClosed(ctx context.Context) []datatype.SessionI
 // (contract.CommissioningSessions.TrackFailSafeAttempt): when a fail-safe
 // context starts it records the window open now (none: 0), and when the
 // server closes it forgets the record, so the fail-safe the node's stop
-// expires counts for no window — matter.js closes the window before the
-// fail-safe at shutdown (DeviceCommissioner.ts:361-374 at effbe2151). It runs
+// expires counts for no window — at matter.js's shutdown the window goes
+// first (DeviceCommissioner.ts:361-374 at effbe2151). It runs
 // under the server's lock and takes no lock of the bridge's.
 func (b *Bridge) trackFailSafeAttempt(_ context.Context, started bool) {
 	b.gate.trackFailSafe(started)

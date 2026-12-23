@@ -249,40 +249,77 @@ func fetch[T any](ctx context.Context, c *Client, path, what string, as func(jso
 // typed, the binary ones decoded from hex in their sizes, rloc16 a JSON
 // number or a hex string.
 func (c *Client) Node(ctx context.Context) (NodeInfo, error) {
-	const where = "/node"
-	rec, err := fetch(ctx, c, where, "an object", asObject)
+	w, err := fetchRecord[wireNode](ctx, c, "/node")
 	if err != nil {
 		return NodeInfo{}, err
 	}
-	info, err := read(rec, where, func(f *fields) NodeInfo {
-		return NodeInfo{
-			BaID:        f.hex("baId", 16),
-			State:       f.str("state"),
-			NumOfRouter: f.routers(),
-			RlocAddress: f.str("rlocAddress"),
-			ExtAddress:  f.hex("extAddress", 8),
-			NetworkName: f.str("networkName"),
-			Rloc16:      f.rloc16("rloc16"),
-			LeaderData:  readLeaderData(f.object("leaderData")),
-			ExtPANID:    f.hex("extPanId", 8),
-		}
-	})
+	routers, err := w.routers()
 	if err != nil {
 		return NodeInfo{}, err
 	}
-	return info, nil
+	baID, err := parseHexBytes(w.BaID.value, "/node.baId", 16)
+	if err != nil {
+		return NodeInfo{}, err
+	}
+	extAddress, err := parseHexBytes(w.ExtAddress.value, "/node.extAddress", 8)
+	if err != nil {
+		return NodeInfo{}, err
+	}
+	extPANID, err := parseHexBytes(w.ExtPANID.value, "/node.extPanId", 8)
+	if err != nil {
+		return NodeInfo{}, err
+	}
+	return NodeInfo{
+		BaID: baID, State: w.State.value, NumOfRouter: routers, RlocAddress: w.RlocAddress.value, ExtAddress: extAddress,
+		NetworkName: w.NetworkName.value, Rloc16: w.Rloc16.value, LeaderData: w.LeaderData.value.leaderData(), ExtPANID: extPANID,
+	}, nil
+}
+
+// wireNode is the /node record. The router count has another name since 2024
+// and is missing on some builds.
+type wireNode struct {
+	BaID        text                   `json:"baId"`
+	State       text                   `json:"state"`
+	NumOfRouter json.RawMessage        `json:"numOfRouter"`
+	RouterCount json.RawMessage        `json:"routerCount"`
+	RlocAddress text                   `json:"rlocAddress"`
+	ExtAddress  text                   `json:"extAddress"`
+	NetworkName text                   `json:"networkName"`
+	Rloc16      shortAddress           `json:"rloc16"`
+	LeaderData  record[wireLeaderData] `json:"leaderData"`
+	ExtPANID    text                   `json:"extPanId"`
+}
+
+// wireNodeProbe is what a probe reads of the /node record.
+type wireNodeProbe struct {
+	NetworkName text `json:"networkName"`
+	ExtPANID    text `json:"extPanId"`
+}
+
+// fetchRecord reads the object at path into the wire struct W, every
+// required field there.
+func fetchRecord[W any](ctx context.Context, c *Client, path string) (W, error) {
+	w, err := fetch(ctx, c, path, "an object", asRecord[W])
+	if err == nil {
+		err = checkFields(path, w)
+	}
+	return w, err
 }
 
 // routers is the node's router count under the name its build gives it
 // (OtbrRestClient.ts:200), -1 without one: an integer within a byte, as
 // Rloc16 is checked for its range (review II, R2-P6-wire-2024).
-func (f *fields) routers() int {
-	for _, key := range []string{"numOfRouter", "routerCount"} {
-		if _, ok := asNumber(f.rec.get(key)); ok {
-			return int(f.uint(key, maxNumOfRouter)) //nolint:gosec // G115: bounded
-		}
+func (w wireNode) routers() (int, error) {
+	count, name := w.NumOfRouter, "numOfRouter"
+	if _, ok := asNumber(count); !ok {
+		count, name = w.RouterCount, "routerCount"
 	}
-	return -1
+	if _, ok := asNumber(count); !ok {
+		return -1, nil
+	}
+	var n integer[uint8]
+	_ = n.UnmarshalJSON(count) // check says what is wrong
+	return int(n.value), n.check("/node", name)
 }
 
 // ProbeNode is the light probe of /node (probeNode, OtbrRestClient.ts:
@@ -293,18 +330,18 @@ func (c *Client) ProbeNode(ctx context.Context) (format KeyFormat, networkName s
 	if err != nil {
 		return "", "", nil, err
 	}
-	rec, ok := asObject(body)
+	w, ok := asRecord[wireNodeProbe](body)
 	if format = keyFormat(body); !ok || format == "" {
 		return "", "", nil, protocolError("/node answered with something else than a node")
 	}
-	extPANID, err = read(rec, "/node", func(f *fields) []byte {
-		networkName = f.str("networkName")
-		return f.hex("extPanId", 8)
-	})
+	if err := checkFields("/node", w); err != nil {
+		return "", "", nil, err
+	}
+	extPANID, err = parseHexBytes(w.ExtPANID.value, "/node.extPanId", 8)
 	if err != nil {
 		return "", "", nil, err
 	}
-	return format, networkName, extPANID, nil
+	return format, w.NetworkName.value, extPANID, nil
 }
 
 // Diagnostics fetches the records of /diagnostics (getDiagnostics,
@@ -428,15 +465,11 @@ func (c *Client) BorderAgentID(ctx context.Context) ([]byte, error) {
 
 // LeaderData fetches /node/leader-data (OtbrRestClient.ts:335-351).
 func (c *Client) LeaderData(ctx context.Context) (thread.LeaderData, error) {
-	rec, err := fetch(ctx, c, "/node/leader-data", "an object", asObject)
+	w, err := fetchRecord[wireLeaderData](ctx, c, "/node/leader-data")
 	if err != nil {
 		return thread.LeaderData{}, err
 	}
-	ld, err := read(rec, "/node/leader-data", readLeaderData)
-	if err != nil {
-		return thread.LeaderData{}, err
-	}
-	return ld, nil
+	return w.leaderData(), nil
 }
 
 // dataset is #getDataset (OtbrRestClient.ts:509-519): nil on 204 or an
@@ -490,8 +523,10 @@ func (c *Client) Joiners(ctx context.Context) ([]json.RawMessage, error) {
 // the JSON:API envelope {data: [...]} (asCollectionArray,
 // OtbrRestClient.ts:92-100).
 func collection(body json.RawMessage) ([]json.RawMessage, bool) {
-	if envelope, ok := asObject(body); ok {
-		body = envelope.get("data")
+	if envelope, ok := asRecord[struct {
+		Data json.RawMessage `json:"data"`
+	}](body); ok {
+		body = envelope.Data
 	}
 	return asList(body)
 }

@@ -88,7 +88,8 @@ client/interaction/server.go	matter.js	packages/node/src/node/server/Interaction
 client/interaction/server.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	358-478, 362-438, 414-428	mirrors behaviour	the order and the outcomes of the steps
 client/interaction/subscribe.go	matter.js	packages/protocol/src/action/client/ClientInteraction.ts	1024-1069, 1071-1146	portion	the statements of the lines
 client/interaction/subscribe.go	matter.js	packages/protocol/src/action/request/Subscribe.ts	46-60	mirrors behaviour	the order and the outcomes of the steps
-client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171, 227-280	portion	the statements of the lines
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	135-141, 163-171	portion	the statements of the lines
+client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	227-280	mirrors behaviour	when a subscription times out
 client/interaction/sustained.go	matter.js	packages/general/src/net/RetrySchedule.ts	44-58	portion	the statements of the lines
 client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	116-337, 120-121, 141-158, 160-200, 204-224, 225-229, 301-312, 339-364, 369-377, 379-384, 449-452, 459-508, 515-532, 539-551, 614-630	portion	the statements of the lines
 client/interaction/write.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	1344-1407	portion	the statements of the lines
@@ -280,8 +281,8 @@ controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServ
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	301-304	portion	the statements of the lines
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/test/NobleBleChannelTest.ts	211-233, 239-263, 268-278, 279-288, 296-324	portion	the statements of the lines
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	528-569, 595-670, 673-717, 681-692, 772-850, 866-891, 893-920, 922-928, 930-936, 946-955, 1006-1023	portion	the statements of the lines
-controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	251-285, 287-320, 411-429	mirrors behaviour	the order and the outcomes of the steps
-controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 336-355, 357-389, 391-409, 439-484	portion	the statements of the lines
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	251-285, 287-320, 357-389, 411-429	mirrors behaviour	the order and the outcomes of the steps
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 336-355, 391-409, 439-484	portion	the statements of the lines
 controller/ca/ca.go	matter.js	packages/types/src/datatype/CaseAuthenticatedTag.ts	32-33, 96-105	mirrors behaviour	the order and the outcomes of the steps
 controller/ca/ca.go	matter.js	packages/types/src/datatype/GlobalFabricId.ts	11, 36-47	mirrors behaviour	the order and the outcomes of the steps
 controller/ca/encode.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	225-249, 256-275, 296-316	mirrors behaviour	the order and the outcomes of the steps
@@ -439,7 +440,7 @@ groups/sender.go	matter.js	packages/protocol/src/groups/KeySets.ts	108-135	porti
 groups/sender.go	matter.js	packages/protocol/src/session/SessionManager.ts	854-886	mirrors behaviour	the order and the outcomes of the steps
 icd/peer_wakefulness.go	matter.js	packages/protocol/src/icd/IcdPeerWakefulness.ts	36-48, 56-66, 95-104, 110-117, 123-138, 141-144, 147-150, 153-156, 159-162, 168-179, 185-191, 194-200, 203-207, 213-215, 221-244, 246-252, 254-259, 261-271	portion	the statements of the lines
 icd/registrations.go	matter.js	packages/model/src/standard/elements/icd-management.element.ts	132-136	protocol layout	laid down in Core §9.16.5
-icd/registrations.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	44-60, 281-286	portion	the statements of the lines
+icd/registrations.go	matter.js	packages/protocol/src/icd/FabricIcd.ts	281-286	portion	the statements of the lines
 icd/suppression.go	matter.js	packages/protocol/src/icd/IcdCheckInSuppression.ts	13-16, 24-36	portion	the statements of the lines
 icd/suppression.go	matter.js	packages/protocol/src/interaction/subjectMatches.ts	18-31	portion	the statements of the lines
 im/invoke.go	matter.js	packages/protocol/src/action/server/CommandInvokeResponse.ts	131-173, 240-296, 330-361, 363-398, 439-472, 474-547	mirrors behaviour	the order and the outcomes of the steps
@@ -579,6 +580,9 @@ thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery
 thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	121-136	mirrors behaviour	the order and the outcomes of the steps
 thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	15-27, 23-37, 73-77, 170-179, 181-193, 204-240, 248-267, 269-304, 329-476, 565-610, 630-634, 642-647	portion	the statements of the lines
 thread/otbr/borderrouter.go	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	133-141, 190-194, 196-199, 201-222	portion	the statements of the lines
+thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/caseNormalizer.ts	38-47	portion	the statements of the lines
+thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/parseHexBytes.ts	17-28, 30-31, 39-47	portion	the statements of the lines
+thread/otbr/json.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	142-160	mirrors behaviour	the order and the outcomes of the steps
 thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	152-165, 167-172, 174-187, 189-192, 209-216, 218-227, 246-253, 255-262, 264-271, 273-281, 283-290, 292-299, 301-308, 310-317, 328-335	portion	the statements of the lines
 thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.h	260	portion	the statements of the lines
 tlv/decode.go	matter.js	packages/types/src/tlv/TlvCodec.ts	154-157	mirrors behaviour	the order and the outcomes of the steps

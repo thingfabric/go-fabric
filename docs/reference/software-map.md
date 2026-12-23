@@ -105,11 +105,11 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 flowchart TD
   L8["support (67)"]
   L7["facade (3)"]
-  L6["roles (24)"]
+  L6["roles (25)"]
   L5["endpoints (6)"]
   L4["servers (34)"]
   L3["model-and-protocol (171)"]
-  L2["security-and-storage (23)"]
+  L2["security-and-storage (22)"]
   L1["transport (9)"]
   L0["foundation (31)"]
   L8 -->|7| L7
@@ -120,19 +120,19 @@ flowchart TD
   L8 -->|14| L2
   L8 -->|17| L1
   L8 -->|38| L0
-  L7 -->|3| L6
+  L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
   L7 -->|58| L3
-  L7 -->|15| L2
+  L7 -->|14| L2
   L7 -->|6| L1
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|264| L3
+  L6 -->|267| L3
   L6 -->|40| L2
   L6 -->|20| L1
-  L6 -->|76| L0
+  L6 -->|78| L0
   L5 -->|32| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -142,7 +142,7 @@ flowchart TD
   L4 -->|126| L0
   L3 -->|23| L2
   L3 -->|13| L1
-  L3 -->|473| L0
+  L3 -->|474| L0
   L2 -->|7| L1
   L2 -->|41| L0
   L1 -->|13| L0
@@ -234,7 +234,7 @@ flowchart TD
 
 ### roles
 
-24 packages.
+25 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -261,6 +261,7 @@ flowchart TD
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
 | `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store, CRL signer or CD signer certificate, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
+| `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports (phase 32). |
 
 ### endpoints
@@ -497,7 +498,7 @@ flowchart TD
 
 ### security-and-storage
 
-23 packages.
+22 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -507,7 +508,6 @@ flowchart TD
 | `diagevent` | Package diagevent keeps a bounded, in-memory trace of the Matter events that explain a failed pairing. |
 | `icd` | Package icd holds the parts of the Intermittently Connected Device protocol both roles share and each role's runtime state: the Check-In counter, the device's active/idle mode machine, the Check-In back-off, the suppression of a Check-In a subscription covers, the device's registration table and its Check-In sender; and, for a client, the peer table that trial-decrypts a received Check-In, the schedule of a peer's active mode and the peer's wakefulness a held interaction or a parked subscription waits on. |
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
-| `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction (decisions 194 and 195). |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |

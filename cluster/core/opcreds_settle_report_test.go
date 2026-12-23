@@ -90,7 +90,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
-	expired := make(chan struct{})
+	var expired <-chan struct{}
 	var once sync.Once
 	oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) {
 		first := false
@@ -101,16 +101,11 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 		// The window ends while the command is at its fail-safe check: the
 		// rollback either waits for the command (it holds nocMu) or runs
 		// to its end before the command goes on.
-		waits := make(chan struct{})
-		oc.OnRollbackWaitsForNOC(func() { close(waits) })
-		go func() {
-			oc.OnFailSafeExpiry(ctx, 0)
-			close(expired)
-		}()
-		select {
-		case <-waits:
-		case <-expired:
+		done, waits := expireAgainstNOC(ctx, t, oc)
+		if !waits {
+			t.Error("the expiry did not wait for AddTrustedRootCertificate")
 		}
+		expired = done
 		return 0, true
 	}))
 	if _, err := oc.MatterInvoke(ctx, 0x0B, opcredsdef.AddTrustedRootCertificateRequest{RootCaCertificate: rootRaw}); err != nil {

@@ -8,7 +8,7 @@
 // port speaks over the wire from a commissioned fabrictest pair. The Go
 // node's composition differs from the mock's where the rows say so:
 // endpoint 1 is the Aggregator (the mock has none), so the mock's
-// "unsupported endpoint" paths address an endpoint the node does not have,
+// "unsupported endpoint" paths address a number no endpoint has here,
 // and data versions are seeded at random (the mock's are 0x80808081), so
 // the version cases read the version first. The cases that need a mocked
 // command server, a group or more than one message on one exchange are in
@@ -124,7 +124,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1238-1248 and :1250-1260 with READ_REQUEST_WILDCARD_EVENTS
+	// InteractionProtocolTest.ts:1238-1248 and :1250-1260 with READ_REQUEST_WILDCARD_EVENTS
 	// (:236-246): every event of endpoint 0 in ascending event numbers,
 	// the emitted StartUp last; with an event filter at its number only it.
 	t.Run("replies with events for wildcard read  returns correct order", func(t *testing.T) {
@@ -159,7 +159,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1339-1366 with INVALID_SUBSCRIBE_REQUEST (:542-555): no path matches
+	// InteractionProtocolTest.ts:1339-1366 with INVALID_SUBSCRIBE_REQUEST (:542-555): no path matches
 	// anything, the subscription is refused with INVALID_ACTION.
 	t.Run("errors when no path match the requested path's", func(t *testing.T) {
 		t.Parallel()
@@ -177,7 +177,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1429-1440 with WRITE_REQUEST and WRITE_RESPONSE (:557-627): one
+	// InteractionProtocolTest.ts:1429-1440 with WRITE_REQUEST and WRITE_RESPONSE (:558-623): one
 	// write, a status per path — unsupported attribute, cluster, endpoint;
 	// NodeLabel at the current version succeeds; Location at a stale
 	// version is DATA_VERSION_MISMATCH; the read-only ProductName is
@@ -219,7 +219,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1442-1479 with CHUNKED_ARRAY_WRITE_REQUEST (:715-771): a list write
+	// InteractionProtocolTest.ts:1456-1493 with CHUNKED_ARRAY_WRITE_REQUEST (:715-771): a list write
 	// the client chunks — the REPLACE-ALL of an empty list, then one append
 	// per entry — succeeds, and the entries carry the session's fabric
 	// index whatever the request said. The controller's own Administer
@@ -254,7 +254,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :2008-2026 and :2068-2085: a write inside a timed interaction
+	// InteractionProtocolTest.ts:2065-2083 and :2165-2182: a write inside a timed interaction
 	// succeeds.
 	for _, name := range []string{
 		"write values and return errors on invalid values timed interaction required by attribute success",
@@ -283,7 +283,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		return v.Value.El.Bool
 	}
 
-	// :2112-2124: On with empty arguments turns the light on.
+	// InteractionProtocolTest.ts:2209-2221: On with empty arguments turns the light on.
 	t.Run("invoke command with empty args", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
@@ -295,7 +295,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :2140-2152: a command the cluster does not have is
+	// InteractionProtocolTest.ts:2256-2268: a command the cluster does not have is
 	// UNSUPPORTED_COMMAND and changes nothing.
 	t.Run("invalid invoke command", func(t *testing.T) {
 		t.Parallel()
@@ -310,7 +310,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :2193-2212: On and Off in one InvokeRequest, both run, Off last.
+	// InteractionProtocolTest.ts:2309-2328: On and Off in one InvokeRequest, both run, Off last.
 	t.Run("multi invoke commands are ok", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
@@ -326,7 +326,7 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :2616-2632: a timed invoke succeeds.
+	// InteractionProtocolTest.ts:2833-2849: a timed invoke succeeds.
 	t.Run("invoke command with with timed interaction success", func(t *testing.T) {
 		t.Parallel()
 		m := newMockPair(t, mockOptions{light: true})
@@ -338,8 +338,8 @@ func TestInteractionProtocolParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :2653-2670 with INVOKE_COMMAND_REQUEST_TIMED_REQUIRED (:829-845): a
-	// command that requires a timed interaction succeeds inside one.
+	// InteractionProtocolTest.ts:2870-2887 with INVOKE_COMMAND_REQUEST_TIMED_REQUIRED (:829-845): a
+	// command with the timed access flag succeeds inside a timed interaction.
 	// matter.js's root serves the Basic feature and opens a basic window;
 	// the Go root does not (AdministratorCommissioning without BC), so the
 	// port revokes a window the node opened — RevokeCommissioning requires

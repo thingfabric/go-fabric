@@ -15,7 +15,8 @@ import (
 	"context"
 	"time"
 
-	"thingfabric.dev/go-fabric/secure/sigma"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
@@ -68,9 +69,12 @@ func (s seamBridge) CommissionableInstance() string {
 // seamAdapter is the bridgeseam view of a CASE adapter.
 type seamAdapter struct{ ca *CaseAdapter }
 
-func (s seamAdapter) Responder() *sigma.Responder {
-	if s.ca == nil {
-		return nil
-	}
-	return s.ca.responder
+func (s seamAdapter) StakedSessionID() datatype.SessionID {
+	s.ca.mu.RLock()
+	defer s.ca.mu.RUnlock()
+	return s.ca.staked
+}
+
+func (s seamAdapter) SessionParameters() *sessionparams.Parameters {
+	return s.ca.responder.SessionParameters()
 }

@@ -45,19 +45,19 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 	}
 	opens := map[string]func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error){
 		"OpenEstablishing": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenEstablishing(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p)
+			return m.OpenEstablishing(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: p})
 		},
 		"OpenFromSigmaAsInitiator": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), p, nil)
+			return m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: p})
 		},
 		"OpenFromPase": func(m *Manager, s Stake, p *sessionparams.Parameters) (*Entry, error) {
-			return m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), p)
+			return m.OpenFromPase(s, PASESession{PeerSessionID: 0x2000, SharedSecret: []byte("shared-secret"), PeerParameters: p})
 		},
 	}
 	for name, open := range opens {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			m := NewManager(newMinimalFakeStore())
+			m := NewManager()
 			s, err := m.AllocateStake()
 			if err != nil {
 				t.Fatal(err)
@@ -100,12 +100,12 @@ func TestOpenPathsRecordThePeerParameters(t *testing.T) {
 // attestation or CSR request is signed over.
 func TestEntryAttestationChallengeIsACopy(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := m.OpenFromPase(s, 0, 0, 0x2000, []byte("shared-secret"), nil)
+	e, err := m.OpenFromPase(s, PASESession{PeerSessionID: 0x2000, SharedSecret: []byte("shared-secret")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,12 +144,12 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m := NewManager(newMinimalFakeStore())
+			m := NewManager()
 			s, err := m.AllocateStake()
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), tc.peer, known)
+			e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: tc.peer, KnownParameters: known})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -164,12 +164,12 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	}
 	t.Run("nothing known", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		s, err := m.AllocateStake()
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, nil)
+		e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,12 +182,12 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 	// only: a field it leaves zero is the spec default.
 	t.Run("partly known", func(t *testing.T) {
 		t.Parallel()
-		m := NewManager(newMinimalFakeStore())
+		m := NewManager()
 		s, err := m.AllocateStake()
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), nil, &sessionparams.Parameters{SessionIdleInterval: 5000})
+		e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), KnownParameters: &sessionparams.Parameters{SessionIdleInterval: 5000}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,12 +221,12 @@ func TestSentZeroIntervalsScheduleTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	s, err := m.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := m.OpenFromSigmaAsInitiator(s, 1, 0x10, 0x20, 0x2000, nil, closeParityKeys(1), &zeros, nil)
+	e, err := m.OpenFromSigmaAsInitiator(s, CASESession{FabricIndex: 1, LocalNodeID: 0x10, PeerNodeID: 0x20, PeerSessionID: 0x2000, Keys: closeParityKeys(1), PeerParameters: &zeros})
 	if err != nil {
 		t.Fatal(err)
 	}

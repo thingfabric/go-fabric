@@ -37,7 +37,7 @@ func shapeCert(t *testing.T, over map[string]func(e *tlv.Encoder)) []byte {
 		"extensions": nil, // the list itself, written below unless replaced
 		"bc": func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(extTagBasicConstraints))
-			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), false)
+			e.PutBool(tlv.ContextTag(bcTagIsCA), false)
 			_ = e.EndContainer()
 		},
 		"ku":        func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(extTagKeyUsage), 0x01) },
@@ -151,13 +151,13 @@ func TestDecodeRefusesAFieldOfAnotherTypeOrWidth(t *testing.T) {
 		})},
 		"isCA as an integer": {"bc": put(func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(extTagBasicConstraints))
-			e.PutUint(tlv.ContextTag(extBCInnerTagIsCa), 1)
+			e.PutUint(tlv.ContextTag(bcTagIsCA), 1)
 			_ = e.EndContainer()
 		})},
 		"pathLen as a signed integer": {"bc": put(func(e *tlv.Encoder) {
 			e.StartStruct(tlv.ContextTag(extTagBasicConstraints))
-			e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), true)
-			e.PutInt(tlv.ContextTag(extBCInnerTagPathLen), 0)
+			e.PutBool(tlv.ContextTag(bcTagIsCA), true)
+			e.PutInt(tlv.ContextTag(bcTagPathLen), 0)
 			_ = e.EndContainer()
 		})},
 		"key usage above 16 bits": {"ku": put(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(extTagKeyUsage), 0x1_0001) })},
@@ -209,7 +209,7 @@ func TestDecodeRefusesAFieldOfAnotherTypeOrWidth(t *testing.T) {
 		"basic constraints twice": {"bc": put(func(e *tlv.Encoder) {
 			for range 2 {
 				e.StartStruct(tlv.ContextTag(extTagBasicConstraints))
-				e.PutBool(tlv.ContextTag(extBCInnerTagIsCa), false)
+				e.PutBool(tlv.ContextTag(bcTagIsCA), false)
 				_ = e.EndContainer()
 			}
 		})},
@@ -259,10 +259,16 @@ func TestDecodeTakesWellFormedOptionalExtensions(t *testing.T) {
 	if got := c.Subject.CASEAuthTags(); len(got) != 1 || got[0] != 0xFFFF_0001 {
 		t.Errorf("CASEAuthTags = %#x, want [0xffff0001]", got)
 	}
-	if got := len(c.Extensions.FutureExtensions); got != 2 {
-		t.Errorf("FutureExtensions = %d, want 2", got)
+	future := 0
+	for _, x := range c.Extensions {
+		if _, ok := x.(FutureExtension); ok {
+			future++
+		}
 	}
-	if got := c.Extensions.ExtendedKeyUsage; len(got) != 2 || got[0] != 2 || got[1] != 1 {
+	if future != 2 {
+		t.Errorf("future extensions = %d, want 2", future)
+	}
+	if got, _ := c.Extensions.ExtendedKeyUsage(); len(got) != 2 || got[0] != 2 || got[1] != 1 {
 		t.Errorf("ExtendedKeyUsage = %v, want [2 1]", got)
 	}
 }

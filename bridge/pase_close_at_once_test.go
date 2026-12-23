@@ -94,7 +94,7 @@ func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.D
 }
 
 // TestCommissioningCompleteClearsThePASESessionAtOnce pins Matter
-// §11.10.6.6 step 4 as matter.js performs it — the PASE session is closed
+// §11.10.7.6 step 4 as matter.js performs it — the PASE session is closed
 // inside the command, before the response is built, silently and with no
 // timer (FailsafeContext.ts:156-157, :191-196,
 // Session.ts:331-344, NodeSession.ts:450-453 at effbe2151) — on a bridge
@@ -141,7 +141,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})
 
 		// The session table, wired as a host wires it (node/security.go).
-		mgr := operational.NewManager(nil)
+		mgr := operational.NewManager()
 		mgr.SetClock(clk)
 		b.AttachSessionRegistry(mgr)
 		get := func(id uint16) (*operational.Entry, bool) {
@@ -168,7 +168,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		paseSession := paseStake.ID
-		if _, err := mgr.OpenFromPase(paseStake, bridgeNodeID, peerNodeID+1, datatype.SessionID(pasePeerSession), secret, nil); err != nil {
+		if _, err := mgr.OpenFromPase(paseStake, operational.PASESession{LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID + 1, PeerSessionID: datatype.SessionID(pasePeerSession), SharedSecret: secret}); err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
 		}
 		if err := mgr.AdoptFabricIndex(paseSession, fabric); err != nil {

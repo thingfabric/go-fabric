@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -120,7 +121,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	p, image := newTestPersister(st, 0, newManualClock())
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7)))
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7))))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	values, version, ok := stored(t, st, 1, 6)
@@ -128,9 +129,9 @@ func TestCacheWriteThrough(t *testing.T) {
 		t.Fatalf("stored %v version %v", values, version)
 	}
 	image.Lock()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil))
 	c.invalidateVersion()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	values, version, _ = stored(t, st, 1, 6)
@@ -139,7 +140,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	}
 	image.Lock()
 	c.erase()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	if _, _, ok := stored(t, st, 1, 6); ok {
@@ -343,7 +344,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		Attributes:       []im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true}, {}},
 		Events:           []im.ConcreteEventPath{},
 		NoFabricFilter:   true,
-		MinIntervalFloor: &floor,
+		MinIntervalFloor: Interval(floor),
 	}}
 	values, err := in.encode()
 	if err != nil {
@@ -356,14 +357,14 @@ func TestSettingsRoundTrip(t *testing.T) {
 	ds := out.defaultSubscription
 	if !out.disabled || !out.autoSubscribe || out.maxEventNumber != 1<<40 || ds == nil || len(ds.Attributes) != 2 ||
 		ds.Attributes[0] != in.defaultSubscription.Attributes[0] || ds.Events == nil || len(ds.Events) != 0 ||
-		!ds.NoFabricFilter || ds.KeepSubscriptions || *ds.MinIntervalFloor != floor || ds.MaxIntervalCeiling != nil {
+		!ds.NoFabricFilter || ds.KeepSubscriptions || ds.MinIntervalFloor != Interval(floor) || ds.MaxIntervalCeiling != (peer.Setting[time.Duration]{}) {
 		t.Fatalf("round trip %+v %+v", out, ds)
 	}
-	ev := &SubscribeOptions{Events: []im.ConcreteEventPath{{Node: 1, HasNode: true, Event: 2, HasEvent: true, IsUrgent: true}}, MaxIntervalCeiling: &floor}
+	ev := &SubscribeOptions{Events: []im.ConcreteEventPath{{Node: 1, HasNode: true, Event: 2, HasEvent: true, IsUrgent: true}}, MaxIntervalCeiling: Interval(floor)}
 	b, _ := encodeSubscribeOptions(ev)
 	n, _ := decodeValue(b)
 	back, err := decodeSubscribeOptions(n)
-	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || *back.MaxIntervalCeiling != floor {
+	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || back.MaxIntervalCeiling != Interval(floor) {
 		t.Fatalf("event paths %+v %v", back, err)
 	}
 	if _, err := decodeSettings(entryFields{settingDisabled: {0x04, 0x01}}); err == nil {

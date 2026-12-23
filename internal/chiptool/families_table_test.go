@@ -848,8 +848,8 @@ var chipFamilies = []family{
 			// assertion already allows it (TC_SU_2_2.py:825-828 at 043d5633,
 			// `elapsed_s3 >= min_interval_s3 - tolerance_s3`).
 			"2.2": {
-				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:792-797 at 043d5633)"},
-				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:792-797 at 043d5633)"},
+				{"            duration_sec=min_interval_s3,", "            duration_sec=min_interval_s3 - tolerance_s3,", "end the step-3 guard at the tolerance boundary so the Downloading report reaches Phase C (TC_SU_2_2.py:793-797 at 043d5633)"},
+				{"            tolerance_sec=tolerance_s3,", "            tolerance_sec=0.0,", "the guard's tolerance zone is now outside its duration (TC_SU_2_2.py:793-797 at 043d5633)"},
 			},
 			// Step 3 looks at the image file itself, at the path chip's
 			// requestor app downloads to (otaDownloadLink).
@@ -1343,7 +1343,7 @@ var chipFamilies = []family{
 	{name: "TGTNAV", deviceType: dtCastingVideoPlayer},
 	{name: "WAKEONLAN", deviceType: dtCastingVideoPlayer},
 	// MESS: Messages (cluster/core) on the video player, after the
-	// tv-app's endpoint 1 (tv-app.matter:4407-4424; TC_MESS_1_1.py CI
+	// tv-app's endpoint 1 (tv-app.matter:4440-4457; TC_MESS_1_1.py CI
 	// arguments: app ${TV_APP}, --endpoint 1). On the default composition
 	// since the certification wave: every suite daemon runs --media with
 	// --media-messages (bridge_test.go startBridgeWith), because chip's
@@ -1508,7 +1508,7 @@ var chipFamilies = []family{
 		// three (run 41978050704 against the golden of a reused container).
 		name: "TBRM", deviceType: dtThreadBorderRouter, variant: variantThread,
 		exclude: map[string]gap{
-			"2.2": {classHarness, "TC-TBRM-2.2 step 13 compares the GetActiveDatasetRequest answer byte for byte with the dataset the case set (Test_TC_TBRM_2_2.yaml:158-166, PIXIT.TBRM.THREAD_ACTIVE_DATASET); an OpenThread border router serializes the dataset's TLVs in its own order (the virtual agent answers the Network Name TLV after the Mesh-Local Prefix), and the module answers the border router's bytes, as chip's TBRM server answers its Thread stack's; chip runs the case against network-manager-app's simulated stack, which keeps the bytes as set", false},
+			"2.2": {classHarness, "TC-TBRM-2.2 step 13 compares the GetActiveDatasetRequest answer byte for byte with the dataset the case set (Test_TC_TBRM_2_2.yaml:159-166, PIXIT.TBRM.THREAD_ACTIVE_DATASET); an OpenThread border router serializes the dataset's TLVs in its own order (the virtual agent answers the Network Name TLV after the Mesh-Local Prefix), and the module answers the border router's bytes, as chip's TBRM server answers its Thread stack's; chip runs the case against network-manager-app's simulated stack, which keeps the bytes as set", false},
 		},
 	},
 	{name: "DGTHREAD", deviceType: dtThreadBorderRouter, variant: variantThread},

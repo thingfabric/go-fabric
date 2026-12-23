@@ -19,10 +19,6 @@ var (
 	errICACPublicKey = errors.New("jointfabric: the ICAC certifies another key than the CSR's")
 )
 
-// keyUsageKeyCertSign is the keyCertSign bit of a Matter certificate's
-// key usage (Matter §6.5.11.3).
-const keyUsageKeyCertSign = 0x0020
-
 // verifyICACChain checks an ICAC against the accessing fabric's RCAC: an
 // ICA certificate with keyCertSign, issued by the RCAC (its authority key
 // id and issuer RCAC id) and signed by its key. Mirrors VerifyAddICACStep1
@@ -37,10 +33,10 @@ func verifyICACChain(rcacTLV, icacTLV []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errICACChain, err)
 	}
-	if !icac.IsICA() || !icac.Extensions.HasKeyUsage || icac.Extensions.KeyUsage&keyUsageKeyCertSign == 0 {
+	if usage, _ := icac.Extensions.KeyUsage(); !icac.IsICA() || usage&mattercert.KeyUsageKeyCertSign == 0 {
 		return fmt.Errorf("%w: not an ICA certificate with keyCertSign", errICACChain)
 	}
-	if rcac.Extensions.HasSubjectKeyID && icac.Extensions.HasAuthorityKeyID && !bytes.Equal(rcac.Extensions.SubjectKeyID, icac.Extensions.AuthorityKeyID) {
+	if !bytes.Equal(rcac.Extensions.SubjectKeyID(), icac.Extensions.AuthorityKeyID()) {
 		return fmt.Errorf("%w: authority key id", errICACChain)
 	}
 	if rcac.Subject.Has(mattercert.DNRCACID) && (!icac.Issuer.Has(mattercert.DNRCACID) || icac.Issuer.RCACID() != rcac.Subject.RCACID()) {

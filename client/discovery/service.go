@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -162,8 +163,6 @@ type AddressChange struct {
 	Address Address
 }
 
-type changeObserver struct{ fn func() }
-
 type srvEntry struct {
 	name         *Name
 	host         string
@@ -172,7 +171,7 @@ type srvEntry struct {
 	port         uint16
 	priority     uint16
 	weight       uint16
-	observer     *nameObserver
+	hold         *nameHold
 }
 
 // Service is the live view of one DNS-SD service name: its SRV targets,
@@ -185,16 +184,16 @@ type Service struct {
 	// resolves marks a caller's resolution ([NewService]).
 	resolves bool
 
-	name         *Name
-	nameObserver *nameObserver
-	services     *omap[string, *srvEntry]
-	addresses    *omap[netip.AddrPort, Address]
-	changed      []*changeObserver
-	notified     bool
-	paramSig     string
-	reachable    bool
-	status       statusState
-	closed       bool
+	name      *Name
+	nameHold  *nameHold
+	services  *omap[string, *srvEntry]
+	addresses *omap[netip.AddrPort, Address]
+	changed   observe.Listeners[struct{}]
+	notified  bool
+	paramSig  string
+	reachable bool
+	status    Status
+	closed    bool
 	// ended is closed by close: an AddressChanges stream ends on it.
 	ended chan struct{}
 	// streams counts the AddressChanges goroutines; Close waits for them.
@@ -209,7 +208,8 @@ func NewService(names *Names, qname string) *Service {
 	if !names.turn(func() { s = newService(names, qname, true) }) {
 		ended := make(chan struct{})
 		close(ended)
-		return &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
+		s = &Service{names: names, name: newName(qname, names), services: newOmap[string, *srvEntry](), addresses: newOmap[netip.AddrPort, Address](), closed: true, ended: ended}
+		s.status.s = s
 	}
 	return s
 }
@@ -226,9 +226,9 @@ func newService(names *Names, qname string, resolves bool) *Service {
 		addresses: newOmap[netip.AddrPort, Address](),
 		ended:     make(chan struct{}),
 	}
+	s.status.s = s
 	s.name = names.get(qname)
-	s.nameObserver = &nameObserver{fn: s.onServiceChanged, resolution: resolves}
-	s.name.on(s.nameObserver)
+	s.nameHold = s.name.follow(s.onServiceChanged, resolves)
 	for _, r := range s.name.records.values() {
 		if r.Type == mdns.DNSTypeSRV {
 			s.updateService(r.TTL, r.SRV.Target, r.SRV.Port, r.SRV.Priority, r.SRV.Weight)
@@ -288,15 +288,15 @@ func (s *Service) Reachable() bool {
 // IpServiceStatus.ts:36-41), and ends every [Service.AddressChanges]
 // stream, waiting for its goroutine. Idempotent.
 func (s *Service) Close() {
-	var resolving chan struct{}
+	var resolving *statusResolution
 	s.names.turn(func() {
 		s.close()
 		s.stopResolving()
-		resolving = s.status.resolving
+		resolving = s.status.running
 	})
 	if resolving != nil {
 		select {
-		case <-resolving:
+		case <-resolving.ended:
 		case <-s.names.done:
 		}
 	}
@@ -321,16 +321,16 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		default:
 		}
 	}
-	var obs *changeObserver
+	var stop func()
 	s.names.turn(func() {
 		if s.closed {
 			return
 		}
-		obs = s.onChanged(signal)
+		stop = s.onChanged(signal)
 		s.streams.Add(1)
 		s.names.workers.Add(1)
 	})
-	if obs == nil {
+	if stop == nil {
 		close(out)
 		return out
 	}
@@ -338,7 +338,7 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 		defer s.names.workers.Done()
 		defer s.streams.Done()
 		defer close(out)
-		defer s.forget(obs)
+		defer s.forget(stop)
 		var known []netip.AddrPort
 		for {
 			// Clear the dirty flag before reading the set.
@@ -392,10 +392,11 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 	return out
 }
 
-// forget removes an observer of the service's changes. It takes the lock.
-func (s *Service) forget(o *changeObserver) {
+// forget calls stop, the function [Service.onChanged] returned, under the lock:
+// the changes are told with it held, so none is under way when forget returns.
+func (s *Service) forget(stop func()) {
 	if s.names.open() {
-		s.offChanged(o)
+		stop()
 		s.names.mu.Unlock()
 	}
 }
@@ -453,14 +454,10 @@ func (s *Service) hasTXTRecord() bool {
 	return false
 }
 
-func (s *Service) onChanged(fn func()) *changeObserver {
-	o := &changeObserver{fn: fn}
-	s.changed = append(s.changed, o)
-	return o
-}
-
-func (s *Service) offChanged(o *changeObserver) {
-	s.changed = slices.DeleteFunc(s.changed, func(x *changeObserver) bool { return x == o })
+// onChanged calls fn, in the turn, after each change of the service until stop
+// is called.
+func (s *Service) onChanged(fn func()) (stop func()) {
+	return s.changed.Add(func(struct{}) { fn() })
 }
 
 func (s *Service) close() {
@@ -469,9 +466,9 @@ func (s *Service) close() {
 	}
 	s.closed = true
 	close(s.ended)
-	s.name.off(s.nameObserver)
+	s.nameHold.release()
 	for _, e := range s.services.values() {
-		e.name.off(e.observer)
+		e.hold.release()
 	}
 }
 
@@ -573,8 +570,7 @@ func (s *Service) updateService(ttl time.Duration, target string, port, priority
 		priority:     priority,
 		weight:       weight,
 	}
-	e.observer = &nameObserver{fn: func(c Changes) { s.onAddressChanged(e, c) }, resolution: s.resolves}
-	e.name.on(e.observer)
+	e.hold = e.name.follow(func(c Changes) { s.onAddressChanged(e, c) }, s.resolves)
 	s.onAddressChanged(e, Changes{Name: e.name, Updated: e.name.records.values()})
 	s.services.set(key, e)
 }
@@ -587,7 +583,7 @@ func (s *Service) deleteService(target string, port uint16) {
 		return
 	}
 	s.services.del(key)
-	e.name.off(e.observer)
+	e.hold.release()
 	s.onAddressChanged(e, Changes{Name: e.name, Deleted: e.name.records.values()})
 }
 
@@ -609,7 +605,7 @@ func (s *Service) deleteOldestService() {
 	s.names.logger.Debug("matter.discovery.srv_target_dropped",
 		slog.String("service", s.name.qname), slog.String("target", oldest.host), slog.Int("max", maxServiceTargets))
 	s.services.del(oldestKey)
-	oldest.name.off(oldest.observer)
+	oldest.hold.release()
 	s.onAddressChanged(oldest, Changes{Name: oldest.name, Deleted: oldest.name.records.values()})
 }
 
@@ -697,7 +693,5 @@ func (s *Service) notify() {
 
 func (s *Service) emitChanged() {
 	s.notified = false
-	for _, o := range slices.Clone(s.changed) {
-		o.fn()
-	}
+	s.changed.Emit(s.names.logger, "matter.discovery.listener_panic", "service_changed", struct{}{})
 }

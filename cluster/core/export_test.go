@@ -28,14 +28,6 @@ func (a *AccessControl) RegisterAuxiliaryProvider(ctx context.Context, src Auxil
 	a.registerAuxiliaryProvider(ctx, src)
 }
 
-// OnRollbackWaitsForNOC sets fn to run when the fail-safe's rollback finds
-// a NOC command in flight and waits for it (nocContended).
-func (o *OperationalCredentials) OnRollbackWaitsForNOC(fn func()) {
-	o.mu.Lock()
-	o.nocContended = fn
-	o.mu.Unlock()
-}
-
 // CSRKeyPending reports whether the fail-safe context holds a CSR's
 // operational key pair (pendingCSR, and the keystore's pending key).
 func (o *OperationalCredentials) CSRKeyPending() bool {

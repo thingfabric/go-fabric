@@ -49,48 +49,27 @@
     },
     {
       "file": "internal/chiptool/chipcases_test.go",
-      "line": 640,
+      "line": 643,
       "citation": "admin_storage.json",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 573,
+      "line": 546,
       "citation": "TC_CNET_4_11.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 834,
+      "line": 807,
       "citation": "TC_SU_2_7.py",
       "kind": "file not found"
     },
     {
       "file": "internal/chiptool/families_table_test.go",
-      "line": 910,
+      "line": 883,
       "citation": "Test_TC_ACT_2_1/2_2/3_2.yaml",
       "kind": "file not found"
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 483,
-      "citation": "LowPowerManager.cpp:21-26",
-      "kind": "ambiguous",
-      "candidates": 4
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 517,
-      "citation": "MediaInputManager.cpp:57-71",
-      "kind": "ambiguous",
-      "candidates": 3
-    },
-    {
-      "file": "internal/chiptool/gocert_media_test.go",
-      "line": 568,
-      "citation": "MediaInputManager.cpp:93-114",
-      "kind": "ambiguous",
-      "candidates": 3
     },
     {
       "file": "internal/chiptool/otaplumbing_test.go",
@@ -98,13 +77,6 @@
       "citation": "ota_image_tool.py",
       "kind": "ambiguous",
       "candidates": 2
-    },
-    {
-      "file": "internal/chiptool/subscription_proof_test.go",
-      "line": 32,
-      "citation": "InteractiveCommands.h:34-44",
-      "kind": "ambiguous",
-      "candidates": 4
     },
     {
       "file": "node/ota_live_test.go",
@@ -311,7 +283,7 @@
       "file": "cluster/camera/pushtransport.go",
       "tree": "connectedhomeip",
       "line": 583,
-      "citation": "PushAVStreamTransportLogic.cpp:870-966",
+      "citation": "PushAVStreamTransportLogic.cpp:871-966",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
       "identifier": "ValidateStreamParameters",
@@ -409,7 +381,7 @@
     {
       "file": "cluster/core/failsafe_context.go",
       "tree": "connectedhomeip",
-      "line": 135,
+      "line": 125,
       "citation": "OperationalCredentialsCluster.cpp:558",
       "resolved": "src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -860,7 +832,7 @@
     {
       "file": "controller/commissioner/flow.go",
       "tree": "connectedhomeip",
-      "line": 237,
+      "line": 240,
       "citation": "src/app/server/CommissioningWindowManager.cpp:265-283",
       "resolved": "src/app/server/CommissioningWindowManager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -970,7 +942,7 @@
     {
       "file": "im/invoke.go",
       "tree": "connectedhomeip",
-      "line": 554,
+      "line": 555,
       "citation": "src/app/CommandHandlerImpl.cpp:282",
       "resolved": "src/app/CommandHandlerImpl.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1036,7 +1008,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 280,
+      "line": 253,
       "citation": "TC_CNET_4_1.py:37-40",
       "resolved": "src/python_testing/TC_CNET_4_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1047,7 +1019,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 408,
+      "line": 381,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1058,7 +1030,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 794,
+      "line": 767,
       "citation": "TC_DLOG_2_1.py:20-45",
       "resolved": "src/python_testing/TC_DLOG_2_1.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1069,7 +1041,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 857,
+      "line": 830,
       "citation": "TC_SU_2_5.py:512-539",
       "resolved": "src/python_testing/TC_SU_2_5.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1080,7 +1052,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1059,
+      "line": 1032,
       "citation": "TC_DEM_2_6.py:30",
       "resolved": "src/python_testing/TC_DEM_2_6.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1091,7 +1063,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1434,
+      "line": 1407,
       "citation": "TC_WEBRTCP_2_22.py:143",
       "resolved": "src/python_testing/TC_WEBRTCP_2_22.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1102,7 +1074,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1434,
+      "line": 1407,
       "citation": "webrtc-provider-manager.cpp:605-609",
       "resolved": "examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1113,7 +1085,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1493,
+      "line": 1466,
       "citation": "TC_JFADMIN_1_2.py:57",
       "resolved": "src/python_testing/TC_JFADMIN_1_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -1124,7 +1096,7 @@
     {
       "file": "internal/chiptool/families_table_test.go",
       "tree": "connectedhomeip",
-      "line": 1505,
+      "line": 1478,
       "citation": "TC_JFADMIN_2_2.py:264-289",
       "resolved": "src/python_testing/TC_JFADMIN_2_2.py",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

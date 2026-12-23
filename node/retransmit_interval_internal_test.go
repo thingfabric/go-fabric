@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -36,11 +37,11 @@ func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	advertised, err := n.sec.sessions.OpenEstablishing(stake, 1, 2, 3, 0, nil, sigma.SessionKeys{}, &sessionparams.Parameters{
+	advertised, err := n.sec.sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: 1, LocalNodeID: 2, PeerNodeID: 3, PeerParameters: &sessionparams.Parameters{
 		SessionIdleInterval:    uint32(idle / time.Millisecond),
 		SessionActiveInterval:  uint32(active / time.Millisecond),
 		SessionActiveThreshold: uint16(threshold / time.Millisecond),
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

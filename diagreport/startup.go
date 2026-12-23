@@ -125,8 +125,8 @@ type StartJoin struct {
 
 // StartSend is one announcement's reach on an interface.
 type StartSend struct {
-	Interface string `json:"interface"`
-	Reach     string `json:"reach"`
+	Interface string    `json:"interface"`
+	Reach     SendReach `json:"reach"`
 }
 
 // StartFabrics is the device side's load of the stored fabrics.

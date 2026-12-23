@@ -595,9 +595,8 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	return stoppedAs(n.br.CommissioningWindow().OpenOwnWindow(ctx, timeout))
 }
 
-// CloseWindow closes the open commissioning window, whoever opened it —
-// the node's own, a [Node.OpenBasicWindow] window or an administrator's:
-// the PASE acceptor goes and the commissionable record is withdrawn, while
+// CloseWindow closes the commissioning window — the node's own, one of
+// [Node.OpenBasicWindow] or an administrator's: the PASE acceptor goes and the commissionable record is withdrawn, while
 // a PASE session already established and an armed fail-safe are left to
 // their commissioner. Without an open window it does nothing. A node
 // without a fabric that closes a basic window reopens its own window, as
@@ -607,9 +606,8 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 // before [Node.Start] completed, and [ErrStopped] from the first
 // [Node.Stop] on.
 //
-// Mirrors matter.js DeviceCommissioner.endCommissioning ("Close the open
-// commissioning window, whoever opened it",
-// packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at effbe2151), whose
+// Mirrors matter.js DeviceCommissioner.endCommissioning
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at effbe2151), whose
 // #closeWindow removes the PASE commissioner and exits commissioning mode
 // (:318-334); ADR 0025 principle 3.
 func (n *Node) CloseWindow(ctx context.Context) error {

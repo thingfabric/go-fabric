@@ -13,13 +13,13 @@ import (
 )
 
 // member is one context-tagged element of a hand-made message.
-type member struct {
+type rawMember struct {
 	tag   uint8
 	text  string // set: a UTF-8 string
 	bytes int    // else an octet string of this length, or, when 0, a uint
 }
 
-func messageOf(t *testing.T, members []member) []byte {
+func messageOf(t *testing.T, members []rawMember) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -48,10 +48,10 @@ func messageOf(t *testing.T, members []member) []byte {
 // message, as one of another length does.
 func TestSigma2OctetMembersRefuseAnotherType(t *testing.T) {
 	t.Parallel()
-	sigma2 := []member{{tag: 1, bytes: RandomSize}, {tag: 2}, {tag: 3, bytes: EphPubKeySize}, {tag: 4, bytes: 40}}
-	resume := []member{{tag: 1, bytes: ResumptionIDSize}, {tag: 2, bytes: aesccm.TagSize}, {tag: 3}}
+	sigma2 := []rawMember{{tag: 1, bytes: RandomSize}, {tag: 2}, {tag: 3, bytes: EphPubKeySize}, {tag: 4, bytes: 40}}
+	resume := []rawMember{{tag: 1, bytes: ResumptionIDSize}, {tag: 2, bytes: aesccm.TagSize}, {tag: 3}}
 	for name, tc := range map[string]struct {
-		members []member
+		members []rawMember
 		decode  func([]byte) error
 		octets  []int
 	}{
@@ -62,7 +62,7 @@ func TestSigma2OctetMembersRefuseAnotherType(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		for _, at := range tc.octets {
-			changed := append([]member(nil), tc.members...)
+			changed := append([]rawMember(nil), tc.members...)
 			changed[at].text = strings.Repeat("x", changed[at].bytes)
 			if err := tc.decode(messageOf(t, changed)); !errors.Is(err, ErrSessionState) {
 				t.Errorf("%s: tag %d as a string of the right length: %v, want ErrSessionState", name, changed[at].tag, err)
@@ -77,7 +77,7 @@ func TestSigma2OctetMembersRefuseAnotherType(t *testing.T) {
 func TestInitiatorFailedStepIsTheLast(t *testing.T) {
 	t.Parallel()
 	garbage := []byte{0x15, 0x18}
-	wrongMIC := messageOf(t, []member{{tag: 1, bytes: ResumptionIDSize}, {tag: 2, bytes: aesccm.TagSize}, {tag: 3}})
+	wrongMIC := messageOf(t, []rawMember{{tag: 1, bytes: ResumptionIDSize}, {tag: 2, bytes: aesccm.TagSize}, {tag: 3}})
 	record := &ResumptionRecord{SharedSecret: make([]byte, sharedSecretSize), ResumptionID: make([]byte, ResumptionIDSize)}
 	sigma2 := func(raw []byte) func(*Initiator) error {
 		return func(i *Initiator) error { _, err := i.ProcessSigma2Bytes(raw); return err }
@@ -90,7 +90,7 @@ func TestInitiatorFailedStepIsTheLast(t *testing.T) {
 		step   func(*Initiator) error
 	}{
 		"an undecodable Sigma2":          {step: sigma2(garbage)},
-		"a Sigma2 with no point":         {step: sigma2(messageOf(t, []member{{tag: 1, bytes: RandomSize}, {tag: 2}, {tag: 3, bytes: EphPubKeySize}, {tag: 4, bytes: 40}}))},
+		"a Sigma2 with no point":         {step: sigma2(messageOf(t, []rawMember{{tag: 1, bytes: RandomSize}, {tag: 2}, {tag: 3, bytes: EphPubKeySize}, {tag: 4, bytes: 40}}))},
 		"a Sigma2_Resume nobody asked":   {step: resume(wrongMIC)},
 		"an undecodable Sigma2_Resume":   {record: record, step: resume(garbage)},
 		"a Sigma2_Resume of a wrong MIC": {record: record, step: resume(wrongMIC)},

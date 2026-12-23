@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -145,9 +146,9 @@ func RegisterPeerSubscription(c *Interaction, id uint32) (*Subscription, error) 
 
 // BlockAtReportEnd wraps c in a clock for [SubscriptionsConfig].Clock that
 // blocks the registry as BlockNewActivity does once arm names it: on the
-// first Now at which none of its subscriptions is reading. The registry
-// reads Now only in resetTimer, under its lock, which a report's handler
-// runs after its read ended and before it asks isBlocked — so a report
+// first timeout it arms while none of its subscriptions is reading. The
+// registry arms them under its lock, and a report's handler has it do so after
+// its read ended and before it asks isBlocked — so a report
 // whose wait for the next chunk already failed meets a blocked registry
 // with that failure recorded. The seam of ClientSubscriptionHandlerTest.ts:186-197
 // at effbe2151, where the wait fails after the handler was blocked; a Go
@@ -162,12 +163,12 @@ type reportEndBlocker struct {
 	reg atomic.Pointer[Subscriptions]
 }
 
-func (b *reportEndBlocker) Now() time.Time {
+func (b *reportEndBlocker) AfterFunc(d time.Duration, fn func()) clock.Timer {
 	if r := b.reg.Load(); r != nil && !r.anyReadingLocked() {
 		b.reg.Store(nil)
 		r.blockLocked()
 	}
-	return b.Clock.Now()
+	return b.Clock.AfterFunc(d, fn)
 }
 
 // anyReadingLocked reports whether a subscription of r is reading; r.mu
@@ -175,15 +176,18 @@ func (b *reportEndBlocker) Now() time.Time {
 func (r *Subscriptions) anyReadingLocked() bool {
 	for forPeer := range r.peers.Values() {
 		for s := range forPeer.Values() {
-			s.mu.Lock()
-			reading := s.isReading
-			s.mu.Unlock()
-			if reading {
+			if s.reading {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// ForNode is o with the part a client node takes in the subscription.
+func ForNode(o SustainOptions, node interactionseam.SustainNode) *SustainOptions {
+	o.node = node
+	return &o
 }
 
 // DefaultSustainRetries is the default sustained schedule, for the

@@ -110,7 +110,7 @@ func TestResponderResetForNewSigma1_RenewsSessionID(t *testing.T) {
 	if second.ResponderSessionID != 0x2011 {
 		t.Fatalf("second Sigma2.ResponderSessionID = %#x, want 0x2011 — the id was not renewed", second.ResponderSessionID)
 	}
-	if got := responder.SessionID(); got != 0x2011 {
+	if got := responder.sessionIDForTest(); got != 0x2011 {
 		t.Fatalf("SessionID() = %#x, want 0x2011", got)
 	}
 	if renewCalls != 1 {
@@ -163,6 +163,10 @@ func (missingFabric) ResolveSigma1Destination([32]byte, [RandomSize]byte) (*Iden
 	return nil, nil, false
 }
 
+func (missingFabric) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
+	return nil, nil, false
+}
+
 func (missingFabric) CommitResolution() {}
 
 // TestResponderTakesItsSessionIDForAnAcceptedSigma1Only: a responder built
@@ -201,8 +205,8 @@ func TestResponderTakesItsSessionIDForAnAcceptedSigma1Only(t *testing.T) {
 	if _, err := sigma2Of(responder.ProcessSigma1([]byte{0x15, 0x18})); err == nil {
 		t.Fatal("a Sigma1 that does not parse was accepted")
 	}
-	if len(renewed) != 0 || responder.SessionID() != 0 {
-		t.Fatalf("after Sigma1s that start no handshake: renewer called with %v, SessionID %#x; want no call and no id", renewed, responder.SessionID())
+	if len(renewed) != 0 || responder.sessionIDForTest() != 0 {
+		t.Fatalf("after Sigma1s that start no handshake: renewer called with %v, SessionID %#x; want no call and no id", renewed, responder.sessionIDForTest())
 	}
 
 	if s2 := runHandshakeAgainst(t, responder, ipk, datatype.FabricID(fabricID), 0xAAAA); s2.ResponderSessionID != 0x3001 {

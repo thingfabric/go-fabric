@@ -62,3 +62,24 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 		}
 	}
 }
+
+// TestKeptListsHaveADecoder: a stored list without a generated decoder is
+// restored entry by entry, which only a server with a Restorer of its own
+// turns into the type it serves. The lists the persister keeps have one, but
+// for those named here, whose server does.
+func TestKeptListsHaveADecoder(t *testing.T) {
+	t.Parallel()
+	restored := map[string]bool{"CameraAvStreamManagement.StreamUsagePriorities": true}
+	for clusterID := range schema.Clusters() {
+		def := spec.Lookup(clusterID)
+		if def == nil {
+			continue
+		}
+		for i := range def.Attributes {
+			a := &def.Attributes[i]
+			if a.Type.Kind == spec.KindList && a.Decode == nil && nonVolatileKept(clusterID, a.ID) && !restored[def.Name+"."+a.Name] {
+				t.Errorf("%s.%s: no decoder, and no server is named that restores it", def.Name, a.Name)
+			}
+		}
+	}
+}

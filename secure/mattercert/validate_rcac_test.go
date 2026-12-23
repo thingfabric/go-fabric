@@ -32,7 +32,7 @@ type rcacBuildOpts struct {
 	basicConstraintsPathLen    uint8
 
 	hasKeyUsage bool
-	keyUsage    uint16
+	keyUsage    mattercert.KeyUsage
 
 	hasSKI bool
 	ski    []byte

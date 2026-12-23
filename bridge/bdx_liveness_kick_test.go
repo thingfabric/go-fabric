@@ -102,8 +102,8 @@ func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 // effbe2151 (describe "liveness kick on duplicate") onto the bridge's
 // reliable tracker: the duplicate's verdict, the retransmission of the
 // outstanding message through the listener, its schedule restarted. As in
-// matter.js, the 7 s base puts the backoff above the BDX cap, so the armed
-// wait is exactly 7.4 s (capBDXWait).
+// matter.js, the peer's intervals are 7 s: with the margin every wait would
+// exceed [bdxMaxRetransmissionInterval], and capBDXWait makes it 7.4 s.
 func TestBDXLivenessKickOnDuplicate(t *testing.T) {
 	t.Parallel()
 	const gap = 7100 * time.Millisecond

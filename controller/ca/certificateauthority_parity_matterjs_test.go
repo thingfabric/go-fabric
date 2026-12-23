@@ -237,15 +237,15 @@ func TestCertificateAuthoritySKI(t *testing.T) {
 	t.Run("derives root SKI as 160-bit SHA-1 of the public key (RFC 5280 method-1)", func(t *testing.T) {
 		t.Parallel()
 		rcac := decode(t, newCA(t, ca.Config{}).RootCert())
-		ski := rcac.Extensions.SubjectKeyID
-		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(rcac.PublicKey)) || !bytes.Equal(rcac.Extensions.AuthorityKeyID, ski) {
-			t.Fatalf("root SKI %x AKI %x", ski, rcac.Extensions.AuthorityKeyID)
+		ski := rcac.Extensions.SubjectKeyID()
+		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(rcac.PublicKey)) || !bytes.Equal(rcac.Extensions.AuthorityKeyID(), ski) {
+			t.Fatalf("root SKI %x AKI %x", ski, rcac.Extensions.AuthorityKeyID())
 		}
 	})
 	t.Run("derives ICAC SKI as 160-bit SHA-1 of the public key", func(t *testing.T) {
 		t.Parallel()
 		icac := decode(t, newCA(t, ca.Config{IntermediateCA: true}).ICACCert())
-		if ski := icac.Extensions.SubjectKeyID; len(ski) != 20 || !bytes.Equal(ski, sha1Of(icac.PublicKey)) {
+		if ski := icac.Extensions.SubjectKeyID(); len(ski) != 20 || !bytes.Equal(ski, sha1Of(icac.PublicKey)) {
 			t.Fatalf("ICAC SKI %x", ski)
 		}
 	})
@@ -257,11 +257,11 @@ func TestCertificateAuthoritySKI(t *testing.T) {
 			t.Fatal(err)
 		}
 		noc, rcac := decode(t, raw), decode(t, c.RootCert())
-		ski := noc.Extensions.SubjectKeyID
+		ski := noc.Extensions.SubjectKeyID()
 		if len(ski) != 20 || !bytes.Equal(ski, sha1Of(noc.PublicKey)) {
 			t.Fatalf("NOC SKI %x", ski)
 		}
-		if !bytes.Equal(noc.Extensions.AuthorityKeyID, rcac.Extensions.SubjectKeyID) {
+		if !bytes.Equal(noc.Extensions.AuthorityKeyID(), rcac.Extensions.SubjectKeyID()) {
 			t.Fatal("NOC AKI is not the root SKI")
 		}
 	})

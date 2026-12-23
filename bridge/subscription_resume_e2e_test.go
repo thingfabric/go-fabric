@@ -182,6 +182,10 @@ func (f resumeFabric) ResolveSigma1Destination(dest [32]byte, random [sigma.Rand
 	return nil, nil, false
 }
 
+func (f resumeFabric) ResolveFabricIndex(index datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	return f.controller, f.verifier, index == f.controller.FabricIndex
+}
+
 func (resumeFabric) CommitResolution() {}
 
 // silentAnswer makes the fake controller swallow ReportData without a
@@ -583,7 +587,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 	}
 	mustAttachRoot(t, br, append([]contract.ClusterServer{ac}, extra...))
 	br.AttachACLLister(core.StoredACL{Store: acl})
-	sessions := operational.NewManager(nopResumptionStore{})
+	sessions := operational.NewManager()
 	br.AttachSessionLookup(mustSessionLookup(t, func(id datatype.SessionID) (*channel.Session, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session() == nil {
@@ -668,7 +672,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult, _ *sessionparams.Parameters) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, nil, nil)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys})
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },

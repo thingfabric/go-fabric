@@ -12,8 +12,7 @@ import (
 )
 
 // RandomDiscriminator returns a uniformly-random 12-bit discriminator
-// suitable for a Matter setup payload. The Matter spec (§5.1.1.1.2)
-// reserves no specific values, so any 0..0xFFF is legal.
+// suitable for a Matter setup payload (Matter §5.1.1.5): none is reserved.
 func RandomDiscriminator() (uint16, error) {
 	var b [2]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -27,11 +26,11 @@ func RandomDiscriminator() (uint16, error) {
 func RandomPasscode() (uint32, error) { return setup.RandomPasscode(rand.Reader) }
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
-// longest salt Matter §3.10.1.5 admits (16 to 32 bytes). Mirrors matter.js
+// longest salt Matter §3.9 admits (16 to 32 bytes). Mirrors matter.js
 // packages/protocol/src/protocol/DeviceCommissioner.ts:133 at effbe2151 (the basic
 // window's `randomBytes(32)`) and
 // packages/node/src/behavior/system/commissioning/CommissioningClient.ts:617
-// (the enhanced window's).
+// at effbe2151 (the enhanced window's).
 func RandomSalt() ([]byte, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

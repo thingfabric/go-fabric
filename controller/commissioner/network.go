@@ -26,7 +26,7 @@ import (
 
 // The network steps of the flow (steps 16 and 17). Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1638-2071 at
-// effbe2151 with its helpers (:941-1134, #scanNetworks :2072-2104) and
+// effbe2151 with its helpers (:941-1134, #scanNetworks :2073-2104) and
 // constants (:308, :326-327).
 
 // WiFiNetwork are the credentials of the Wi-Fi network the device is to
@@ -585,7 +585,7 @@ func (f *flow) addThreadNetwork(ctx context.Context, dataset []byte, hint string
 }
 
 // networkAt reads the root's Networks and returns the entry at index
-// (ControllerCommissioningFlow.ts:1813-1825, :2010-2025).
+// (ControllerCommissioningFlow.ts:1813-1825, :2011-2025).
 func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.NetworkInfoStruct, error) {
 	v, ok, err := f.readValues(ctx, rootAttr(netcomm.ClusterID, netcomm.AttrNetworks))
 	if err != nil {

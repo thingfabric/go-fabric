@@ -55,7 +55,7 @@ func TestHeldIDIsNoSession(t *testing.T) {
 	if occ := m.Occupancy(); occ.Held != 1 || occ.Live != 0 || occ.Reserved != 0 || occ.Free() != SessionIDSpace-1 {
 		t.Errorf("Occupancy %+v, %d free; want one held", occ, occ.Free())
 	}
-	if _, err := m.OpenFromPase(s, 1, 2, 3, make([]byte, 32), nil); !errors.Is(err, ErrStakeLost) {
+	if _, err := m.OpenFromPase(s, PASESession{LocalNodeID: 1, PeerNodeID: 2, PeerSessionID: 3, SharedSecret: make([]byte, 32)}); !errors.Is(err, ErrStakeLost) {
 		t.Errorf("an install under the held id: %v, want ErrStakeLost", err)
 	}
 
@@ -92,7 +92,7 @@ func TestHeldIDIsNoSession(t *testing.T) {
 // a stake, never a held id, and the ids handed out never repeat a held one.
 func TestHeldIDOutlivesAFullTable(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	held := map[datatype.SessionID]bool{}
 	for i := range SessionIDSpace {
 		s := mustStake(t, m)
@@ -125,7 +125,7 @@ func TestSupersessionAcrossTables(t *testing.T) {
 		t.Helper()
 		m, _ := newEstablishingManager(t)
 		var got []pair
-		m.SetOnSessionSuperseded(func(older, newer datatype.SessionID) { got = append(got, pair{older, newer}) })
+		m.OnSessionSuperseded(func(older, newer datatype.SessionID) { got = append(got, pair{older, newer}) })
 		return m, &got
 	}
 	open := func(t *testing.T, m *Manager, fabric datatype.FabricIndex, peer datatype.NodeID, cats ...uint32) *Entry {

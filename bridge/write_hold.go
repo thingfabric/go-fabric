@@ -106,8 +106,8 @@ func merged(rs []writeRecord) writeRecord {
 // paths of that endpoint update the notifier's memory and are held here,
 // neither advanced nor marked dirty; [Bridge.settleWrite] settles them when
 // the last write that holds the endpoint ends, against the records of
-// every write that ended while the hold was open. matter.js writes each attribute data in a transaction of
-// its own (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
+// every write that ended while the hold was open. matter.js gives each attribute data its own transaction
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
 // at effbe2151, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at

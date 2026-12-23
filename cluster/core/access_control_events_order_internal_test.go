@@ -170,9 +170,9 @@ func TestAccessControlConcurrentWritesTellInStoreOrder(t *testing.T) {
 	}
 }
 
-// TestSameACLEntry holds the comparison of two stored entries to that of
+// TestSameACLGrant holds the comparison of two stored entries to that of
 // their wire forms, field by field.
-func TestSameACLEntry(t *testing.T) {
+func TestSameACLGrant(t *testing.T) {
 	t.Parallel()
 	entries := make([]store.ACLEntry, 0, 19)
 	entries = append(entries,
@@ -200,8 +200,8 @@ func TestSameACLEntry(t *testing.T) {
 	}
 	for _, a := range entries {
 		for _, b := range entries {
-			if got, want := sameACLEntry(a, b), reflect.DeepEqual(aclEntryStruct(a), aclEntryStruct(b)); got != want {
-				t.Errorf("sameACLEntry(%+v, %+v) = %t, want %t", a, b, got, want)
+			if got, want := sameACLGrant(a, b), reflect.DeepEqual(aclEntryStruct(a), aclEntryStruct(b)); got != want {
+				t.Errorf("sameACLGrant(%+v, %+v) = %t, want %t", a, b, got, want)
 			}
 		}
 	}

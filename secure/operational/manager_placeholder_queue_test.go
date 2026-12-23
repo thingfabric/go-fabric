@@ -17,7 +17,7 @@ import (
 // ([Manager.compactPlaceholdersLocked]; review II, R2-P3-lan-dev-02).
 func TestPlaceholderQueueStaysWithinAFactorOfTheTable(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	kept, err := m.AllocateStake()
 	if err != nil {
 		t.Fatalf("AllocateStake: %v", err)
@@ -56,7 +56,7 @@ func TestPlaceholderQueueStaysWithinAFactorOfTheTable(t *testing.T) {
 // session.
 func TestSessionsNamesTheEstablishedPASESessionsOnly(t *testing.T) {
 	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	paseIDs := func() (ids []datatype.SessionID) {
 		for _, s := range m.Sessions() {
 			if s.IsPASE {

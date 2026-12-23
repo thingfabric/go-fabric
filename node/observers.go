@@ -30,7 +30,7 @@ import (
 // observers attach to (packages/protocol/src/fabric/
 // FabricManager.ts:61-68 `#events`); a failing observer is logged and the
 // remaining observers still run (FabricManager.ts:434-440 `unhandled` at
-// effbe2151, "Log unhandled errors but do not abort deletion").
+// effbe2151, for the deletion of a fabric).
 //
 // They follow the node's one callback rule (ADR 0025 principle 8):
 // [Config].Observers and [Node.Observe] run on the goroutine of the event
@@ -144,7 +144,7 @@ type Observers struct {
 	//
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a session replaced under its id by a new one, that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.
@@ -157,7 +157,7 @@ type Observers struct {
 	// Given in [Config] or through [Node.Observe], the hook runs on the
 	// goroutine of the event; for a subscription moved by a supersession (a newer session of the
 	// same subject), that is inside the session table's
-	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.SetOnSessionSuperseded]):
+	// establishment order ([thingfabric.dev/go-fabric/secure/operational.Manager.OnSessionSuperseded]):
 	// it must not block on, or take a lock held across, anything that
 	// establishes a CASE session on this node (F-b25ed960-40).
 	// [Node.ObserveAsync] has no such rule.

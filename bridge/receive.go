@@ -365,10 +365,10 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src net.Addr) error {
 
 // unsecuredWindowTable is the per-source duplicate-detection state of the
 // unsecured session, and its lifetime is the handshake's: matter.js keeps
-// the reception state in the UnsecuredSession, and an unsecured session
-// created for an inbound message does not outlive that message unless a
-// protocol handler adopts it — PASE and CASE do, until their exchange ends
-// (packages/protocol/src/protocol/ExchangeManager.ts:243-255,
+// the reception state in the UnsecuredSession, which it drops with the last
+// exchange a PASE or CASE handshake holds on it, or at once when the message
+// started none
+// (packages/protocol/src/protocol/ExchangeManager.ts:244-255,
 // packages/protocol/src/session/UnsecuredSession.ts:94-102 at effbe2151).
 //
 // Here a window is bound to the exchanges of its source's new messages and
@@ -1278,7 +1278,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // handling of a request throws. Found by the CHIP harness (TC-ACL-2.3 waited
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader, op string, decodeErr error) error {
-	status := decodeErrorStatus(decodeErr)
+	status := im.StatusOf(decodeErr)
 	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
 	if err != nil {
 		return err
@@ -1289,15 +1289,6 @@ func (b *Bridge) replyDecodeError(src net.Addr, requestHdr *message.Header, prot
 	}
 	b.dischargeOwedAck(requestHdr.SessionID, proto.ExchangeID, !proto.Initiator)
 	return decodeErr
-}
-
-// decodeErrorStatus is the status a request that does not decode is
-// answered with ([Bridge.replyDecodeError]).
-func decodeErrorStatus(decodeErr error) contract.Status {
-	if sce, ok := errors.AsType[im.StatusCodeError](decodeErr); ok {
-		return sce.MatterStatusCode()
-	}
-	return contract.StatusFailure
 }
 
 // refuseUnacknowledging applies the two receive rules of an exchange that

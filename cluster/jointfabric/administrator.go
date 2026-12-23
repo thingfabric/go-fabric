@@ -519,7 +519,7 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 	if err := window.OpenWindow(ctx, core.OpenWindowParams{ // joint-fabric-administrator-server.cpp:234-236
 		CommissioningTimeoutSeconds: req.CommissioningTimeout, PAKEPasscodeVerifier: req.PakePasscodeVerifier,
 		Discriminator: req.Discriminator, Iterations: req.Iterations, Salt: req.Salt,
-		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, JointFabric: true,
+		AdminFabricIndex: fabricIndex, AdminVendorID: fabric.VendorID, Kind: core.WindowKindJointFabric,
 	}); err != nil {
 		return nil, statusErr(contract.StatusInvalidCommand, "OpenJointCommissioningWindow: %v", err)
 	}

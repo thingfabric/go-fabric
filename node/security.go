@@ -259,12 +259,12 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.Fa
 	c.logger.InfoContext(ctx, "case.identity.ipk_rotated", slog.Int("fabric_index", int(fabricIndex)), slog.Int("keys", len(ipks)))
 }
 
-// ResolveFabricIndex implements [sigma.FabricIndexResolver]: a resumed
+// ResolveFabricIndex is the identity of a fabric by its index: a resumed
 // session answers as the fabric its resumption record names, not as the
 // most recently installed one. Without it a controller resuming on fabric
 // 1 after fabric 2 was installed got a session on fabric 2, and every
 // access check failed (TC-ACL-2.10 after the reboot).
-func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
+func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.IdentityResolver's signature
 	id, ver, _, ok := c.resolveFabricIndex(fabricIndex)
 	return id, ver, ok
 }
@@ -291,10 +291,7 @@ type handshakeResolver struct {
 	held *handshakeStake
 }
 
-var (
-	_ sigma.IdentityResolver    = handshakeResolver{}
-	_ sigma.FabricIndexResolver = handshakeResolver{}
-)
+var _ sigma.IdentityResolver = handshakeResolver{}
 
 // CommitResolution implements [sigma.IdentityResolver]: the
 // Sigma1 the last resolution served was accepted, so the handshake answers
@@ -413,8 +410,11 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // (packages/protocol/src/common/FailsafeContext.ts:171-174 at effbe2151);
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
-func (c *caseIdentities) persistAdmitted(ctx context.Context, sessions *operational.Manager, gen uint64, rec store.ResumptionRecord) error {
-	if err := sessions.PersistResumption(ctx, rec); err != nil {
+func (c *caseIdentities) persistAdmitted(ctx context.Context, gen uint64, rec store.ResumptionRecord) error {
+	if c.resumptions == nil {
+		return nil
+	}
+	if err := c.resumptions.UpsertResumption(ctx, rec); err != nil {
 		return err
 	}
 	c.dropIfReplaced(ctx, gen, rec)
@@ -660,7 +660,7 @@ func wireSecurity(
 	logger *slog.Logger,
 	events *sessionEvents,
 ) (*security, error) {
-	sessions := operational.NewManager(st)
+	sessions := operational.NewManager()
 	sessions.SetClock(br.Clock())
 
 	// The session lookup is what turns a Header.SessionID on the wire into
@@ -848,7 +848,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					// bridge decides it: the record on a resumption, the
 					// composed record → TXT timing after a Sigma2 without
 					// SessionParameters, nothing after one with them.
-					return sessions.OpenFromSigmaAsInitiator(stake, fabricIndex, localNodeID, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys, res.PeerSessionParams, known)
+					return sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys, PeerParameters: res.PeerSessionParams, KnownParameters: known})
 				})
 				if err != nil {
 					return err
@@ -870,7 +870,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
 					SharedSecret: res.SharedSecret, PeerCATs: res.PeerCATs,
 				}, initiatorRecordParameters(res, recordParams, known))
-				if err := ids.persistAdmitted(ctx, sessions, gen, rec); err != nil {
+				if err := ids.persistAdmitted(ctx, gen, rec); err != nil {
 					logger.DebugContext(ctx, "case.initiator.resumption_persist", slog.Any("err", err))
 				}
 				return nil
@@ -1016,7 +1016,7 @@ func buildPaseAdapterFromContext(life context.Context, sessions *operational.Man
 		// enters the table, as matter.js fixes them in the session's
 		// constructor (NodeSession.ts:105, Session.ts:103) before it
 		// registers the session (NodeSession.ts:163-165).
-		entry, err := sessions.OpenFromPase(stake, 0, 0, est.PeerSessionID, est.SharedSecret, est.PeerParameters)
+		entry, err := sessions.OpenFromPase(stake, operational.PASESession{PeerSessionID: est.PeerSessionID, SharedSecret: est.SharedSecret, PeerParameters: est.PeerParameters})
 		if err != nil {
 			sessions.ReleaseStake(stake)
 			return err
@@ -1207,7 +1207,10 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 	// the handshake's completion ([caseEstablishment.complete];
 	// F-b25ed960-37); TC-SC-3.2 checks the resume.
 	storeCtx := context.WithoutCancel(life)
-	resumption := resumptionLookup{ctx: storeCtx, sessions: sessions, claims: &ids.claims, logger: ids.logger}
+	var resumption sigma.ResumptionStore
+	if ids.resumptions != nil {
+		resumption = resumptionLookup{ctx: storeCtx, records: ids.resumptions, claims: &ids.claims, logger: ids.logger}
+	}
 
 	// The session is installed establishing; the bridge reports its
 	// handshake's end ([caseEstablishment]).
@@ -1262,7 +1265,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			// Establishing: the pickers, the listing and the per-peer cap
 			// leave it out until the adapter reports the handshake
 			// completed ([caseEstablishment.complete]).
-			return sessions.OpenEstablishing(stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, peerParams)
+			return sessions.OpenEstablishing(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: localNodeID, PeerNodeID: peerNodeID, PeerSessionID: peerSessionID, PeerCATs: peerCATs, Keys: keys, PeerParameters: peerParams})
 		})
 		if openErr != nil {
 			held.release(effectiveID)
@@ -1285,7 +1288,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 			// :226 at effbe2151; Fable P-5a).
 			params := est.PeerSessionParams
 			if est.Resume.Resumed {
-				if prev, err := sessions.LookupResumption(storeCtx, est.Resume.PresentedResumptionID); err == nil {
+				if prev, err := ids.resumptions.GetResumptionByID(storeCtx, est.Resume.PresentedResumptionID); err == nil {
 					params = prev.SessionParameters
 				}
 			}
@@ -1462,7 +1465,7 @@ func (s *caseEstablishment) save(p *pendingCASE) {
 		s.ids.testBeforeRecord()
 	}
 	if p.hasRec {
-		if err := s.ids.persistAdmitted(s.ctx, s.sessions, p.gen, p.rec); err != nil {
+		if err := s.ids.persistAdmitted(s.ctx, p.gen, p.rec); err != nil {
 			if s.logger != nil {
 				s.logger.Warn("case.resumption.persist_failed", slog.Any("err", err))
 			}
@@ -1507,9 +1510,9 @@ func (s *caseEstablishment) take(id datatype.SessionID) *pendingCASE {
 type resumptionLookup struct {
 	// ctx is what the lookups run under: the node's lifetime without its
 	// cancellation ([buildCaseAdapter]).
-	ctx      context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange responder
-	sessions *operational.Manager
-	claims   *resumeClaims
+	ctx     context.Context //nolint:containedctx // the node's lifetime values, held by the per-exchange responder
+	records store.Resumption
+	claims  *resumeClaims
 	// logger receives a lookup the store could not answer (WB-7d).
 	logger *slog.Logger
 }
@@ -1563,7 +1566,7 @@ func (c *resumeClaims) release(id []byte) {
 
 // GetByID implements [sigma.ResumptionStore].
 func (l resumptionLookup) GetByID(resumptionID []byte) (*sigma.ResumptionRecord, error) {
-	rec, err := l.sessions.LookupResumption(l.ctx, resumptionID)
+	rec, err := l.records.GetResumptionByID(l.ctx, resumptionID)
 	if err != nil {
 		// The sigma responder reads any error as no record and answers
 		// with a full CASE; a store that could not answer is logged first
@@ -1639,5 +1642,5 @@ func caseAdapterTTL(br *Bridge) time.Duration {
 // The bridge's method closes what it moved onto a newer session already
 // closed (bridge.Bridge.SessionSuperseded).
 func wireSupersession(sessions *operational.Manager, br *Bridge) {
-	sessions.SetOnSessionSuperseded(br.SessionSuperseded)
+	sessions.OnSessionSuperseded(br.SessionSuperseded)
 }

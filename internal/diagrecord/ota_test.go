@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 )
@@ -155,11 +156,11 @@ func TestOTABookProviderPeersApart(t *testing.T) {
 		t.Errorf("consent: %q and %q", ra.OTA.Consent, rz.OTA.Consent)
 	}
 	clk.add(time.Minute)
-	b.Status(a, "Downloading", 2)
+	b.Status(a, core.OTAUpdateDownloading, 2)
 	if len(*ended) != 0 {
 		t.Fatal("a running status ended the attempt")
 	}
-	b.Status(a, "Cancelled", 2)
+	b.Status(a, core.OTAUpdateCancelled, 2)
 	if len(*ended) != 1 || (*ended)[0] != a {
 		t.Fatalf("ended %v", *ended)
 	}
@@ -239,5 +240,31 @@ func TestOTABookUnknownRequestorCause(t *testing.T) {
 	}
 	if pairsignal.OTAProviderUnreachable != diagreport.ReasonProviderUnreachable {
 		t.Error("the requestor and the report spell an unreachable provider differently")
+	}
+}
+
+// TestOTABookBoundsProducts: a book keeps the lookups of otaProducts products
+// and drops the product first looked up longest ago, whether or not it was
+// looked up again since.
+func TestOTABookBoundsProducts(t *testing.T) {
+	b, _, _ := newTestBook(diagreport.OTASideProvider)
+	vid := uint16(0xFFF1)
+	k := OTAKey{Fabric: 1, Node: 0xA}
+	b.Sink(pairsignal.Event{Kind: pairsignal.OTAQuery, FabricIndex: 1, PeerNodeID: 0xA})
+	lookUp := func(pid uint16) { b.Sink(pairsignal.Event{Kind: pairsignal.OTALookup, VendorID: vid, ProductID: pid}) }
+	kept := func(pid uint16) int {
+		rec, _, _ := b.Snapshot(k, &vid, &pid)
+		return len(rec.Lookups)
+	}
+	for pid := range uint16(otaProducts) {
+		lookUp(pid)
+	}
+	lookUp(0)
+	if n, m := kept(0), kept(1); n != 2 || m != 1 {
+		t.Fatalf("a full book keeps %d lookups of the first product and %d of the second, want 2 and 1", n, m)
+	}
+	lookUp(otaProducts)
+	if n, m, l := kept(0), kept(1), kept(otaProducts); n != 0 || m != 1 || l != 1 {
+		t.Fatalf("past its bound the book keeps %d lookups of the first product, %d of the second, %d of the new one; want 0, 1 and 1", n, m, l)
 	}
 }

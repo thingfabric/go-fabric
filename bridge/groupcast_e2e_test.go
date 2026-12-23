@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
@@ -75,7 +76,7 @@ func TestGroupcastEndToEnd(t *testing.T) {
 		if len(updates) != 1 {
 			t.Fatalf("AuxiliaryAccessUpdated events = %d, want 1", len(updates))
 		}
-		if ev := updates[0].Payload.(mattercore.AuxiliaryAccessUpdatedEvent); ev.FabricIndex != gh.fabric || ev.AdminNodeID == nil || *ev.AdminNodeID != harnessControllerNodeID {
+		if ev := updates[0].Payload.(acldef.AuxiliaryAccessUpdatedEvent); ev.FabricIndex != gh.fabric || ev.AdminNodeId.Null || ev.AdminNodeId.Value != harnessControllerNodeID {
 			t.Errorf("AuxiliaryAccessUpdated = %+v", ev)
 		}
 

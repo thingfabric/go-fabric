@@ -142,7 +142,7 @@ func TestSigma_Resume_RoundTrip(t *testing.T) {
 	}
 	// ResumeKeys must be non-zero.
 	var zeroKeys SessionKeys
-	if result.ResumeKeys == zeroKeys {
+	if result.Established.Keys == zeroKeys {
 		t.Fatal("ResumeKeys are all-zero after resume")
 	}
 	// Sigma3 must NOT be expected (Sigma2Resume is non-nil, not Sigma2).
@@ -398,17 +398,16 @@ func TestSigma_Resume_AdoptsPeerSessionState(t *testing.T) {
 	if !ok {
 		t.Fatal("SessionKeys() ok=false after a successful resume")
 	}
-	if keys != result.ResumeKeys {
-		t.Error("SessionKeys() does not match result.ResumeKeys")
+	if keys != result.Established.Keys {
+		t.Error("SessionKeys() does not match result.Established.Keys")
 	}
 
-	if _, _, ok := responder.SessionIdentity(); !ok {
+	if _, _, ok := responder.identityForTest(); !ok {
 		t.Error("SessionIdentity() ok=false after a successful resume")
 	}
 }
 
-// stubFabricIndexResolver implements both [IdentityResolver] and
-// [FabricIndexResolver] for exercising the resume path's optional
+// stubFabricIndexResolver implements [IdentityResolver] for exercising the resume path's optional
 // fabric-lookup branch. ResolveSigma1Destination always misses — the
 // resume path never calls it (there is no DestinationID on a resuming
 // Sigma1), so it stands in only to satisfy the [IdentityResolver]
@@ -476,7 +475,7 @@ func TestSigma_Resume_FabricIndexResolver_SelectsRecordFabric(t *testing.T) {
 		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
 	}
 
-	gotFabricIndex, _, ok := responder.SessionIdentity()
+	gotFabricIndex, _, ok := responder.identityForTest()
 	if !ok {
 		t.Fatal("SessionIdentity() ok=false after resume")
 	}
@@ -527,50 +526,22 @@ func TestSigma_Resume_FabricIndexResolver_MissFallsToFullSigma(t *testing.T) {
 	}
 }
 
-// stubIdentityOnlyResolver implements [IdentityResolver] but
-// deliberately NOT [FabricIndexResolver] — the single-fabric / legacy
-// resolver shape that predates the resume-time fabric lookup.
-type stubIdentityOnlyResolver struct {
+// oneIdentityResolver answers every destination with one identity, and the
+// fabric index that identity has.
+type oneIdentityResolver struct {
 	identity *Identity
 	verifier PeerVerifier
 }
 
-func (s stubIdentityOnlyResolver) ResolveSigma1Destination(_ [32]byte, _ [RandomSize]byte) (*Identity, PeerVerifier, bool) {
+func (s oneIdentityResolver) ResolveSigma1Destination(_ [32]byte, _ [RandomSize]byte) (*Identity, PeerVerifier, bool) {
 	return s.identity, s.verifier, true
 }
 
-func (stubIdentityOnlyResolver) CommitResolution() {}
-
-// TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline
-// verifies that an IdentityResolver which does not also implement
-// FabricIndexResolver leaves the responder's constructor-time
-// baseline identity untouched and the resume still succeeds — the
-// type-asserted lookup in tryResume is purely additive.
-func TestSigma_Resume_IdentityResolverWithoutFabricLookup_KeepsBaseline(t *testing.T) {
-	sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
-
-	store := newStubStore()
-	store.put(&ResumptionRecord{
-		SharedSecret: sharedSecret,
-		ResumptionID: rid,
-	})
-
-	respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
-	v := testVerifier{}
-	responder := NewResponder(ResponderConfig{
-		Identity: respID, Verifier: v, SessionID: 0x2001,
-		Resumption: store,
-		Resolver:   stubIdentityOnlyResolver{identity: respID, verifier: v},
-	})
-
-	result, err := responder.ProcessSigma1(sigma1Bytes)
-	if err != nil {
-		t.Fatalf("ProcessSigma1: %v", err)
-	}
-	if !result.IsResume() {
-		t.Fatal("expected Sigma2_Resume path but got Full Sigma")
-	}
+func (s oneIdentityResolver) ResolveFabricIndex(index datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
+	return s.identity, s.verifier, s.identity == nil || s.identity.FabricIndex == index
 }
+
+func (oneIdentityResolver) CommitResolution() {}
 
 // TestResumptionSaltUsesLocalResumptionID pins the session-key derivation
 // during Sigma2_Resume against a fixed input vector, locking the salt

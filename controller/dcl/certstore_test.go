@@ -449,11 +449,11 @@ func TestCertificateStorePeriodicCarriesOpenValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancel()
-	if v, _ := s.periodic.Value(periodicKey{}).(string); v != "daemon" || s.periodic.Err() != nil {
-		t.Fatalf("periodic: value %q, err %v; want %q, live", v, s.periodic.Err(), "daemon")
+	if v, _ := s.life.Value(periodicKey{}).(string); v != "daemon" || s.life.Err() != nil {
+		t.Fatalf("life: value %q, err %v; want %q, live", v, s.life.Err(), "daemon")
 	}
 	s.Close()
-	if s.periodic.Err() == nil {
+	if s.life.Err() == nil {
 		t.Fatal("Close left the periodic update running")
 	}
 }

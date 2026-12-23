@@ -21,7 +21,7 @@ import (
 // facade — holding one PASE session that AddNOC adopted onto fabric 1.
 func paseCloseBridge(t *testing.T) (*Bridge, *operational.Manager, *clocktest.Fake) {
 	t.Helper()
-	mgr := operational.NewManager(nil)
+	mgr := operational.NewManager()
 	e, err := openPaseFresh(mgr, 1, 2, 7, []byte("pase-shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
@@ -60,7 +60,7 @@ func paseSessionID(t *testing.T, mgr *operational.Manager) datatype.SessionID {
 	return 0
 }
 
-// TestPASEClosedOnCommissioningCompleteParity pins Matter §11.10.6.6 step 4
+// TestPASEClosedOnCommissioningCompleteParity pins Matter §11.10.7.6 step 4
 // as matter.js packages/protocol/src/common/FailsafeContext.ts:138-160 at
 // effbe2151 performs it (completeCommission; step 4 at :156-157 calls
 // closePaseSession, awaited before the response is built,

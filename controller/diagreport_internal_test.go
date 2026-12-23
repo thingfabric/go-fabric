@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
@@ -152,18 +154,18 @@ func TestStepDataCarriesThreadComparison(t *testing.T) {
 	t.Parallel()
 	c, _ := traced()
 	rec := c.newPairRecorder("pair")
-	ch, matched, routable, connected := uint16(11), true, 0, true
+	ch, matched, routable, connected, leader := uint16(11), true, 0, true, threaddiag.RoutingRoleLeader
 	rec.mu.Lock()
 	d := rec.stepData(&commissioner.StepData{
 		DatasetChannel: &ch, ScanExtPANIDMatched: &matched, ScanChannels: []uint16{25},
-		Reconnect: &commissioner.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3},
+		Reconnect: &commissioner.ReconnectState{ThreadRole: &leader, ThreadChannel: &ch, Connected: &connected, Interfaces: &commissioner.ReconnectInterfaces{MeshLocal: 3}},
 	})
 	rec.mu.Unlock()
 	if d.DatasetChannel == nil || *d.DatasetChannel != 11 || d.ScanExtPANIDMatched == nil || !*d.ScanExtPANIDMatched || len(d.ScanChannels) != 1 || d.ScanChannels[0] != 25 {
 		t.Fatalf("scan comparison %+v", d)
 	}
-	want := diagreport.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3}
-	if d.Reconnect == nil || *d.Reconnect != want {
+	want := &diagreport.ReconnectState{ThreadRole: "Leader", ThreadChannel: &ch, Connected: &connected, RoutableAddresses: &routable, MeshLocalAddresses: 3}
+	if !reflect.DeepEqual(d.Reconnect, want) {
 		t.Fatalf("reconnect %+v", d.Reconnect)
 	}
 }
@@ -187,7 +189,7 @@ func TestStepDataNamesCommandsAsTheReportFormat(t *testing.T) {
 		{&commissioner.StepData{NetworkCommand: netcommdef.CmdConnectNetwork, NetworkingStatus: &net}, `{"networking_status":7,"network_command":"connectNetwork"}`},
 		{&commissioner.StepData{NOCCommand: opcredsdef.CmdAddNoc, NOCStatus: &noc}, `{"noc_command":"addNoc","noc_status":5}`},
 		{&commissioner.StepData{NOCCommand: opcredsdef.CmdUpdateFabricLabel, NOCStatus: &noc}, `{"noc_command":"updateFabricLabel","noc_status":5}`},
-		{&commissioner.StepData{Reconnect: &commissioner.ReconnectState{Summary: "the device reports no network state"}}, `{"reconnect_probe":"the device reports no network state","reconnect":{}}`},
+		{&commissioner.StepData{Reconnect: &commissioner.ReconnectState{}}, `{"reconnect_probe":"the device reports no network state","reconnect":{}}`},
 		{&commissioner.StepData{}, `{}`},
 	} {
 		got, err := json.Marshal(rec.stepData(tc.data))

@@ -80,16 +80,16 @@ type browse struct {
 	st        string
 	filter    *ingressFilter
 	ptr       *Name
-	ptrObs    *nameObserver
+	ptrHold   *nameHold
 	instances *omap[string, *browsed]
 	hosts     map[string]bool
-	cancel    func()
+	asking    *discovery
 }
 
 // browsed is one instance a browse follows.
 type browsed struct {
-	svc *Service
-	obs *nameObserver
+	svc  *Service
+	hold *nameHold
 }
 
 func (b *browse) matches(r *Record) bool {
@@ -100,10 +100,9 @@ func (b *browse) matches(r *Record) bool {
 func (b *browse) start() {
 	b.filter = b.n.addFilter(b.matches)
 	b.ptr = b.n.get(b.st)
-	b.ptrObs = &nameObserver{fn: func(Changes) { b.follow() }}
-	b.ptr.on(b.ptrObs)
+	b.ptrHold = b.ptr.observe(func(Changes) { b.follow() })
 	b.follow()
-	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
+	b.asking = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
 }
 
 // follow opens a view of every instance the type's PTR records name and
@@ -129,7 +128,7 @@ func (b *browse) follow() {
 		}
 		in, _ := b.instances.get(key)
 		b.instances.del(key)
-		in.svc.name.off(in.obs)
+		in.hold.release()
 		in.svc.close()
 		dropped = true
 	}
@@ -165,8 +164,7 @@ func (b *browse) track(qname string) {
 	}
 	in := &browsed{svc: newService(b.n, qname, false)}
 	nm := in.svc.name
-	in.obs = &nameObserver{fn: func(c Changes) { b.resolveHosts(c.Name) }}
-	nm.on(in.obs)
+	in.hold = nm.observe(func(c Changes) { b.resolveHosts(c.Name) })
 	b.instances.set(key, in)
 	hasSRV, hasTXT := false, false
 	for _, r := range nm.records.values() {
@@ -246,11 +244,11 @@ func (b *browse) collect() []Instance {
 }
 
 func (b *browse) stop() {
-	b.cancel()
+	b.asking.leave()
 	b.n.deleteFilter(b.filter)
 	for _, in := range b.instances.values() {
-		in.svc.name.off(in.obs)
+		in.hold.release()
 		in.svc.close()
 	}
-	b.ptr.off(b.ptrObs)
+	b.ptrHold.release()
 }

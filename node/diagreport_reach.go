@@ -586,22 +586,22 @@ func (rec *reachRecorder) mdnsEvent(e mdns.ResponderEvent) {
 	}
 	switch e.Kind {
 	case mdns.ResponderInterfacesChanged:
-		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachAddressChange, Interface: e.Interface, Reason: string(e.Change)})
+		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachAddressChange, Interface: e.Interface, Reason: string(diagreport.AddressChange(e.Change))})
 	case mdns.ResponderGoodbye:
-		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDGoodbye, Interface: e.Interface, Reach: string(e.Reach)})
+		rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDGoodbye, Interface: e.Interface, Reach: diagreport.SendReach(e.Reach)})
 	case mdns.ResponderAnnounced:
 		matched := false
 		for idx, f := range rec.fabrics {
 			if f.instance != "" && slices.Contains(e.Instances, f.instance) {
 				matched = true
-				f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, FabricIndex: idx, Interface: e.Interface, Reach: string(e.Reach), Instance: f.instance})
+				f.events.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, FabricIndex: idx, Interface: e.Interface, Reach: diagreport.SendReach(e.Reach), Instance: f.instance})
 			}
 		}
 		// An announcement of no known fabric's instance (one published
 		// before its fabric's record names it, the commissionable
 		// record) still shows the host announced after a change.
 		if !matched {
-			rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, Interface: e.Interface, Reach: string(e.Reach)})
+			rec.node.add(diagreport.ReachEvent{At: e.At, Kind: diagreport.ReachDNSSDAnnounce, Interface: e.Interface, Reach: diagreport.SendReach(e.Reach)})
 		}
 	case mdns.ResponderQuery:
 		rec.queryLocked(e)

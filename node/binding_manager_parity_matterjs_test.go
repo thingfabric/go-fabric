@@ -314,7 +314,7 @@ func (b *bqSwitch) selfBinding(ep datatype.EndpointNumber) bindingdef.TargetStru
 func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :118-145. matter.js registers before the node is online and the
+	// BindingManagerTest.ts:118-145. matter.js registers before the node is online and the
 	// queue flushes on its online event (BindingManager.ts:65-78,
 	// :119-129, :230-237); the Go node attaches its Binding servers once it
 	// is online and its CASE identities are loaded (node.Start,
@@ -358,7 +358,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :327-362. Two Binding servers — two switches — bind one group: both
+	// BindingManagerTest.ts:327-362. Two Binding servers — two switches — bind one group: both
 	// resolve to the one group session of the fabric's group, the same
 	// sender (groups.Manager caches it per group and key).
 	t.Run("group kind: two registrations against the same groupId share the same ClientGroup", func(t *testing.T) {
@@ -380,7 +380,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :554-579. The switch declares OnOff as a client; a self-binding to
+	// BindingManagerTest.ts:554-579. The switch declares OnOff as a client; a self-binding to
 	// its OnOff finds no OnOff server (node.nodeTopology.HasServer asks the
 	// endpoint's servers, never its client list).
 	t.Run("kind=server rejects when the endpoint only has the cluster as a client, not a server", func(t *testing.T) {
@@ -413,7 +413,7 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// :792-820. The key goes in after the replacement, locally.
+	// BindingManagerTest.ts:792-820. The key goes in after the replacement, locally.
 	t.Run("kind=group resolves on a key provisioned after its fabric was replaced", func(t *testing.T) {
 		b := newBQSwitch(t, bqOptions{})
 		h := observeBindings(b.dev.Node().Bindings())
@@ -430,9 +430,8 @@ func TestBindingManagerNodeParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :822-853. "A session established before UpdateNOC still holds the
-	// previous Fabric object", through which matter.js provisions the key.
-	// The Go node keeps one group state per fabric index (groups.Manager)
+	// BindingManagerTest.ts:822-853. matter.js provisions the key through the
+	// Fabric that a session older than the UpdateNOC refers to. The Go node keeps one group state per fabric index (groups.Manager)
 	// and closes the fabric's sessions on UpdateNOC, so nothing holds a
 	// superseded fabric: the key goes in the way an administrator's session
 	// reaches the fabric, KeySetWrite and GroupKeyMap over CASE — the path

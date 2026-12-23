@@ -18,15 +18,15 @@ import (
 // it is asked to start fails.
 type quiesceCollectorP10 struct{}
 
-func (quiesceCollectorP10) GetSizeForIntent(context.Context, uint8) (uint64, error) {
+func (quiesceCollectorP10) LogSize(context.Context, diaglogsdef.IntentEnum) (uint64, error) {
 	return 2 * MatterDiagnosticLogsInlineCap, nil
 }
 
-func (quiesceCollectorP10) GetLogForIntent(context.Context, uint8, int) ([]byte, LogTimestamps, error) {
+func (quiesceCollectorP10) NewestLogs(context.Context, diaglogsdef.IntentEnum, int) ([]byte, LogTimestamps, error) {
 	return nil, LogTimestamps{}, ErrNoLogs
 }
 
-func (quiesceCollectorP10) StartLogCollection(context.Context, uint8) (LogSession, LogTimestamps, error) {
+func (quiesceCollectorP10) StartLogCollection(context.Context, diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error) {
 	return nil, LogTimestamps{}, errors.New("no collection")
 }
 

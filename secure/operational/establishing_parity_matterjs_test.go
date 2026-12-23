@@ -27,7 +27,7 @@ const establishingPeer uint64 = 0x1234
 // session the peer established, its handshake still running.
 func openEstablishing(t *testing.T, m *Manager, id uint16, peer uint64) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(datatype.SessionID(id), nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), datatype.SessionID(id), nil, closeParityKeys(byte(id)), false, true, nil, nil)
+	e, err := openBare(m, datatype.SessionID(id), CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(peer), PeerSessionID: datatype.SessionID(id), Keys: closeParityKeys(byte(id))}, false, true)
 	if err != nil {
 		t.Fatalf("open establishing session %#x: %v", id, err)
 	}
@@ -47,7 +47,7 @@ func listed(m *Manager, id uint16) bool {
 
 func newEstablishingManager(t *testing.T) (*Manager, *clocktest.Fake) {
 	t.Helper()
-	m := NewManager(newMinimalFakeStore())
+	m := NewManager()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m.SetClock(clk)
 	return m, clk

@@ -173,8 +173,9 @@ func holdsGroup(d *fabrictest.Device, group net.IP) bool {
 	return slices.ContainsFunc(d.MulticastGroups(), group.Equal)
 }
 
-// watchMemberships is recordMembershipChanges (multicast-helpers.ts): the
-// joins and leaves from now on, as "join <ip>" / "leave <ip>".
+// watchMemberships is recordMembershipChanges (multicast-helpers.ts): it
+// returns a function that lists the groups joined and left since the call,
+// each written by [fabrictest.MembershipChange.String].
 func watchMemberships(t *testing.T, site *fabrictest.Site) func() []string {
 	t.Helper()
 	var (
@@ -249,12 +250,12 @@ func capturedSite(t *testing.T) (*fabrictest.Site, *logCapture) {
 }
 
 // TestGroupcastMulticastPolicyOrderingParityMatterJS ports the describe
-// "multicast policy ordering" (GroupcastServerTest.ts:1366-1421).
+// "multicast policy ordering" (GroupcastServerTest.ts:1452-1507).
 func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 	holdSite(t)
 
-	// :1367-1389. matter.js reads the group's address when its key map
-	// entry appears (GroupcastServerTest.ts:1374-1376); what that address
+	// GroupcastServerTest.ts:1453-1475. matter.js reads the group's address when its key map
+	// entry appears (GroupcastServerTest.ts:1460-1462); what that address
 	// decides is the multicast join, so the port asserts the joins the
 	// network sees: the group's own address from the first one on, no
 	// join of the default per-group address and rebind. The policy is set
@@ -271,7 +272,7 @@ func TestGroupcastMulticastPolicyOrderingParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1391-1420. The fabric is replaced by UpdateNOC with the same
+	// GroupcastServerTest.ts:1477-1506. The fabric is replaced by UpdateNOC with the same
 	// fabric ID — matter.js FabricManager.replaceFabric.
 	t.Run("keeps multicast policy and membership when a fabric is replaced", func(t *testing.T) {
 		g := newGCNode(t, quietSite(t), fabrictest.Topology{})
@@ -482,7 +483,7 @@ func TestGroupcastFabricRemovalParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :1147-1194. A second fabric survives, as matter.js needs for its
+	// GroupcastServerTest.ts:1233-1279. A second fabric survives, as matter.js needs for its
 	// fabric-scoped sanitizer to run. The transaction conflict matter.js
 	// captures from its log is its reactor runtime's; the port asserts the
 	// node logs no error while the fabric goes and the observable result.
@@ -681,7 +682,7 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 		}
 		root := g.pair.Controller.Fabric().RootNodeID
 		for _, a := range admins {
-			if a.AdminNodeID == nil || *a.AdminNodeID != root {
+			if a.AdminNodeId.Null || a.AdminNodeId.Value != root {
 				t.Errorf("AuxiliaryAccessUpdated %+v, want AdminNodeID %d", a, root)
 			}
 		}
@@ -690,10 +691,10 @@ func TestGroupcastAuxiliaryAccessUpdatedAdminParityMatterJS(t *testing.T) {
 
 // auxiliaryAccessUpdated is every AuxiliaryAccessUpdated event in the
 // node's event log, oldest first.
-func auxiliaryAccessUpdated(n *node.Node) []core.AuxiliaryAccessUpdatedEvent {
-	var out []core.AuxiliaryAccessUpdatedEvent
+func auxiliaryAccessUpdated(n *node.Node) []acldef.AuxiliaryAccessUpdatedEvent {
+	var out []acldef.AuxiliaryAccessUpdatedEvent
 	for _, rec := range n.Bridge().EventLog().Query(0, 0x001F, 0x0003, 0) {
-		if ev, ok := rec.Payload.(core.AuxiliaryAccessUpdatedEvent); ok {
+		if ev, ok := rec.Payload.(acldef.AuxiliaryAccessUpdatedEvent); ok {
 			out = append(out, ev)
 		}
 	}

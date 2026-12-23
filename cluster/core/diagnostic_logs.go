@@ -71,7 +71,7 @@ type logTransfer struct {
 // Implementations MUST be safe for concurrent calls. The returned slice
 // may be retained by the server; do not mutate it after surrender.
 type LogProvider interface {
-	Logs(ctx context.Context, intent uint8) ([]byte, error)
+	Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]byte, error)
 }
 
 // LogTimestamps are the timestamps of the oldest log entry a response
@@ -89,18 +89,18 @@ type LogTimestamps struct {
 // for a response, and a collection session that streams them for BDX.
 // Implementations MUST be safe for concurrent calls.
 type LogCollector interface {
-	// GetSizeForIntent returns the size of the intent's logs in bytes, 0
+	// LogSize returns the size of the intent's logs in bytes, 0
 	// for none (DiagnosticLogsProviderDelegate.h:102-110). An error is answered Denied.
-	GetSizeForIntent(ctx context.Context, intent uint8) (uint64, error)
-	// GetLogForIntent returns the newest log entries of the intent, at
+	LogSize(ctx context.Context, intent diaglogsdef.IntentEnum) (uint64, error)
+	// NewestLogs returns the newest log entries of the intent, at
 	// most max bytes, and the oldest returned entry's timestamps
 	// (DiagnosticLogsProviderDelegate.h:112-122). [ErrNoLogs] is answered NoLogs, any other error Denied
 	// (DiagnosticLogsCluster.cpp:92-93).
-	GetLogForIntent(ctx context.Context, intent uint8, maxBytes int) ([]byte, LogTimestamps, error)
+	NewestLogs(ctx context.Context, intent diaglogsdef.IntentEnum, maxBytes int) ([]byte, LogTimestamps, error)
 	// StartLogCollection starts collecting the intent's logs for a BDX
 	// transfer and returns the session and the oldest entry's timestamps
 	// (DiagnosticLogsProviderDelegate.h:44-54). An error is answered Denied (DiagnosticLogsCluster.cpp:152-157).
-	StartLogCollection(ctx context.Context, intent uint8) (LogSession, LogTimestamps, error)
+	StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error)
 }
 
 // LogSession is one log collection (chip's LogSessionHandle with
@@ -146,13 +146,6 @@ const (
 	logTransferBlockSize = 1024
 	// logTransferTimeout is kBdxTimeout (BDXDiagnosticLogsProvider.cpp:36-37, five minutes).
 	logTransferTimeout = 5 * time.Minute
-)
-
-// IntentEnum values (Matter §11.11.4.1).
-const (
-	IntentEndUserSupport = uint8(diaglogsdef.IntentEndUserSupport)
-	IntentNetworkDiag    = uint8(diaglogsdef.IntentNetworkDiag)
-	IntentCrashLogs      = uint8(diaglogsdef.IntentCrashLogs)
 )
 
 // matterEpochMicros converts a wall-clock instant to Matter epoch-us
@@ -254,12 +247,12 @@ func (s *sliceCollector) stamps() LogTimestamps {
 	return stamps
 }
 
-func (s *sliceCollector) GetSizeForIntent(ctx context.Context, intent uint8) (uint64, error) {
+func (s *sliceCollector) LogSize(ctx context.Context, intent diaglogsdef.IntentEnum) (uint64, error) {
 	b, err := s.p.Logs(ctx, intent)
 	return uint64(len(b)), err
 }
 
-func (s *sliceCollector) GetLogForIntent(ctx context.Context, intent uint8, maxBytes int) ([]byte, LogTimestamps, error) {
+func (s *sliceCollector) NewestLogs(ctx context.Context, intent diaglogsdef.IntentEnum, maxBytes int) ([]byte, LogTimestamps, error) {
 	b, err := s.p.Logs(ctx, intent)
 	if err != nil {
 		return nil, LogTimestamps{}, err
@@ -274,7 +267,7 @@ func (s *sliceCollector) GetLogForIntent(ctx context.Context, intent uint8, maxB
 	return append([]byte(nil), b...), s.stamps(), nil
 }
 
-func (s *sliceCollector) StartLogCollection(ctx context.Context, intent uint8) (LogSession, LogTimestamps, error) {
+func (s *sliceCollector) StartLogCollection(ctx context.Context, intent diaglogsdef.IntentEnum) (LogSession, LogTimestamps, error) {
 	b, err := s.p.Logs(ctx, intent)
 	if err != nil {
 		return nil, LogTimestamps{}, err
@@ -335,30 +328,29 @@ func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.Comman
 	if req.Intent > diaglogsdef.IntentCrashLogs || req.RequestedProtocol > diaglogsdef.TransferProtocolBdx {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "core: DiagnosticLogs: intent or protocol outside its enum")
 	}
-	intent := uint8(req.Intent)
 	if req.RequestedProtocol == diaglogsdef.TransferProtocolResponsePayload {
-		return d.responsePayload(ctx, intent, diaglogsdef.StatusSuccess), nil
+		return d.responsePayload(ctx, req.Intent, diaglogsdef.StatusSuccess), nil
 	}
-	return d.logRequestForBdx(ctx, intent, req.TransferFileDesignator)
+	return d.logRequestForBdx(ctx, req.Intent, req.TransferFileDesignator)
 }
 
 // responsePayload is HandleLogRequestForResponsePayload with
 // LogRequestHandler::Process (DiagnosticLogsCluster.cpp:84-115): NoLogs without a collector or
 // logs, Denied when the collector fails, else the newest logs with the
 // status of success and the collector's timestamps.
-func (d *DiagnosticLogs) responsePayload(ctx context.Context, intent uint8, statusOnSuccess diaglogsdef.StatusEnum) diaglogsdef.RetrieveLogsResponse {
+func (d *DiagnosticLogs) responsePayload(ctx context.Context, intent diaglogsdef.IntentEnum, statusOnSuccess diaglogsdef.StatusEnum) diaglogsdef.RetrieveLogsResponse {
 	c := d.collector
 	if c == nil {
 		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:86
 	}
-	size, err := c.GetSizeForIntent(ctx, intent)
+	size, err := c.LogSize(ctx, intent)
 	switch {
 	case err != nil:
 		return failure(diaglogsdef.StatusDenied)
 	case size == 0:
 		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:88
 	}
-	content, ts, err := c.GetLogForIntent(ctx, intent, MatterDiagnosticLogsInlineCap)
+	content, ts, err := c.NewestLogs(ctx, intent, MatterDiagnosticLogsInlineCap)
 	switch {
 	case errors.Is(err, ErrNoLogs):
 		return failure(diaglogsdef.StatusNoLogs) // DiagnosticLogsCluster.cpp:92
@@ -386,7 +378,7 @@ func success(status diaglogsdef.StatusEnum, content []byte, ts LogTimestamps) di
 }
 
 // logRequestForBdx is HandleLogRequestForBdx (DiagnosticLogsCluster.cpp:117-163).
-func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, designator *string) (any, error) {
+func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent diaglogsdef.IntentEnum, designator *string) (any, error) {
 	// DiagnosticLogsCluster.cpp:121-125: no designator is InvalidCommand; one longer than 32 bytes
 	// ConstraintError (the generated decode already refuses it).
 	if designator == nil {
@@ -399,7 +391,7 @@ func (d *DiagnosticLogs) logRequestForBdx(ctx context.Context, intent uint8, des
 	if c == nil {
 		return failure(diaglogsdef.StatusNoLogs), nil // DiagnosticLogsCluster.cpp:126-131
 	}
-	size, err := c.GetSizeForIntent(ctx, intent)
+	size, err := c.LogSize(ctx, intent)
 	switch {
 	case err != nil:
 		return failure(diaglogsdef.StatusDenied), nil //nolint:nilerr // a collector failure is the Denied status, not an IM error
@@ -498,7 +490,7 @@ func (*DiagnosticLogs) MatterStart(context.Context) error { return nil }
 // is reported false, answered Denied (BDXDiagnosticLogsProvider.cpp:219-241). The collector's start and
 // the exchange run on tctx, the transfer's context; end is called when the
 // started transfer has ended.
-func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(), intent uint8, designator string) (resp diaglogsdef.RetrieveLogsResponse, ok bool) {
+func (d *DiagnosticLogs) initializeTransfer(ctx, tctx context.Context, end func(), intent diaglogsdef.IntentEnum, designator string) (resp diaglogsdef.RetrieveLogsResponse, ok bool) {
 	open := InvokeBDXFromContext(ctx)
 	if open == nil {
 		return resp, false // BDXDiagnosticLogsProvider.cpp:51-59: a secure session with a peer

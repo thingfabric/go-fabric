@@ -127,7 +127,7 @@ func TestStepSpanOffAllocatesNothing(t *testing.T) {
 	ctx := context.Background()
 	err := errors.New("x")
 	if n := testing.AllocsPerRun(100, func() {
-		_, sp := startStep(ctx, tracing.Port{}, paseStep)
+		_, sp := startStep(ctx, tracing.Port{}, PASEStep)
 		defer tracing.EndOnPanic(&sp)
 		endStep(&sp, StepFailed, err)
 	}); n != 0 {

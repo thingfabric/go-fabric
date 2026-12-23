@@ -254,15 +254,7 @@ func (c *Interaction) Close(reason error) {
 // again: a Close that set isClosed before the check is caught here, one
 // after it deletes s itself (review II, R2-C2-conc-2101).
 func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
-	registered := s.closed
-	s.closed = func() {
-		if registered != nil {
-			registered()
-		}
-		c.estMu.Lock()
-		c.established.Delete(s)
-		c.estMu.Unlock()
-	}
+	s.by = c
 	c.closeMu.Lock()
 	closed := c.closed
 	if closed == nil {
@@ -282,6 +274,13 @@ func (c *Interaction) register(s *Subscription, add func(*Subscription)) error {
 		return closed
 	}
 	return nil
+}
+
+// forget takes a closed subscription out of those the interaction established.
+func (c *Interaction) forget(s *Subscription) {
+	c.estMu.Lock()
+	defer c.estMu.Unlock()
+	c.established.Delete(s)
 }
 
 // closeEstablished closes the subscriptions the interaction established, in

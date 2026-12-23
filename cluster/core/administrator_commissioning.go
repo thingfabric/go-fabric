@@ -51,9 +51,9 @@ import (
 // attribute and command lists, the write statuses and the invoke
 // privileges. The window state, the PAKE checks, the session and
 // fail-safe gates and the [WindowController] port stay here.
-// OpenCommissioningWindow decodes through the definition; the server
-// converts the generated request into [OpenWindowParams], the struct the
-// WindowController port takes (notes/parity/by_design.md
+// The commands arrive as their generated requests; what the server makes of
+// one for the port, with who asks and how the node stands, is an
+// [OpenWindowParams] (notes/parity/by_design.md
 // BD-Matter-AdminCommissioning-OpenWindowParams).
 const (
 	matterClusterAdminCommissioning = admdef.ClusterID
@@ -96,8 +96,14 @@ var (
 // errors here — the bridge's invoke dispatcher converts them to the
 // Matter wire status). ctx of CurrentWindow is the read's or the
 // command's, with its cancellation.
+//
+// OnWindowChange registers fn to run after every change of what
+// CurrentWindow answers, whoever caused it, and returns the function that
+// removes it: the cluster's DataVersion advances from it. fn neither blocks
+// nor calls the controller.
 type WindowController interface {
 	CurrentWindow(ctx context.Context) WindowStatusSnapshot
+	OnWindowChange(fn func()) (stop func())
 	OpenWindow(ctx context.Context, params OpenWindowParams) error
 	RevokeWindow(ctx context.Context) error
 }
@@ -113,35 +119,49 @@ type AnyWindowReporter interface {
 	IsOpen(ctx context.Context) bool
 }
 
-// WindowStatusSnapshot captures every attribute the cluster's read
-// side surfaces. AdminFabricIsNull / AdminVendorIsNull encode "not
-// applicable" (Matter NULL TLV) — controllers expect both to be null
-// while no window is open or the window was opened by a non-fabric
-// (commissioning-mode) caller.
+// WindowStatusSnapshot is every attribute the cluster's read side surfaces.
+// The zero value is no window open: WindowStatus WindowNotOpen, the other two
+// null.
 type WindowStatusSnapshot struct {
-	Status            admdef.CommissioningWindowStatusEnum
-	AdminFabricIndex  datatype.FabricIndex
-	AdminFabricIsNull bool
-	AdminVendorID     datatype.VendorID
-	AdminVendorIsNull bool
+	Status admdef.CommissioningWindowStatusEnum
+	// AdminFabricIndex and AdminVendorID are the administrator's who opened
+	// the window; 0, which names no fabric and no administrator's vendor,
+	// reads as null.
+	AdminFabricIndex datatype.FabricIndex
+	AdminVendorID    datatype.VendorID
 }
 
-// OpenWindowParams are the fields decoded from the §11.19.8.1
-// OpenCommissioningWindow command. The cluster passes them through
-// verbatim; the bridge implementation owns verifier validation +
-// timeout scheduling.
-//
-// AdminFabricIndex / AdminVendorID are populated by the cluster server
-// from the IM dispatcher's fabric context so the bridge can reflect
-// them back via [AdministratorCommissioning.MatterRead]. Mirrors
-// matter.js AdministratorCommissioningServer.ts:203
-// `this.state.adminFabricIndex = adminFabric.fabricIndex`.
+// WindowKind is what kind of window an administrator opens.
+type WindowKind uint8
+
+const (
+	// WindowKindEnhanced is OpenCommissioningWindow's, with the verifier
+	// [OpenWindowParams] carries.
+	WindowKindEnhanced WindowKind = iota
+	// WindowKindBasic is OpenBasicCommissioningWindow's (BC feature), with
+	// the node's own passcode.
+	WindowKindBasic
+	// WindowKindJointFabric is a Joint Fabric administrator's joint
+	// commissioning window: an enhanced one advertised CM=3 (connectedhomeip
+	// src/app/server/CommissioningWindowManager.cpp:456-462 and
+	// src/app/server/CommissioningWindowManager.cpp:534 at 043d5633). The
+	// JointFabricAdministrator server opens it.
+	WindowKindJointFabric
+)
+
+// OpenWindowParams is the window a server asks its [WindowController] to
+// open: what the command said, who the administrator is and how the node
+// stands. The controller owns the timeout's range and schedule.
 type OpenWindowParams struct {
+	Kind                        WindowKind
 	CommissioningTimeoutSeconds uint16
-	PAKEPasscodeVerifier        []byte
-	Discriminator               uint16
-	Iterations                  uint32
-	Salt                        []byte
+	// PAKEPasscodeVerifier, Discriminator, Iterations and Salt are the
+	// verifier an enhanced and a joint window are opened with; unset for a
+	// basic one.
+	PAKEPasscodeVerifier []byte
+	Discriminator        uint16
+	Iterations           uint32
+	Salt                 []byte
 	// AdminFabricIndex is the FabricIndex of the admin that opened the
 	// window, derived from contract.SubjectOf(ctx).FabricView in MatterInvoke.
 	// Zero means "not set" (e.g. opened before commissioning).
@@ -149,10 +169,6 @@ type OpenWindowParams struct {
 	// AdminVendorID is the vendor ID of the admin fabric, derived from
 	// the fabric's rootVendorId. Zero when not set.
 	AdminVendorID datatype.VendorID
-	// IsBasicWindow indicates the window was opened via
-	// OpenBasicCommissioningWindow (BC feature). When false (default)
-	// the window is Enhanced (verifier-based).
-	IsBasicWindow bool
 	// IsUncommissioned, when true, indicates the bridge has no fabrics
 	// installed yet (FabricCount == 0). The timeout upper bound extends
 	// from 900 s to 172 800 s (48 h) per Matter §11.19.8.1 — matching
@@ -164,11 +180,6 @@ type OpenWindowParams struct {
 	// fabric. Defaults to false (commissioned), which applies the standard
 	// 900-s cap.
 	IsUncommissioned bool
-	// JointFabric opens the window as a Joint Fabric administrator's
-	// joint commissioning window: an enhanced window advertised CM=3
-	// (connectedhomeip CommissioningWindowManager.cpp:456-462, :534 at
-	// 043d5633). The JointFabricAdministrator server sets it.
-	JointFabric bool
 }
 
 // AdministratorCommissioning is the cluster server.
@@ -184,10 +195,8 @@ type AdministratorCommissioning struct {
 	fabricCounter   FabricCounter
 	isFailSafeArmed func() bool
 
-	// versionMu guards lastSnapshot.
-	versionMu    sync.Mutex
-	version      contract.DataVersionTracker
-	lastSnapshot string
+	// version advances with the window ([WindowController].OnWindowChange).
+	version contract.DataVersionTracker
 
 	// basic is the Basic feature (BC): set at construction, read-only after.
 	basic bool
@@ -256,29 +265,10 @@ type VendorIDResolver func(ctx context.Context, fabricIndex datatype.FabricIndex
 // upper bound applies per Matter §11.19.8.1.
 type FabricCounter func(ctx context.Context) (int, error)
 
-// MatterDataVersion implements [contract.ClusterDataVersion]. The window
-// state lives in the controller, which changes it without a write this
-// server sees, so the version is derived from the content the way
-// cluster/core Descriptor derives its own: it advances whenever the
-// observed window snapshot differs from the last one. Without a version the
-// cluster answered every read with the sentinel, which a controller's
-// DataVersionFilter can never match.
+// MatterDataVersion implements [contract.ClusterDataVersion]. The window is
+// the controller's state, which moves without a write this server sees, so
+// the version advances when the controller tells of a change.
 func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
-	a.mu.RLock()
-	c := a.controller
-	a.mu.RUnlock()
-	var snap WindowStatusSnapshot
-	if c != nil {
-		// No request: contract.ClusterDataVersion takes no context.
-		snap = c.CurrentWindow(context.Background())
-	}
-	rendered := fmt.Sprintf("%+v", snap)
-	a.versionMu.Lock()
-	defer a.versionMu.Unlock()
-	if a.lastSnapshot != "" && a.lastSnapshot != rendered {
-		a.version.Bump()
-	}
-	a.lastSnapshot = rendered
 	return a.version.Current()
 }
 
@@ -324,6 +314,8 @@ func (a *AdministratorCommissioning) AttachWindowController(c WindowController) 
 	switch {
 	case a.controller == nil:
 		a.controller = c
+		// The window stays attached for the server's life, and so does this.
+		c.OnWindowChange(func() { a.version.Bump() })
 		return nil
 	case samePort(a.controller, c):
 		return nil
@@ -341,26 +333,20 @@ func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID data
 	var snap WindowStatusSnapshot
 	if c != nil {
 		snap = c.CurrentWindow(ctx)
-	} else {
-		snap = WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
-			AdminFabricIsNull: true,
-			AdminVendorIsNull: true,
-		}
 	}
 
 	switch attrID {
 	case matterAttrAdmCommWindowStatus:
 		return uint8(snap.Status), true
 	case matterAttrAdmCommAdminFabric:
-		if snap.AdminFabricIsNull {
+		if snap.AdminFabricIndex == 0 {
 			// Caller (bridge wire encoder) interprets a nil any as
 			// "encode TLV null" — see AttributeValueWriter implementations.
 			return nil, true
 		}
 		return snap.AdminFabricIndex, true
 	case matterAttrAdmCommAdminVendorID:
-		if snap.AdminVendorIsNull {
+		if snap.AdminVendorID == 0 {
 			return nil, true
 		}
 		return snap.AdminVendorID, true
@@ -396,13 +382,13 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // pre-condition fails closed.
 func assertNoCommissioningInProgress(ctx context.Context, c WindowController, failSafeCheck func() bool) error {
 	if failSafeCheck == nil || failSafeCheck() {
-		return errAdmCommBusy
+		return ErrAdmCommBusy
 	}
 	if c == nil {
-		return errAdmCommBusy
+		return ErrAdmCommBusy
 	}
 	if c.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen {
-		return errAdmCommBusy
+		return ErrAdmCommBusy
 	}
 	return nil
 }
@@ -416,25 +402,32 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 
 	switch cmdID {
 	case matterCmdAdmCommOpenWindow:
-		params, ok := openWindowParams(fields)
+		req, ok := admCommRequest[admdef.OpenCommissioningWindowRequest](fields)
 		if !ok {
 			return nil, errAdmCommInvalidFields
 		}
-		return nil, a.openWindow(ctx, c, params)
+		return nil, a.openWindow(ctx, c, OpenWindowParams{
+			Kind:                        WindowKindEnhanced,
+			CommissioningTimeoutSeconds: req.CommissioningTimeout,
+			PAKEPasscodeVerifier:        req.PakePasscodeVerifier,
+			Discriminator:               req.Discriminator,
+			Iterations:                  req.Iterations,
+			Salt:                        req.Salt,
+		})
 	case matterCmdAdmCommOpenBasicWindow:
 		if !a.basic {
 			// Without the BC feature the command is UnsupportedCommand
 			// (conformance "BC", administrator-commissioning.element.ts:43).
 			return nil, errAdmCommUnsupportedCommand
 		}
-		timeout, ok := openBasicWindowTimeout(fields)
+		req, ok := admCommRequest[admdef.OpenBasicCommissioningWindowRequest](fields)
 		if !ok {
 			return nil, errAdmCommInvalidFields
 		}
-		return nil, a.openWindow(ctx, c, OpenWindowParams{CommissioningTimeoutSeconds: timeout, IsBasicWindow: true})
+		return nil, a.openWindow(ctx, c, OpenWindowParams{Kind: WindowKindBasic, CommissioningTimeoutSeconds: req.CommissioningTimeout})
 	case matterCmdAdmCommRevoke:
 		if c == nil {
-			return nil, errAdmCommBusy
+			return nil, ErrAdmCommBusy
 		}
 		// Matter §11.19.8.3 Step 1 closes any active PASE session
 		// unconditionally; Step 2 fails the command with kWindowNotOpen
@@ -486,12 +479,12 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 func (a *AdministratorCommissioning) openWindow(ctx context.Context, c WindowController, params OpenWindowParams) error {
 	fabIdx, _, _ := contract.SubjectOf(ctx).FabricView() // a peer's fabric only
 	if fabIdx == 0 {
-		return fmt.Errorf("%w: the session is on no fabric, so it opens no commissioning window", errAdmCommPakeParameter)
+		return fmt.Errorf("%w: the session is on no fabric, so it opens no commissioning window", ErrAdmCommPakeParameter)
 	}
 	if err := assertNoCommissioningInProgress(ctx, c, a.isFailSafeArmed); err != nil {
 		return err
 	}
-	if !params.IsBasicWindow {
+	if params.Kind != WindowKindBasic {
 		if err := checkVerifierParams(params); err != nil {
 			return err
 		}
@@ -516,13 +509,13 @@ func (a *AdministratorCommissioning) openWindow(ctx context.Context, c WindowCon
 // is made of, and its discriminator, to their ranges.
 func checkVerifierParams(params OpenWindowParams) error {
 	if n := len(params.PAKEPasscodeVerifier); n != pakeVerifierBytes {
-		return fmt.Errorf("%w: PAKEPasscodeVerifier length=%d, want %d", errAdmCommPakeParameter, n, pakeVerifierBytes)
+		return fmt.Errorf("%w: PAKEPasscodeVerifier length=%d, want %d", ErrAdmCommPakeParameter, n, pakeVerifierBytes)
 	}
 	if params.Iterations < pakeIterationsMin || params.Iterations > pakeIterationsMax {
-		return fmt.Errorf("%w: Iterations=%d not in [%d, %d]", errAdmCommPakeParameter, params.Iterations, pakeIterationsMin, pakeIterationsMax)
+		return fmt.Errorf("%w: Iterations=%d not in [%d, %d]", ErrAdmCommPakeParameter, params.Iterations, pakeIterationsMin, pakeIterationsMax)
 	}
 	if n := len(params.Salt); n < pakeSaltMinBytes || n > pakeSaltMaxBytes {
-		return fmt.Errorf("%w: Salt length=%d not in [%d, %d]", errAdmCommPakeParameter, n, pakeSaltMinBytes, pakeSaltMaxBytes)
+		return fmt.Errorf("%w: Salt length=%d not in [%d, %d]", ErrAdmCommPakeParameter, n, pakeSaltMinBytes, pakeSaltMaxBytes)
 	}
 	if params.Discriminator > maxDiscriminator {
 		return fmt.Errorf("%w: Discriminator %d exceeds the maximum of %d", errAdmCommInvalidFields, params.Discriminator, maxDiscriminator)
@@ -530,115 +523,51 @@ func checkVerifierParams(params OpenWindowParams) error {
 	return nil
 }
 
-// openWindowParams takes the OpenCommissioningWindow fields: the
-// [OpenWindowParams] the bridge decodes, by value or pointer, or the
-// generated request a caller in process may hand over. Of the first only the
-// command's own fields are taken.
-func openWindowParams(fields any) (OpenWindowParams, bool) {
+// admCommRequest is the command's generated request, handed over by value or
+// by pointer; false for anything else, a nil pointer included.
+func admCommRequest[T any](fields any) (req T, ok bool) {
 	switch f := fields.(type) {
-	case OpenWindowParams:
-		return OpenWindowParams{
-			CommissioningTimeoutSeconds: f.CommissioningTimeoutSeconds,
-			PAKEPasscodeVerifier:        f.PAKEPasscodeVerifier,
-			Discriminator:               f.Discriminator,
-			Iterations:                  f.Iterations,
-			Salt:                        f.Salt,
-		}, true
-	case *OpenWindowParams:
+	case T:
+		return f, true
+	case *T:
 		if f != nil {
-			return openWindowParams(*f)
-		}
-	case admdef.OpenCommissioningWindowRequest:
-		return OpenWindowParams{
-			CommissioningTimeoutSeconds: f.CommissioningTimeout,
-			PAKEPasscodeVerifier:        f.PakePasscodeVerifier,
-			Discriminator:               f.Discriminator,
-			Iterations:                  f.Iterations,
-			Salt:                        f.Salt,
-		}, true
-	case *admdef.OpenCommissioningWindowRequest:
-		if f != nil {
-			return openWindowParams(*f)
+			return *f, true
 		}
 	}
-	return OpenWindowParams{}, false
+	return req, false
 }
 
-// openBasicWindowTimeout reads OpenBasicCommissioningWindow's one field.
-func openBasicWindowTimeout(fields any) (uint16, bool) {
-	switch f := fields.(type) {
-	case admdef.OpenBasicCommissioningWindowRequest:
-		return f.CommissioningTimeout, true
-	case *admdef.OpenBasicCommissioningWindowRequest:
-		if f != nil {
-			return f.CommissioningTimeout, true
-		}
-	case OpenWindowParams:
-		return f.CommissioningTimeoutSeconds, true
-	case *OpenWindowParams:
-		if f != nil {
-			return f.CommissioningTimeoutSeconds, true
-		}
-	}
-	return 0, false
-}
-
-// Cluster-side errors, each a spec.Errorf / spec.ClusterErrorf the
-// dispatcher maps to its wire status by type. Mirrors matter.js
-// AdministratorCommissioningServer.ts StatusResponseError usage.
+// The statuses the commands answer beside the controller's own, each mapped to
+// the wire by its type.
 //
-//   - [ErrAdmCommBusy]                → FAILURE, cluster status Busy (0x02)
-//   - [ErrAdmCommUnsupportedCommand]  → §8.10.1 UnsupportedCommand (0x81)
-//   - [ErrAdmCommInvalidFields]       → §8.10.1 InvalidCommand   (0x85)
-//   - [ErrAdmCommWindowNotOpen]       → §11.19.8.3 WindowNotOpen cluster-specific failure
+// The three with a cluster status are FAILURE with one of the cluster's
+// StatusCodeEnum beside it, as matter.js throws BusyError,
+// PakeParameterError and WindowNotOpenError
+// (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:216-224,
+// AdministratorCommissioningServer.ts:82-90 and
+// AdministratorCommissioningServer.ts:157-160 at effbe2151). They are exported
+// for a [WindowController], which answers with them too.
 var (
-	// errAdmCommBusy is FAILURE with the cluster-specific Busy (0x02), as
-	// matter.js throws AdministratorCommissioning.BusyError in
-	// #assertNoCommissioningInProgress (AdministratorCommissioningServer.ts:216-224
-	// at effbe2151: :218 with a fail-safe armed, :222 with an administrator
-	// window open) — not the IM-level BUSY.
-	// TC-CADMIN-1.5 step 14 reads the cluster status from the error.
-	errAdmCommBusy               = spec.ClusterErrorf(contract.StatusFailure, 0x02, "core: AdministratorCommissioning busy: a commissioning is in progress, or none can start")
+	// ErrAdmCommBusy: a commissioning is in progress, or none can start. It is
+	// the cluster's Busy, not the IM-level BUSY; TC-CADMIN-1.5 step 14 reads
+	// it.
+	ErrAdmCommBusy = admCommFailure(admdef.StatusCodeBusy, "core: AdministratorCommissioning busy: a commissioning is in progress, or none can start")
+	// ErrAdmCommPakeParameter: the verifier, the iterations or the salt of
+	// OpenCommissioningWindow is out of range, or the session is on no fabric.
+	ErrAdmCommPakeParameter = admCommFailure(admdef.StatusCodePakeParameterError, "core: AdministratorCommissioning PAKE parameter out of range")
+	// ErrAdmCommWindowNotOpen: RevokeCommissioning while no window is open.
+	ErrAdmCommWindowNotOpen = admCommFailure(admdef.StatusCodeWindowNotOpen, "core: AdministratorCommissioning window not open")
+
 	errAdmCommUnsupportedCommand = im.UnsupportedCommandf("core: AdministratorCommissioning command unsupported")
-	// errAdmCommInvalidFields: a malformed command field is
-	// InvalidCommand (0x85) per Matter §8.10.1 — matter.js
-	// AdministratorCommissioningServer.ts validates the same fields and
-	// raises StatusResponseError(InvalidCommand).
+	// errAdmCommInvalidFields: the fields are no request of the command, or
+	// its discriminator is out of range.
 	errAdmCommInvalidFields = spec.Errorf(contract.StatusInvalidCommand, "core: AdministratorCommissioning fields malformed")
-	// errAdmCommPakeParameter mirrors Matter §11.19.6.1
-	// PakeParameterError (0x03). Surfaces when OpenCommissioningWindow
-	// receives Iterations / Salt / PAKEPasscodeVerifier values outside
-	// the spec-mandated ranges. Matter §11.19.6.1 mandates a
-	// cluster-specific status code for PAKEParameterError returned via
-	// StatusIB.ClusterStatus alongside the generic IM Status code. matter.js
-	// packages/model/src/standard/elements/
-	// administrator-commissioning.element.ts:61 defines PakeParameterError
-	// with id 0x3. The wire result is Status=Failure(0x01), ClusterStatus=0x03.
-	errAdmCommPakeParameter = spec.ClusterErrorf(contract.StatusFailure, 0x03, "core: AdministratorCommissioning PAKE parameter out of range")
-	// errAdmCommWindowNotOpen mirrors Matter §11.19.8.3 Step 2 WindowNotOpen
-	// cluster-specific failure, returned when RevokeCommissioning is
-	// called while no window is open. Both matter.js
-	// AdministratorCommissioningServer.ts:157-160 at effbe2151 (throws
-	// WindowNotOpenError)
-	// and chip AdministratorCommissioningLogic.cpp:115-119
-	// (ClusterStatusCode::kWindowNotOpen = 0x04) require ClusterStatus=0x04.
-	errAdmCommWindowNotOpen = spec.ClusterErrorf(contract.StatusFailure, 0x04, "core: AdministratorCommissioning window not open")
 )
 
-// ErrAdmCommBusy is exported so a caller can answer the cluster's Busy:
-// the dispatcher puts FAILURE with the cluster status Busy (0x02) on the
-// wire, not the IM-level BUSY.
-var ErrAdmCommBusy = statusCodeError(errAdmCommBusy)
-
-// ErrAdmCommPakeParameter is exported so the bridge dispatcher can
-// translate it into the §11.19.6.1 PakeParameterError (0x03) wire
-// status when OpenCommissioningWindow receives invalid PAKE params.
-var ErrAdmCommPakeParameter = statusCodeError(errAdmCommPakeParameter)
-
-// ErrAdmCommWindowNotOpen is exported so the bridge commissioning
-// window can return a spec-conformant error when RevokeCommissioning
-// is invoked while no window is open. Matter §11.19.8.3 Step 2.
-var ErrAdmCommWindowNotOpen = statusCodeError(errAdmCommWindowNotOpen)
+// admCommFailure is FAILURE with the cluster status code.
+func admCommFailure(code admdef.StatusCodeEnum, text string) im.StatusCodeError {
+	return statusCodeError(spec.ClusterErrorf(contract.StatusFailure, uint8(code), "%s", text))
+}
 
 // statusCodeError is err, a spec.Errorf, as the [im.StatusCodeError] the
 // exported sentinels are declared as.

@@ -421,8 +421,8 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
 		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1})
-		r := resp.(core.LeaveGroupResponse)
-		if st != contract.StatusSuccess || r.GroupID != 1 || !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3, 4}) {
+		r := resp.(groupcastdef.LeaveGroupResponse)
+		if st != contract.StatusSuccess || r.GroupId != 1 || !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3, 4}) {
 			t.Fatalf("LeaveGroup = %+v, %v", r, st)
 		}
 		if _, ok := f.memberOf(t, 1, 1); ok {
@@ -442,14 +442,14 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		f := setup(t)
 		ctx := context.Background()
 		resp, _ := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{4, 9})})
-		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{4}) {
+		if r := resp.(groupcastdef.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("removed %v, want [4]", r.Endpoints)
 		}
 		if m, _ := f.memberOf(t, 1, 1); !slices.Equal(m.Endpoints, []datatype.EndpointNumber{3}) {
 			t.Errorf("remaining %v", m.Endpoints)
 		}
 		resp, _ = f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{3})})
-		if r := resp.(core.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3}) {
+		if r := resp.(groupcastdef.LeaveGroupResponse); !slices.Equal(r.Endpoints, []datatype.EndpointNumber{3}) {
 			t.Errorf("removed %v, want [3]", r.Endpoints)
 		}
 		m, ok := f.memberOf(t, 1, 1)
@@ -464,7 +464,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		}
 		// Listing endpoints it no longer has removes nothing and keeps it.
 		resp, _ = f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 1, Endpoints: new([]datatype.EndpointNumber{3})})
-		if r := resp.(core.LeaveGroupResponse); len(r.Endpoints) != 0 {
+		if r := resp.(groupcastdef.LeaveGroupResponse); len(r.Endpoints) != 0 {
 			t.Errorf("removed %v from a sender-only group", r.Endpoints)
 		}
 		if _, ok := f.memberOf(t, 1, 1); !ok {
@@ -491,7 +491,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		if _, err := f.gkm.MatterWrite(admin, 0, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 2, GroupKeySetId: 1}, {GroupId: 0x10, GroupKeySetId: 7}}); err != nil {
 			t.Fatal(err)
 		}
-		if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != contract.StatusSuccess {
+		if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(groupsdef.AddGroupResponse).Status != contract.StatusSuccess {
 			t.Fatal("AddGroup failed")
 		}
 		f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0x10, Endpoints: new([]datatype.EndpointNumber{3})})
@@ -505,7 +505,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := setup(t)
 		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0, Endpoints: new([]datatype.EndpointNumber{3})})
-		if r := resp.(core.LeaveGroupResponse); st != contract.StatusSuccess || r.GroupID != 0 || len(r.Endpoints) != 0 {
+		if r := resp.(groupcastdef.LeaveGroupResponse); st != contract.StatusSuccess || r.GroupId != 0 || len(r.Endpoints) != 0 {
 			t.Fatalf("wildcard response = %+v, %v", r, st)
 		}
 		m1, _ := f.memberOf(t, 1, 1)
@@ -589,7 +589,7 @@ func TestGroupcastUpdateKeyAndAuxiliaryACLParityMatterJS(t *testing.T) {
 	if _, err := f.gkm.MatterWrite(admin, 0, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 2}, {GroupId: 0x10, GroupKeySetId: 7}}); err != nil {
 		t.Fatal(err)
 	}
-	if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(core.AddGroupResponse).Status != contract.StatusSuccess {
+	if resp, _ := f.ep3.MatterInvoke(admin, 0x00, groupsdef.AddGroupRequest{GroupId: 0x10}); resp.(groupsdef.AddGroupResponse).Status != contract.StatusSuccess {
 		t.Fatal("AddGroup failed")
 	}
 	legacy, ok := f.memberOf(t, 1, 0x10)
@@ -737,13 +737,13 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	f.emitter.take()
 	f.join(admin, t, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: []datatype.EndpointNumber{3, 4, 5, 6, 7}, KeySetId: 1, Key: new(testKey), UseAuxiliaryAcl: boolp(true)})
 	evs := f.emitter.take()
-	var updates []core.AuxiliaryAccessUpdatedEvent
+	var updates []acldef.AuxiliaryAccessUpdatedEvent
 	for _, e := range evs {
 		if e.cluster == 0x001F && e.event == 0x0003 {
-			updates = append(updates, e.data.(core.AuxiliaryAccessUpdatedEvent))
+			updates = append(updates, e.data.(acldef.AuxiliaryAccessUpdatedEvent))
 		}
 	}
-	if len(updates) != 1 || updates[0].FabricIndex != 1 || updates[0].AdminNodeID == nil || *updates[0].AdminNodeID != gcAdminNode {
+	if len(updates) != 1 || updates[0].FabricIndex != 1 || updates[0].AdminNodeId.Null || updates[0].AdminNodeId.Value != gcAdminNode {
 		t.Fatalf("AuxiliaryAccessUpdated = %+v, want one naming node 0x77 for fabric 1", updates)
 	}
 
@@ -1154,7 +1154,7 @@ func uintOf(t *testing.T) func(v any, ok bool) int {
 }
 
 // TestGroupcastJoinGroupPropertiesParityMatterJS ports the groupProperties
-// cases of the describe "joinGroup" (GroupcastServerTest.ts:100-151).
+// cases of the describe "joinGroup" (GroupcastServerTest.ts:110-161).
 func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1183,8 +1183,8 @@ func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastLeaveGroupMirrorParityMatterJS ports the remaining cases of
-// the describe "leaveGroup" (GroupcastServerTest.ts:358-458). Of the
-// loop-generated pair (:358-404) the Sender case runs; the case without
+// the describe "leaveGroup" (GroupcastServerTest.ts:368-468). Of the
+// loop-generated pair (:368-414) the Sender case runs; the case without
 // the Sender feature is in the register's missing list, the Go server
 // always has it.
 func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
@@ -1225,7 +1225,7 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		f.join(admin, t, ianaReq(0x0002, []datatype.EndpointNumber{1}, false))
 		resp, st := f.invoke(admin, 0x01, groupcastdef.LeaveGroupRequest{GroupId: 0})
-		if r, ok := resp.(core.LeaveGroupResponse); st != contract.StatusSuccess || !ok || r.GroupID != 0 {
+		if r, ok := resp.(groupcastdef.LeaveGroupResponse); st != contract.StatusSuccess || !ok || r.GroupId != 0 {
 			t.Fatalf("LeaveGroup(0) = %+v, %v", resp, st)
 		}
 		if ms, props, km, table := f.membership(t), f.gcProps(t, 1), f.keyMap(t, 1), f.groupTable(t, 1); len(ms) != 0 || len(props) != 0 || len(km) != 0 || len(table) != 0 {
@@ -1235,7 +1235,7 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastUpdateGroupKeyMirrorParityMatterJS ports "updates keySetId
-// for an existing group" (GroupcastServerTest.ts:505-530).
+// for an existing group" (GroupcastServerTest.ts:515-540).
 func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("updates keySetId for an existing group", func(t *testing.T) {
@@ -1253,7 +1253,7 @@ func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS ports the describe
-// "configureAuxiliaryAcl" (GroupcastServerTest.ts:550-625).
+// "configureAuxiliaryAcl" (GroupcastServerTest.ts:560-635).
 func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1488,7 +1488,7 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastLegacyRemovalPruneParityMatterJS ports the server-side cases
-// of the describe "legacy removal prune" (GroupcastServerTest.ts:938-1122);
+// of the describe "legacy removal prune" (GroupcastServerTest.ts:1022-1280);
 // gkm.removeEndpoint(fabric, 1) — Groups RemoveAllGroups on endpoint 1 —
 // is the group state's RemoveEndpoint of endpoint 1 from every group.
 func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
@@ -1567,7 +1567,7 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 
 // TestGroupcastPerFabricQuotaFillParityMatterJS ports "two fabrics each
 // fill to quota using full M_max (even alignment, no spillover)"
-// (GroupcastServerTest.ts:1320-1364).
+// (GroupcastServerTest.ts:1406-1450).
 func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("two fabrics each fill to quota using full M_max (even alignment, no spillover)", func(t *testing.T) {
@@ -1648,7 +1648,7 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastTestingDurationParityMatterJS ports the describe
-// "groupcastTesting duration" (GroupcastServerTest.ts:1712-1750) on a fake
+// "groupcastTesting duration" (GroupcastServerTest.ts:1798-1836) on a fake
 // clock, MockTime.
 func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -1706,7 +1706,7 @@ func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastTestingEventsParityMatterJS ports the describe
-// "groupcastTesting events" (GroupcastServerTest.ts:1752-1915).
+// "groupcastTesting events" (GroupcastServerTest.ts:1838-2249).
 // SessionManager.emitGroupMessage is the group state's ReportGroupMessage;
 // its sourceIp "fe80::1%en0" arrives here without the zone, which the
 // receive path keeps in the UDP address, not the IP.

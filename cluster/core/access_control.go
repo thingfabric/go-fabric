@@ -590,7 +590,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 	case acldef.AttrAuxiliaryAcl:
 		// A read without an IM request behind it is a local one and
 		// sees every entry whole.
-		return a.auxiliaryACLRead(context.Background(), false, 0, true)
+		return a.auxiliaryACLOfNode(context.Background())
 	}
 	return nil, false
 }
@@ -630,9 +630,7 @@ func (a *AccessControl) readSettled(attrID datatype.AttributeID) (any, bool) {
 func (a *AccessControl) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	a.settleOwedAuxiliary(ctx)
 	if attrID == acldef.AttrAuxiliaryAcl {
-		subject := contract.SubjectOf(ctx)
-		fabricIndex, filtered, _ := subject.FabricView()
-		return a.auxiliaryACLRead(ctx, filtered, fabricIndex, false)
+		return a.auxiliaryACLFor(ctx, contract.SubjectOf(ctx))
 	}
 	if attrID != acldef.AttrAcl && attrID != acldef.AttrExtension {
 		return a.readSettled(attrID) //nolint:contextcheck // MatterRead's body: the unfiltered cluster-interface read takes no ctx by the Matter cluster-server contract
@@ -1068,7 +1066,7 @@ func (a *AccessControl) commitACL(ctx context.Context, fabric datatype.FabricInd
 	// notes no change and queues no $Changed for an equal value
 	// (Datasource.ts:1692-1708 at effbe2151, #noteIfChanged). Without
 	// the old list the write is stored and counts as a change.
-	if listErr == nil && slices.EqualFunc(oldEntries, out, sameACLEntry) {
+	if listErr == nil && slices.EqualFunc(oldEntries, out, sameACLGrant) {
 		return nil, false, nil
 	}
 
@@ -1650,7 +1648,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // as matter.js WebRtcTransportRequestorServer.ts #nodeOnline reads the
 // fabric's acl, checks it with .some(…) and appends through
 // node.setStateOf(AccessControlServer, { acl })
-// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:156-165,
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:153-166,
 // :177 at effbe2151).
 //
 // The read of the fabric record, the read of the list, the comparison and
@@ -1714,7 +1712,7 @@ func (a *AccessControl) ensureEntryLocked(ctx context.Context, entry store.ACLEn
 	if err != nil {
 		return false, fmt.Errorf("core: AccessControl.EnsureEntry: list the ACL of fabric %d: %w", fabric, err)
 	}
-	if slices.ContainsFunc(acl, func(e store.ACLEntry) bool { return sameACLEntry(e, entry) }) {
+	if slices.ContainsFunc(acl, func(e store.ACLEntry) bool { return sameACLGrant(e, entry) }) {
 		return false, nil
 	}
 	entry.ID, entry.Position = 0, 0
@@ -1725,16 +1723,15 @@ func (a *AccessControl) ensureEntryLocked(ctx context.Context, entry store.ACLEn
 	return true, nil
 }
 
-// sameACLEntry reports whether two stored entries grant the same: position
+// sameACLGrant reports whether two stored entries grant the same: position
 // and row id do not count, and a nil list is an empty one.
-func sameACLEntry(a, b store.ACLEntry) bool {
+func sameACLGrant(a, b store.ACLEntry) bool {
 	return a.FabricIndex == b.FabricIndex && a.Privilege == b.Privilege && a.AuthMode == b.AuthMode &&
 		slices.Equal(a.Subjects, b.Subjects) && slices.EqualFunc(a.Targets, b.Targets, sameACLTarget)
 }
 
 func sameACLTarget(a, b store.ACLTarget) bool {
-	return nullableOf(a.Cluster) == nullableOf(b.Cluster) && nullableOf(a.Endpoint) == nullableOf(b.Endpoint) &&
-		nullableOf(a.DeviceType) == nullableOf(b.DeviceType)
+	return sameOptional(a.Cluster, b.Cluster) && sameOptional(a.Endpoint, b.Endpoint) && sameOptional(a.DeviceType, b.DeviceType)
 }
 
 // sameExtension reports whether two Extension entries are the same.

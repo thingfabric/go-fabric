@@ -47,7 +47,7 @@ func caseCNET421() goCertCase {
 	dataset, _ := hex.DecodeString("0e080000000000010000000300001235060004001fffe002082ad51c02fe8f64f20708fddb8af85255f93a051083e2b9b2cc609b" +
 		"00125adbf823ea2ab20102c4d904100a133626c411d7de02a570ca3c3d80470c0402a0f7f8031054687265616441637469766554657374")
 	network, _ := hex.DecodeString("2ad51c02fe8f64f2")
-	bc := func(step uint64) *uint64 { return &step } // each step's number as Breadcrumb (:68-69)
+	bc := func(step uint64) *uint64 { return &step } // each step's number as Breadcrumb (tc-cnet-support.ts:68-69)
 	step := func(n string, line int, title, pics string, cmd datatype.CommandID, name string, fields spec.Encodable) goStep {
 		return goStep{n: n, line: line, file: cnetSupport, title: title, pics: pics, run: func(th *goTH) error {
 			ep := datatype.EndpointNumber(th.extraEPs[0])
@@ -71,7 +71,7 @@ func caseCNET421() goCertCase {
 		},
 		finalize: func(th *goTH) {
 			// CommissioningComplete first, so that no armed fail-safe is
-			// left for a fabric that is gone (:130-131, :212-224).
+			// left for a fabric that is gone (tc-cnet-support.ts:130-131, :212-224).
 			if node != nil {
 				_, _ = th.invoke(node, cmdPath(0, generalcommissioning.ClusterID, generalcommissioning.CmdCommissioningComplete), nil, false, client.InvokeOptions{})
 				_ = ctrl.Registry().Decommission(th.ctx, node)
@@ -94,7 +94,7 @@ func caseCNET421() goCertCase {
 			}},
 			step("1", 147, "DUT sends the ScanNetwork command to the TH", "CNET.C.C00.Tx", networkcommissioning.CmdScanNetworks, "scanNetworks", networkcommissioning.ScanNetworksRequest{Breadcrumb: bc(1)}),
 			{n: "2", line: 153, file: cnetSupport, title: "DUT sends the ArmFailSafe command to the TH", run: func(th *goTH) error {
-				// FAIL_SAFE_SECONDS (:22).
+				// FAIL_SAFE_SECONDS (tc-cnet-support.ts:22).
 				if _, err := th.invoke(node, cmdPath(0, generalcommissioning.ClusterID, generalcommissioning.CmdArmFailSafe),
 					generalcommissioning.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 2}, true, client.InvokeOptions{}); err != nil {
 					return fmt.Errorf("armFailSafe: %w", err)

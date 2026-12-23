@@ -65,12 +65,12 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 				ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0006, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 					{AttributeId: 0, ValueUnsigned8: new(uint8(1))},
 				}}},
-			}).(core.SceneStatusResponse)
+			}).(scenesdef.AddSceneResponse)
 			if add.Status != contract.StatusSuccess {
 				t.Fatalf("AddScene: %v", add.Status)
 			}
 			light.during = func() {
-				if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: tc.group, SceneId: tc.scene}).(core.SceneStatusResponse); r.Status != contract.StatusSuccess {
+				if r := invoke(t, s, 0x02, scenesdef.RemoveSceneRequest{GroupId: tc.group, SceneId: tc.scene}).(scenesdef.RemoveSceneResponse); r.Status != contract.StatusSuccess {
 					t.Errorf("RemoveScene during the apply: %v", r.Status)
 				}
 			}

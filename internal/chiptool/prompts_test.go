@@ -67,9 +67,6 @@ type promptAnswer struct {
 func yes(o observation) (promptAnswer, error)   { return promptAnswer{"Y", o}, nil }
 func no(o observation) (promptAnswer, error)    { return promptAnswer{"N", o}, nil }
 func enter(o observation) (promptAnswer, error) { return promptAnswer{"", o}, nil }
-func typed(value string, o observation) (promptAnswer, error) {
-	return promptAnswer{value, o}, nil
-}
 
 // promptHandler answers one kind of prompt.
 type promptHandler struct {
@@ -104,7 +101,8 @@ const (
 	promptMarker = "========= USER PROMPT for Endpoint "
 	promptLead   = ">>> "
 	promptTail   = "(press enter to confirm)"
-	// promptEOF is printed when the script read the end of stdin (:3351).
+	// promptEOF is printed when the script read the end of stdin
+	// (matter_testing.py:3351).
 	promptEOF = "========= EOF on STDIN ========="
 	// appLogPrefix opens a line of the app a script runs
 	// (AppServerSubprocess, matter/testing/apps.py), which may fall between
@@ -196,7 +194,8 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 			return fail(err)
 		}
 		h := handlers[i]
-		if fired[i]++; fired[i] > h.max {
+		fired[i]++
+		if fired[i] > h.max {
 			return fail(fmt.Errorf("step %s: prompt %d of at most %d: %q", h.step, fired[i], h.max, prompt))
 		}
 		a, err := h.answer(ctx, prompt)
@@ -207,7 +206,7 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 			return fail(fmt.Errorf("step %s: the answer %q to %q names nothing that was observed", h.step, a.line, headLine(prompt)))
 		}
 		run.answered = append(run.answered, answeredPrompt{h.step, prompt, a})
-		text.WriteString(fmt.Sprintf("<<< %q — %s\n", a.line, a.seen))
+		fmt.Fprintf(&text, "<<< %q — %s\n", a.line, a.seen)
 		if _, err := io.WriteString(stdin, a.line+"\n"); err != nil {
 			return fail(fmt.Errorf("step %s: the script takes no answer: %w", h.step, err))
 		}
@@ -373,6 +372,7 @@ func (s *script) Close() error { s.closed = true; return nil }
 // goes unanswered or an answer unfounded.
 func TestDrivePrompts(t *testing.T) {
 	t.Parallel()
+	untilPairing, _, _ := strings.Cut(scriptOutput, "  pairing")
 	seen := observed("the DUT", "node 0x1 commissioned")
 	commission := promptHandler{
 		step: "3", match: regexp.MustCompile(`commission the server app from DUT: manual code='\d+'`), min: 1, max: 1,
@@ -414,7 +414,7 @@ func TestDrivePrompts(t *testing.T) {
 		"a prompt more than declared":         {scriptOutput + scriptOutput, []promptHandler{commission, solicit}, "Y\nN\n", 2, "prompt 2 of at most 1"},
 		"a prompt fewer than declared":        {scriptOutput, []promptHandler{commission, with(solicit, func(h *promptHandler) { h.min, h.max = 2, 3 })}, "Y\nN\n", 2, "printed 1 of at least 2"},
 		"a script that never prompted":        {"Final result: PASS !\n", []promptHandler{commission}, "", 0, "printed 0 of at least 1"},
-		"a script that ends inside a prompt":  {scriptOutput[:strings.Index(scriptOutput, "  pairing")], []promptHandler{commission, solicit}, "", 0, "ended inside a prompt"},
+		"a script that ends inside a prompt":  {untilPairing, []promptHandler{commission, solicit}, "", 0, "ended inside a prompt"},
 		"a script that read the end of stdin": {promptEOF + "\n", nil, "", 0, "read the end of its stdin"},
 	} {
 		t.Run(name, func(t *testing.T) {

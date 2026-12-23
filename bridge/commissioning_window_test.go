@@ -42,11 +42,11 @@ func TestCommissioningWindow_NewlyCreated_IsClosed(t *testing.T) {
 	if snap.Status != admdef.CommissioningWindowStatusWindowNotOpen {
 		t.Errorf("Status = %v, want Closed", snap.Status)
 	}
-	if !snap.AdminFabricIsNull {
-		t.Error("AdminFabricIsNull = false, want true for a fresh window")
+	if snap.AdminFabricIndex != 0 {
+		t.Error("AdminFabricIndex set for a fresh window")
 	}
-	if !snap.AdminVendorIsNull {
-		t.Error("AdminVendorIsNull = false, want true for a fresh window")
+	if snap.AdminVendorID != 0 {
+		t.Error("AdminVendorID set for a fresh window")
 	}
 }
 
@@ -391,15 +391,15 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 
 // ─── windowMode (BasicWindowOpen vs EnhancedWindowOpen) ─────────────────────
 
-// TestCommissioningWindow_IsBasicWindow_StatusBasic verifies that a
-// window opened with IsBasicWindow=true returns CommissioningWindowStatusBasicWindowOpen (2).
+// TestCommissioningWindow_KindBasic_StatusBasic verifies that a
+// window opened with the basic kind returns CommissioningWindowStatusBasicWindowOpen (2).
 // Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at effbe2151.
-func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
+func TestCommissioningWindow_KindBasic_StatusBasic(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               true,
+		Kind:                        core.WindowKindBasic,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
@@ -409,15 +409,15 @@ func TestCommissioningWindow_IsBasicWindow_StatusBasic(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced verifies that
-// a window opened with IsBasicWindow=false returns CommissioningWindowStatusEnhancedWindowOpen (1).
+// TestCommissioningWindow_KindEnhanced_StatusEnhanced verifies that
+// a window opened with the enhanced kind returns CommissioningWindowStatusEnhancedWindowOpen (1).
 // Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at effbe2151.
-func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
+func TestCommissioningWindow_KindEnhanced_StatusEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	if err := w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               false,
+		Kind:                        core.WindowKindEnhanced,
 	}); err != nil {
 		t.Fatalf("OpenWindow: %v", err)
 	}
@@ -427,18 +427,18 @@ func TestCommissioningWindow_IsBasicWindowFalse_StatusEnhanced(t *testing.T) {
 	}
 }
 
-// TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke ensures the
+// TestCommissioningWindow_KindBasic_ClearedOnRevoke ensures the
 // mode is reset after RevokeWindow so a subsequent open is not
 // accidentally marked basic.
-func TestCommissioningWindow_IsBasicWindow_ClearedOnRevoke(t *testing.T) {
+func TestCommissioningWindow_KindBasic_ClearedOnRevoke(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
 	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
-		IsBasicWindow:               true,
+		Kind:                        core.WindowKindBasic,
 	})
 	_ = w.RevokeWindow(context.Background())
-	// Second open without IsBasicWindow set → must be Enhanced.
+	// Second open of the enhanced kind → must be Enhanced.
 	_ = w.OpenWindow(context.Background(), core.OpenWindowParams{
 		CommissioningTimeoutSeconds: 300,
 	})
@@ -464,14 +464,14 @@ func TestCommissioningWindow_AdminFabric_StoredFromParams(t *testing.T) {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow(context.Background())
-	if snap.AdminFabricIsNull {
-		t.Error("AdminFabricIsNull = true, want false when AdminFabricIndex was provided")
+	if snap.AdminFabricIndex == 0 {
+		t.Error("AdminFabricIndex null, though one was provided")
 	}
 	if snap.AdminFabricIndex != 3 {
 		t.Errorf("AdminFabricIndex = %d, want 3", snap.AdminFabricIndex)
 	}
-	if snap.AdminVendorIsNull {
-		t.Error("AdminVendorIsNull = true, want false when AdminVendorID was provided")
+	if snap.AdminVendorID == 0 {
+		t.Error("AdminVendorID null, though one was provided")
 	}
 	if snap.AdminVendorID != 0x1234 {
 		t.Errorf("AdminVendorID = 0x%X, want 0x1234", snap.AdminVendorID)
@@ -492,11 +492,11 @@ func TestCommissioningWindow_AdminFabric_ZeroIsNull(t *testing.T) {
 		t.Fatalf("OpenWindow: %v", err)
 	}
 	snap := w.CurrentWindow(context.Background())
-	if !snap.AdminFabricIsNull {
-		t.Errorf("AdminFabricIsNull = false, want true when AdminFabricIndex=0")
+	if snap.AdminFabricIndex != 0 {
+		t.Error("AdminFabricIndex is not null")
 	}
-	if !snap.AdminVendorIsNull {
-		t.Errorf("AdminVendorIsNull = false, want true when AdminVendorID=0")
+	if snap.AdminVendorID != 0 {
+		t.Error("AdminVendorID is not null")
 	}
 }
 
@@ -534,7 +534,7 @@ func TestRandomDiscriminator_InRange(t *testing.T) {
 }
 
 // TestRandomPasscode_NotInvalidSet verifies that no invalid passcode
-// (spec §5.1.1.1.1) is returned across a sufficient number of samples.
+// (Matter §5.1.7.1) is returned across a sufficient number of samples.
 func TestRandomPasscode_NotInvalidSet(t *testing.T) {
 	t.Parallel()
 	invalid := map[uint32]bool{
@@ -665,12 +665,12 @@ func TestCommissioningWindow_FabricRemovedClearsTheAdminFabric(t *testing.T) {
 	}
 	before := fired.Load()
 	w.FabricRemoved(3)
-	if snap := w.CurrentWindow(context.Background()); snap.AdminFabricIsNull || fired.Load() != before {
+	if snap := w.CurrentWindow(context.Background()); snap.AdminFabricIndex == 0 || fired.Load() != before {
 		t.Fatal("another fabric's removal touched the window")
 	}
 	w.FabricRemoved(2)
 	snap := w.CurrentWindow(context.Background())
-	if !snap.AdminFabricIsNull || snap.Status == admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminVendorIsNull {
+	if snap.AdminFabricIndex != 0 || snap.Status == admdef.CommissioningWindowStatusWindowNotOpen || snap.AdminVendorID == 0 {
 		t.Fatalf("after the admin fabric's removal: %+v, want AdminFabricIndex null, window open, vendor kept", snap)
 	}
 	if fired.Load() != before+1 {

@@ -80,20 +80,13 @@ func (s windowState) byAdministrator() bool { return s.open() && !s.own() }
 // at effbe2151).
 func (s windowState) administrator() core.WindowStatusSnapshot {
 	if !s.byAdministrator() {
-		return core.WindowStatusSnapshot{
-			Status:            admdef.CommissioningWindowStatusWindowNotOpen,
-			AdminFabricIsNull: true, AdminVendorIsNull: true,
-		}
+		return core.WindowStatusSnapshot{}
 	}
 	status := admdef.CommissioningWindowStatusEnhancedWindowOpen
 	if s.kind == windowAdminBasic {
 		status = admdef.CommissioningWindowStatusBasicWindowOpen
 	}
-	return core.WindowStatusSnapshot{
-		Status:           status,
-		AdminFabricIndex: s.adminFabric, AdminFabricIsNull: s.adminFabric == 0,
-		AdminVendorID: s.adminVendor, AdminVendorIsNull: s.adminVendor == 0,
-	}
+	return core.WindowStatusSnapshot{Status: status, AdminFabricIndex: s.adminFabric, AdminVendorID: s.adminVendor}
 }
 
 // public is the state as a host reads it.
@@ -205,7 +198,7 @@ func (w *CommissioningWindow) Timing() (openedAt, deadline time.Time, timeout ti
 }
 
 // IsJointFabric reports whether the open window is a joint commissioning
-// window ([core.OpenWindowParams].JointFabric).
+// window ([core.WindowKindJointFabric]).
 func (w *CommissioningWindow) IsJointFabric() bool { return w.Snapshot().JointFabric }
 
 // HasSuppliedVerifier reports whether the open window is one an administrator

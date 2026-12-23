@@ -130,7 +130,7 @@ func TestRevocationMatchesNamesAndSerials(t *testing.T) {
 	if revoked(serial, []byte{}) || !revoked([]byte{0xE1}, []byte{}) {
 		t.Error("an empty name is taken for every name, or misses an entry without one")
 	}
-	want := map[string][]InstalledRevocation{akid: {{Serials: []string{"E1"}}, {Serials: []string{"E2"}}}}
+	want := map[string][]InstalledRevocation{akid: {{Serials: [][]byte{{0xE1}}}, {Serials: [][]byte{{0xE2}}, Issuer: []byte{}}}}
 	if got := x.s.InstalledRevocations(); !reflect.DeepEqual(got, want) {
 		t.Errorf("installed %+v, want %+v", got, want)
 	}

@@ -248,7 +248,7 @@ func TestPeerInitiator_ResumesWithRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _ := second.Result()
-	if !res.Resumed || !constantTimeKeysEqual(res.Keys, result.ResumeKeys) {
+	if !res.Resumed || !constantTimeKeysEqual(res.Keys, result.Established.Keys) {
 		t.Fatal("resumed keys differ from the responder's")
 	}
 	if res.PeerSessionID != 0x2223 || !bytes.Equal(res.ResumptionID, result.Sigma2Resume.ResumptionID) {

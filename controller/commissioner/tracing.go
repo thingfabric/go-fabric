@@ -26,12 +26,12 @@ var managerTracer = exchangeseam.ManagerTracer.(func(*exchange.Manager) tracing.
 // ctx, the commissioning's context; the step runs under the context it
 // returns, so the spans of its requests are the step's children (concept
 // v16 §E).
-func startStep(ctx context.Context, trace tracing.Port, id stepID) (context.Context, tracing.Span) {
+func startStep(ctx context.Context, trace tracing.Port, id StepID) (context.Context, tracing.Span) {
 	ctx, sp := trace.Start(ctx, contract.SpanCommissioningStep, contract.SpanInternal)
 	if sp.Recording() {
 		sp.SetAttributes(
-			slog.String(contract.TraceStep, strconv.Itoa(int(id.number))+"."+strconv.Itoa(int(id.sub))),
-			slog.String(contract.TraceName, id.name),
+			slog.String(contract.TraceStep, strconv.Itoa(int(id.Number))+"."+strconv.Itoa(int(id.Sub))),
+			slog.String(contract.TraceName, id.Name),
 		)
 	}
 	return ctx, sp

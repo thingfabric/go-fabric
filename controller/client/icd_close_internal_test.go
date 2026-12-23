@@ -90,13 +90,14 @@ func TestICDDecommissionDuringACommitRemovesThePeer(t *testing.T) {
 	c.mu.Unlock()
 	committed := make(chan bool, 1)
 	go func() {
-		owned, _ := c.commitIfOwned(op, func() *storeWrite {
+		ch := c.commit(op)
+		if ch != nil {
 			reg := &ICDRegistration{Key: make([]byte, 16), CounterStart: 1}
-			w := c.persist(reg)
+			ch.persist(reg)
 			c.feed(table, addr, reg, true)
-			return w
-		})
-		committed <- owned
+			_ = ch.end(op.ctx)
+		}
+		committed <- ch != nil
 	}()
 	<-saving
 	decommissioned := make(chan struct{})
@@ -162,7 +163,9 @@ func TestICDAnnouncementsOfTwoCommitsAreOrdered(t *testing.T) {
 		c.mu.Lock()
 		c.op = op
 		c.mu.Unlock()
-		_, _ = c.commitIfOwned(op, func() *storeWrite { return c.persist(reg) })
+		ch := c.commit(op)
+		ch.persist(reg)
+		_ = ch.end(op.ctx)
 	}
 	told := make(chan string, 2)
 	second := make(chan struct{})

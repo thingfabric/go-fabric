@@ -47,7 +47,7 @@ func TestBasicWindowsUseFreshSalts(t *testing.T) {
 		{"own", func() error { return n.OpenOwnWindow(ctx, 0) }},
 		{"its restart", func() error { return n.OpenOwnWindow(ctx, 0) }},
 		{"administrator's basic", func() error {
-			return w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+			return w.OpenWindow(ctx, core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 		}},
 		{"own again", func() error { w.CloseFor(bridge.WindowClosedByHost); return n.OpenOwnWindow(ctx, 0) }},
 	} {
@@ -91,7 +91,7 @@ func TestClosedBasicWindowLeavesNoCredentials(t *testing.T) {
 		"closed":    func(n *Node) error { return n.CloseWindow(context.Background()) },
 		"restarted": func(n *Node) error { return n.OpenOwnWindow(context.Background(), 0) },
 		"replaced": func(n *Node) error {
-			return n.br.CommissioningWindow().OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, IsBasicWindow: true})
+			return n.br.CommissioningWindow().OpenWindow(context.Background(), core.OpenWindowParams{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic})
 		},
 		"stopped": func(n *Node) error { return n.Stop(context.Background()) },
 	} {

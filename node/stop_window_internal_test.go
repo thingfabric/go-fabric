@@ -41,9 +41,9 @@ func TestWindowAPIsAfterStop(t *testing.T) {
 	}
 	// An administrator's OpenCommissioningWindow dispatched after the
 	// bridge stopped: the window refuses it, with a verifier or without.
-	for _, params := range []core.OpenWindowParams{{CommissioningTimeoutSeconds: 180, IsBasicWindow: true}, enhanced(testVerifier(t))} {
+	for _, params := range []core.OpenWindowParams{{CommissioningTimeoutSeconds: 180, Kind: core.WindowKindBasic}, enhanced(testVerifier(t))} {
 		if err := n.br.CommissioningWindow().OpenWindow(ctx, params); !errors.Is(err, bridge.ErrStopped) {
-			t.Errorf("an administrator's window (basic %v) after Stop = %v, want bridge.ErrStopped", params.IsBasicWindow, err)
+			t.Errorf("an administrator's window (basic %v) after Stop = %v, want bridge.ErrStopped", params.Kind == core.WindowKindBasic, err)
 		}
 	}
 	if armed := fake.Armed(); len(armed) != 0 {

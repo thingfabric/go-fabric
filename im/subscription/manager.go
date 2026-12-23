@@ -61,7 +61,7 @@ var (
 // report is due: the node's event log, which [im.EventLog] is. A
 // subscription keeps only the lowest event number it owes, never the
 // events (matter.js packages/node/src/node/server/ServerSubscription.ts
-// :393-397, :545-546), so without a source no event report is sent.
+// :393-397, :546), so without a source no event report is sent.
 type EventSource interface {
 	Query(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, eventID datatype.EventID, minNumber datatype.EventNumber) []im.EventRecord
 }
@@ -582,7 +582,7 @@ func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 
 // MoveSession moves every subscription that reports on olderID onto
 // newerID, a session of the same subscriber that supersedes it
-// (operational.Manager.SetOnSessionSuperseded), and returns the moved
+// (operational.Manager.OnSessionSuperseded), and returns the moved
 // subscriptions' ids in ascending order. A moved subscription keeps its
 // id, its request and its intervals, and reports on newerID from its next
 // report on; one still priming moves too, and reports on newerID once

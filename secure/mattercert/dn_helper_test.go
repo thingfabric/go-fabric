@@ -39,3 +39,14 @@ func with(dn DistinguishedName, tag DNTag, ids ...uint64) DistinguishedName {
 	}
 	return dn
 }
+
+// With is a copy of e with x in the place of the extension of its kind, or at
+// the end without one.
+func (e Extensions) With(x Extension) Extensions {
+	out := slices.Clone(e)
+	if i := slices.IndexFunc(out, func(have Extension) bool { return have.tag() == x.tag() }); i >= 0 {
+		out[i] = x
+		return out
+	}
+	return append(out, x)
+}

@@ -10,6 +10,7 @@ import (
 	"go/parser"
 	"go/token"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,16 +54,16 @@ func (l *lineRecorder) has(msg string) bool {
 	return false
 }
 
-// startedManager is a manager started on a fake clock, its timers' check
-// replaced by check.
-func startedManager(t *testing.T, log *slog.Logger, check func(ctx context.Context) error) (*Manager, *clocktest.Fake) {
+// startedManager is a manager started on a fake clock, with one node whose
+// product its timers' check looks up at ledger.
+func startedManager(t *testing.T, log *slog.Logger, ledger ledgerTransport) (*Manager, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	m, err := New(Config{Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: clk, Logger: log})
+	m, err := New(Config{Registry: &client.Registry{}, Images: imagesOf(ledger), Clock: clk, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.seams().check = check
+	m.seams().nodes = []prepared{productNode(testPeer, 0x8000)}
 	m.Start()
 	return m, clk
 }
@@ -76,12 +77,12 @@ func TestManagerCloseCancelsAndWaitsForTheTimersCheck(t *testing.T) {
 	entered := make(chan struct{})
 	var returned atomic.Bool
 	var ctxErr atomic.Value
-	m, clk := startedManager(t, slog.New(slog.DiscardHandler), func(ctx context.Context) error {
+	m, clk := startedManager(t, slog.New(slog.DiscardHandler), func(r *http.Request) (*http.Response, error) {
 		close(entered)
-		<-ctx.Done()
-		ctxErr.Store(ctx.Err())
+		<-r.Context().Done()
+		ctxErr.Store(r.Context().Err())
 		returned.Store(true)
-		return ctx.Err()
+		return nil, r.Context().Err()
 	})
 	clk.Advance(11 * time.Minute) // past the first check's 5 to 10 minutes
 	<-entered
@@ -108,9 +109,9 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 	t.Parallel()
 	rec := &lineRecorder{}
 	done := make(chan struct{})
-	m, clk := startedManager(t, slog.New(rec), func(context.Context) error {
+	m, clk := startedManager(t, slog.New(rec), func(*http.Request) (*http.Response, error) {
 		defer close(done)
-		return errors.New("product check failed")
+		return nil, errLedger
 	})
 	clk.Advance(11 * time.Minute)
 	<-done
@@ -226,22 +227,25 @@ func wholeCopy(body *ast.BlockStmt, sel *ast.SelectorExpr) bool {
 // the updates the other products found; nil only when all succeeded.
 func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 	t.Parallel()
-	r := newManagerRig(t, nil)
-	first, second := errors.New("product fff1-8000 failed"), errors.New("product fff1-8001 failed")
-	found := []softwareupdate.PeerUpdate{{Peer: testPeer}}
-	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
-		return found, true, errors.Join(first, second)
+	r := newManagerRig(t, func(c *Config) { c.Images, c.AllowLocalImages = failingProducts(t, 0x8002), true })
+	found := productNode(testPeer, 0x8002)
+	r.m.seams().nodes = []prepared{
+		productNode(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x31}, 0x8000),
+		productNode(exchange.PeerAddress{FabricIndex: 1, NodeID: 0x32}, 0x8001),
+		found,
+	}
+	both := func(err error) bool {
+		pes := softwareupdate.ProductCheckErrors(err)
+		return errors.Is(err, errLedger) && len(pes) == 2 && pes[0].ProductID == 0x8000 && pes[1].ProductID == 0x8001
 	}
 	got, err := r.m.QueryUpdates(context.Background(), nil, true)
-	if !errors.Is(err, first) || !errors.Is(err, second) || len(got) != 1 {
+	if !both(err) || len(got) != 1 || got[0].Peer != testPeer {
 		t.Fatalf("QueryUpdates = %v, %v; want the update found and both failures", got, err)
 	}
-	if err := r.m.CheckForUpdates(context.Background()); !errors.Is(err, first) || !errors.Is(err, second) {
+	if err := r.m.CheckForUpdates(context.Background()); !both(err) {
 		t.Fatalf("CheckForUpdates = %v; want both failures", err)
 	}
-	r.m.seams().query = func(context.Context, *client.Node, bool) ([]softwareupdate.PeerUpdate, bool, error) {
-		return found, true, nil
-	}
+	r.m.seams().nodes = []prepared{found}
 	if _, err := r.m.QueryUpdates(context.Background(), nil, true); err != nil {
 		t.Fatalf("QueryUpdates with every product checked: %v", err)
 	}

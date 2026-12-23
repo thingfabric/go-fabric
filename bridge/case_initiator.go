@@ -368,9 +368,8 @@ type initiatedExchange struct {
 // ephemeral node id this node chose as the initiator, which a response
 // names as its destination. A message on the exchange id that names another
 // initiator is not this handshake's — matter.js finds the unsecured session
-// of a response by that destination node id ("Responses include our
-// ephemeral initiator nodeId as destNodeId",
-// packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151) and
+// of a response by that destination node id
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151) and
 // the exchange inside it (:397-400), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	op := mrp.SCOpcode(proto.Opcode)
