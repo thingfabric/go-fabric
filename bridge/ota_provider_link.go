@@ -105,8 +105,7 @@ func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID dataty
 
 // PeerSession is a secure session with a peer of this node's server stack:
 // one this node reached as the initiator or one [Bridge.LivePeerSession]
-// found. It implements core.OTAProviderSession
-// and camera.PeerSession.
+// found. It implements core.OTAProviderSession and camera.PeerSession.
 type PeerSession struct {
 	b    *Bridge
 	link peerLink

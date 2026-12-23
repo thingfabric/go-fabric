@@ -253,8 +253,8 @@ func (a *OTAUpdateAttempt) stringLocked() string {
 // It has no lock: every method is called with its owner's lock held, so a
 // rule and the owner's queue change in one step, as matter.js changes both
 // in one #mutate (SoftwareUpdateManager.ts:539-561 at effbe2151). A
-// requestor has at most one answered
-// attempt (OtaUpdateAttempts.ts:139-143 at effbe2151).
+// requestor has at most one answered attempt (OtaUpdateAttempts.ts:139-143 at
+// effbe2151).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaUpdateAttempts.ts:139-181 at effbe2151
 // (OtaUpdateAttempts).

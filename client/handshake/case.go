@@ -329,17 +329,16 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// packages/protocol/src/session/case/CaseServer.ts:324-341 at effbe2151;
 	// connectedhomeip activates right after,
 	// src/protocols/secure_channel/CASESession.cpp:2260-2274 at 043d5633), and
-	// this manager reads
-	// that message on its listener goroutine while this one still waits
-	// for the Success — registered after the Success, as matter.js does
-	// (CaseClient.ts:336-369 at effbe2151), the message met no session and
+	// this manager reads that message on its listener goroutine while this one
+	// still waits for the Success — registered after the Success, as matter.js
+	// does (CaseClient.ts:336-369 at effbe2151), the message met no session and
 	// was dropped, for good over TCP. Until the Success activates it the
 	// session delivers nothing it receives (it holds it) and is not listed
 	// among the peer's sessions; a Sigma3 that cannot be sent, a failure
-	// StatusReport and a Success that does not arrive close it, and the
-	// caller never sees it. connectedhomeip activates on the Success too
-	// (CASESession.cpp:2449-2473 → PairingSession.cpp:42-66 at 043d5633)
-	// and drops what arrives before (SessionManager.cpp:1025-1030).
+	// StatusReport and a Success that does not arrive close it, and the caller
+	// never sees it. connectedhomeip activates on the Success too
+	// (CASESession.cpp:2449-2473 → PairingSession.cpp:42-66 at 043d5633) and
+	// drops what arrives before (SessionManager.cpp:1025-1030).
 	// BD-Matter-CASEClient-SessionBeforeSigma3.
 	s, err := sessionID.registered(newEstablishingSecureSession(c.mgr, exchange.SecureSessionConfig{
 		ID:    sessionID.id,

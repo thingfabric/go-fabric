@@ -133,9 +133,9 @@ var (
 	// ErrUnicastGroupDestination is returned for a unicast session type
 	// whose DSIZ names a destination group id. Mirrors matter.js
 	// packages/protocol/src/codec/MessageCodec.ts:233-235 at effbe2151
-	// ("Unicast session cannot have destination group
-	// id.") and chip src/transport/raw/MessageHeader.cpp:212-217
-	// at 043d5633 (kDestinationGroupIdPresent outside a group session).
+	// ("Unicast session cannot have destination group id.") and chip
+	// src/transport/raw/MessageHeader.cpp:212-217 at 043d5633
+	// (kDestinationGroupIdPresent outside a group session).
 	ErrUnicastGroupDestination = errors.New("message: unicast session cannot have a destination group id")
 
 	// ErrGroupSessionHeader is returned for a group session type without

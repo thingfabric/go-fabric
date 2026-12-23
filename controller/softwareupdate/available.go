@@ -54,10 +54,9 @@ type AvailableUpdate struct {
 // (BD-Matter-OTAManager-KnownUpdatesKept).
 //
 // Load is called by [Manager.Start], before the first check, and again as
-// long as it fails. Save
-// is called with every update the manager keeps after each change of
-// them, never with the manager's lock held and one call at a time; it
-// replaces what was stored, and must return promptly: [Manager.Close]
+// long as it fails. Save is called with every update the manager keeps after
+// each change of them, never with the manager's lock held and one call at a
+// time; it replaces what was stored, and must return promptly: [Manager.Close]
 // waits for a Save under way without a bound.
 //
 // Start judges what Load returns by the rule that holds at run time, when

@@ -434,8 +434,7 @@ func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 
 // TestBindSessionRouteNeverSwitchesTransport: matter.js replaces a
 // session's channel only UDP-for-UDP (MessageChannel.ts:155-164 at
-// effbe2151); a
-// reused session id binds afresh.
+// effbe2151); a reused session id binds afresh.
 func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

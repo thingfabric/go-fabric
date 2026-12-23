@@ -606,10 +606,10 @@ func (f *flow) networkAt(ctx context.Context, index uint8, kind error) (netcomm.
 }
 
 // scanNetworks is #scanNetworks (ControllerCommissioningFlow.ts:2073-2104):
-// the failsafe armed for the
-// scan, ScanNetworks with the scan time as processing time. A refusal
-// with a status, a missing response or none in time is no failure: the
-// reason is returned instead of the response. Any other error is.
+// the failsafe armed for the scan, ScanNetworks with the scan time as
+// processing time. A refusal with a status, a missing response or none in time
+// is no failure: the reason is returned instead of the response. Any other
+// error is.
 func (f *flow) scanNetworks(ctx context.Context, req netcomm.ScanNetworksRequest, scanTime time.Duration) (*netcomm.ScanNetworksResponse, string, error) {
 	if err := f.ensureFailsafeTimerFor(ctx, scanTime); err != nil {
 		return nil, "", err

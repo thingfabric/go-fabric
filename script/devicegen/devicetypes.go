@@ -4,15 +4,14 @@
 package main
 
 // committed lists the device types whose generated files are committed
-// under device/, sorted by name. The scope is
-// every snapshot device type. Those of the first cut stand here without a
-// note; the types taken in since are: OtaRequestor (ADR 0018, ADR 0019);
-// the eleven controller device types of ADR 0020's stage 5, whose client
-// clusters are what the binding manager selects for a Binding entry;
-// SecondaryNetworkInterface; OtaProvider (ADR 0021, with the OTA Software
-// Update Provider server); the three media device types BasicVideoPlayer,
-// CastingVideoPlayer and ContentApp (ADR 0022, with the media and content
-// clusters); the camera and infrastructure device types Camera,
+// under device/, sorted by name. The scope is every snapshot device type. Those
+// of the first cut stand here without a note; the types taken in since are:
+// OtaRequestor (ADR 0018, ADR 0019); the eleven controller device types of ADR
+// 0020's stage 5, whose client clusters are what the binding manager selects
+// for a Binding entry; SecondaryNetworkInterface; OtaProvider (ADR 0021, with
+// the OTA Software Update Provider server); the three media device types
+// BasicVideoPlayer, CastingVideoPlayer and ContentApp (ADR 0022, with the media
+// and content clusters); the camera and infrastructure device types Camera,
 // SnapshotCamera, AudioDoorbell, Intercom, Chime, CameraController,
 // ThreadBorderRouter, NetworkInfrastructureManager and
 // JointFabricAdministrator; and CastingVideoClient.

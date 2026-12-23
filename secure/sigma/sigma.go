@@ -59,8 +59,8 @@ const (
 	// matter.js packages/protocol/src/session/NodeSession.ts:SESSION_RESUMPTION_KEYS_INFO.
 	HKDFInfoSessionResumptionKeys = "SessionResumptionKeys"
 
-	// Resume AES-CCM nonces per Matter §4.14.2.3 /
-	// matter.js CaseMessages.ts RESUME1_MIC_NONCE / RESUME2_MIC_NONCE.
+	// Resume AES-CCM nonces per Matter §4.14.2.3 / matter.js CaseMessages.ts
+	// RESUME1_MIC_NONCE / RESUME2_MIC_NONCE.
 	nonceResume1MIC = "NCASE_SigmaS1"
 	nonceResume2MIC = "NCASE_SigmaS2"
 
@@ -143,10 +143,9 @@ type Identity struct {
 	// IPK is the 16-byte Operational Identity Protection Key for this
 	// fabric: [DeriveOperationalIPK] applied to the raw value the
 	// commissioner supplied in AddNOC.IPKValue, never that value
-	// itself. Per
-	// Matter Core §4.14.2.6 the IPK is the leading prefix of every
-	// CASE Sigma HKDF salt — without it the responder derives a
-	// different `S2K` than the initiator, which then cannot open Sigma2.
+	// itself. Per Matter Core §4.14.2.6 the IPK is the leading prefix of every
+	// CASE Sigma HKDF salt — without it the responder derives a different `S2K`
+	// than the initiator, which then cannot open Sigma2.
 	IPK [16]byte
 	// FabricIndex is the local 1..254 fabric table slot. Optional from
 	// the sigma layer's point of view (signatures don't carry it), but
@@ -354,10 +353,10 @@ type Sigma2 struct {
 // CaseServer.ts:275-281 at effbe2151 (`sendSigma2({ ...,
 // responderSessionParams: this.#sessions.sessionParameters })`) and chip
 // CASESession.cpp:1339-1341, :1383-1384 at 043d5633
-// (kResponderSessionParams = 5). The empty
-// case (SessionParams==nil OR SessionParams.IsEmpty()) still omits
-// the tag entirely so the wire is byte-identical to the pre-fix
-// shape — only callers that supply non-empty hints emit the new field.
+// (kResponderSessionParams = 5). The empty case (SessionParams==nil OR
+// SessionParams.IsEmpty()) still omits the tag entirely so the wire is
+// byte-identical to the pre-fix shape — only callers that supply non-empty
+// hints emit the new field.
 func (s Sigma2) Marshal() []byte {
 	return encodeStruct(func(e *tlv.Encoder) {
 		e.PutOctets(tlv.ContextTag(1), s.ResponderRandom[:])

@@ -704,8 +704,7 @@ func TestPeerLostHook(t *testing.T) {
 // TestCloseSessionSendsCloseSession: a secure session is closed with an
 // unacknowledged StatusReport (Success, CloseSession) on a fresh exchange
 // (ExchangeManager.ts:790-800, SecureChannelMessenger.ts:199-204 at
-// effbe2151), its
-// exchanges end with ErrSessionClosed and it leaves the table.
+// effbe2151), its exchanges end with ErrSessionClosed and it leaves the table.
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

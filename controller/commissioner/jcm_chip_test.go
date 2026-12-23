@@ -104,8 +104,7 @@ func (f *jfbFabric) report(t *testing.T) *interaction.Report {
 }
 
 // jfbSigner is the device's SignVIDVerificationRequest on JF-B
-// (TestJCMCommissioner.cpp:275-325)
-// over the commissioning session's challenge.
+// (TestJCMCommissioner.cpp:275-325) over the commissioning session's challenge.
 type jfbSigner struct {
 	f         *jfbFabric
 	challenge []byte
@@ -252,8 +251,7 @@ func TestParseOperationalCredentials(t *testing.T) {
 	}
 }
 
-// TestParseTrustedRoot is
-// TestJCMCommissioner.cpp:542-568.
+// TestParseTrustedRoot is TestJCMCommissioner.cpp:542-568.
 func TestParseTrustedRoot(t *testing.T) {
 	tr, f := newTrust(t, &delegate{})
 	r := f.report(t)

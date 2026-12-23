@@ -221,8 +221,7 @@ func (a *Administrator) takeAnchor(ctx context.Context, fabrics FabricTable) {
 }
 
 // anchorFabric is the first fabric whose NOC carries the administrator
-// and the anchor CAT (JFAManagerBase.cpp:72-87 at
-// 043d5633).
+// and the anchor CAT (JFAManagerBase.cpp:72-87 at 043d5633).
 func anchorFabric(ctx context.Context, fabrics FabricTable) (store.FabricRecord, bool) {
 	list, err := fabrics.ListFabrics(ctx)
 	if err != nil {

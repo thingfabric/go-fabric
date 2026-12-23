@@ -15,10 +15,9 @@ import (
 
 // deps is what the manager reaches outside its own state: the registry's
 // nodes, the AnnounceOTAProvider invoke and the BDX responder's "ota"
-// transfers. The
-// manager runs on [liveDeps]; a test replaces single operations before the
-// manager runs, as matter.js's OtaTest replaces BdxProtocol.sessionFor,
-// disablePeerForScope and announceOtaProvider.
+// transfers. The manager runs on [liveDeps]; a test replaces single operations
+// before the manager runs, as matter.js's OtaTest replaces
+// BdxProtocol.sessionFor, disablePeerForScope and announceOtaProvider.
 type deps interface {
 	// updatable are the nodes that take an update now, in the registry's
 	// order; only narrows them to one node, nil is every node.

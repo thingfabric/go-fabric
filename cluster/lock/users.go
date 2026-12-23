@@ -483,9 +483,9 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // rollback), one a local caller catches inside the act is committed with
 // the act
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:84 at
-// effbe2151, resolve). Here every invoke is one
-// commit, so a refused user always takes the credential added before it
-// with it — this module's transaction boundary, not a matter.js line.
+// effbe2151, resolve). Here every invoke is one commit, so a refused user
+// always takes the credential added before it with it — this module's
+// transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
 	if err := s.checkEnumValue("UserStatus", lockdef.UserStatusEnumDef, u.UserStatus); err != nil {
 		return err

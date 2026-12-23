@@ -152,10 +152,9 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 
 // TestIcdClientSeamParity holds the IcdClientTest.ts cases of the seam
 // wave (issue #396): a device that refuses or counts its registration
-// commands (icdCommands), a controller
-// restarted across a pending key or an abandoned unregister
-// (fabrictest.Controller.Restart), a sleeping peer (fabrictest.Network.Filter
-// dropping the device's datagrams). A port of
+// commands (icdCommands), a controller restarted across a pending key or an
+// abandoned unregister (fabrictest.Controller.Restart), a sleeping peer
+// (fabrictest.Network.Filter dropping the device's datagrams). A port of
 // packages/node/test/behavior/system/icd/IcdClientTest.ts at effbe2151; each
 // case names its lines.
 func TestIcdClientSeamParity(t *testing.T) {

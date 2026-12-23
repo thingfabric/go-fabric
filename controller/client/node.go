@@ -574,11 +574,11 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 
 // Stop takes the node offline: the default subscription closes and, when
 // it was reported subscribed, [Node.OnSubscriptionStatusChanged] gets
-// false, the peer's signals are released, the
-// properties freeze, the store is flushed (ClientCacheBuffer.ts:98-108)
-// and the connection state is recomputed. It waits, within ctx, for the
-// subscription to end and for the node's queued report jobs — their store
-// writes and hooks (the observers) — to drain, so a hook must not call it.
+// false, the peer's signals are released, the properties freeze, the store is
+// flushed (ClientCacheBuffer.ts:98-108) and the connection state is recomputed.
+// It waits, within ctx, for the subscription to end and for the node's queued
+// report jobs — their store writes and hooks (the observers) — to drain, so a
+// hook must not call it.
 //
 // Whatever ctx does, the node is offline when Stop returns and the store's
 // flush timer is stopped: a stopped node arms none, so nothing of it
@@ -823,8 +823,7 @@ func (n *Node) Disabled() bool {
 // Erase stops the node and forgets its image, its store included —
 // ClientNode.erase (ClientNode.ts:265-267, :304-309 at effbe2151). A store
 // that fails to erase the node's rows is returned: the image is gone, the
-// rows stay,
-// and an Erase again retries them.
+// rows stay, and an Erase again retries them.
 func (n *Node) Erase(ctx context.Context) error {
 	if err := n.Stop(ctx); err != nil {
 		return err

@@ -448,8 +448,7 @@ func issueScheduleHandles(list []tdef.ScheduleStruct) error {
 // the BuiltIn of the stored schedule with its handle, false without one.
 // Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:3014-3020 at
-// effbe2151
-// (#normalizeSchedules), after the handles are issued.
+// effbe2151 (#normalizeSchedules), after the handles are issued.
 func resolveScheduleBuiltIns(stored, list []tdef.ScheduleStruct) {
 	for i := range list {
 		if !list[i].BuiltIn.Null {

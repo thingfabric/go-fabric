@@ -161,11 +161,11 @@ func (c PeerGoneCause) String() string {
 
 // OnPeerGone registers fn, called with each peer a close left without a live
 // session and why, and returns the function that removes it. It is called where
-// [Owner].Reannounce is, after it; a closed PASE session
-// is not reported here. A session a newer one supersedes leaves that one, so
-// its peer is not gone. The node ends a camera's WebRTC sessions of a lost peer
-// on it (#590 item 2). fn may call back into the manager; one that panics is
-// logged, and the others still run. A nil fn registers nothing.
+// [Owner].Reannounce is, after it; a closed PASE session is not reported here.
+// A session a newer one supersedes leaves that one, so its peer is not gone.
+// The node ends a camera's WebRTC sessions of a lost peer on it (#590 item 2).
+// fn may call back into the manager; one that panics is logged, and the others
+// still run. A nil fn registers nothing.
 func (m *Manager) OnPeerGone(fn func(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, cause PeerGoneCause)) (stop func()) {
 	if fn == nil {
 		return func() {}

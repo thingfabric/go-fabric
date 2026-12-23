@@ -43,8 +43,7 @@ func handCluster() *spec.Cluster {
 // holds a request to the constraint and the enum values its definition
 // states; the request gate ([specserver.CheckRequest], before the server)
 // refuses a request it refuses before any handler for a command that
-// states a refusal, and logs it and runs the handler
-// for one that states none.
+// states a refusal, and logs it and runs the handler for one that states none.
 func TestCheckRequestHoldsAHandWrittenDefinition(t *testing.T) {
 	def := handCluster()
 	calls := 0

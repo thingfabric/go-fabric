@@ -210,10 +210,10 @@ func (r *exchangeRouting) pendingTimedRequests(sessionID datatype.SessionID, exc
 
 // dropSessionTimedDeadlines deletes every timed deadline registered by
 // sessionID. An exchange cannot outlive its session — matter.js lets
-// the exchange's timer die
-// with the exchange (MessageExchange.ts:1218-1234, #close) and the exchange
-// die with the session — so a peer that rotates sessions must not be
-// able to leave one entry behind per abandoned interaction.
+// the exchange's timer die with the exchange (MessageExchange.ts:1218-1234,
+// #close) and the exchange die with the session — so a peer that rotates
+// sessions must not be able to leave one entry behind per abandoned
+// interaction.
 func (r *exchangeRouting) dropSessionTimedDeadlines(sessionID datatype.SessionID) {
 	for key := range onSession(&r.timedDeadlines, sessionID) {
 		r.timedDeadlines.Delete(key)

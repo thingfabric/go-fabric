@@ -46,8 +46,8 @@ import (
 // A port of matter.js packages/node/src/behaviors/
 // ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts at
 // effbe2151, rule for rule; each method names the lines it transcribes.
-// ota_requestor_query.go holds the query,
-// download and apply half. Where the Go surface differs:
+// ota_requestor_query.go holds the query, download and apply half. Where the Go
+// surface differs:
 //
 //   - matter.js's behavior state and transactions become a mutex; a query
 //     runs on its own goroutine, as matter.js's reactor timer runs it.

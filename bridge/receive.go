@@ -78,8 +78,8 @@ type SessionLookup interface {
 	// quotas — reflects one state the session actually had. A session closed
 	// or adopted onto a fabric by AddNOC between two separate reads could
 	// otherwise yield a subject that no single state of it ever had. A request
-	// on a session it does not know has no
-	// subject and is refused, never treated as a session without a fabric.
+	// on a session it does not know has no subject and is refused, never
+	// treated as a session without a fabric.
 	DescriptorFor(sessionID datatype.SessionID) (d SessionDescriptor, ok bool)
 	// PeerMRPSchedule is the peer's MRP schedule of a session as it is now. The
 	// bridge retransmits on its base interval
@@ -88,10 +88,9 @@ type SessionLookup interface {
 	// maxResponseTimeOf does; ok false takes the specification's defaults for
 	// both.
 	PeerMRPSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool)
-	// TransportParametersFor are the transport
-	// parameters the peer stated in the handshake (SupportedTransports and
-	// MaxTcpMessageSize after the Matter 1.5 gate, sessionparams); ok is false
-	// when it stated none, too.
+	// TransportParametersFor are the transport parameters the peer stated in
+	// the handshake (SupportedTransports and MaxTcpMessageSize after the Matter
+	// 1.5 gate, sessionparams); ok is false when it stated none, too.
 	TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
 	// MarkActiveRx and MarkActiveTx refresh a session's activity
 	// timestamps: MarkActiveRx after every successfully decrypted and

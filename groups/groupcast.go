@@ -264,11 +264,10 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricI
 // GroupKeyMap, the Groupcast properties — or the fabric's removal. ctx is
 // the context of the change without its cancellation: the values of the
 // request that caused it when there was one, so a listener can name the
-// administering node. fn runs
-// synchronously, outside the manager's locks. Mirrors the reactors matter.js
-// GroupcastServer registers on groupTable$Changed, groupKeyMap$Changed and
-// the FabricManager events, each of which re-derives Membership and
-// re-emits the auxiliary ACL.
+// administering node. fn runs synchronously, outside the manager's locks.
+// Mirrors the reactors matter.js GroupcastServer registers on
+// groupTable$Changed, groupKeyMap$Changed and the FabricManager events, each of
+// which re-derives Membership and re-emits the auxiliary ACL.
 func (m *Manager) OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	m.groupcast.Add(fn)
 }

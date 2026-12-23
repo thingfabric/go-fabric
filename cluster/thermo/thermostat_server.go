@@ -750,10 +750,9 @@ func (s *ThermostatServer) SetLocalTemperature(ctx context.Context, t *int16) er
 // non-null value (:986-988), the attribute written unless
 // LocalTemperatureNotExposed (:990-993; the guard :991), a null
 // measurement setting the attribute null (:992) and leaving the internal
-// value (:997). The internal value that
-// handler keeps beside the attribute (:996-1000) feeds matter.js's
-// automatic mode handling, which this server does not implement, so the
-// server keeps none apart from the attribute.
+// value (:997). The internal value that handler keeps beside the attribute
+// (:996-1000) feeds matter.js's automatic mode handling, which this server does
+// not implement, so the server keeps none apart from the attribute.
 //
 // ctx is the host's, entered as [ThermostatServer.SetLocalTemperature]
 // enters it.

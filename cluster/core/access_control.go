@@ -194,13 +194,12 @@ type AuxiliaryACLSource interface {
 // and writes. ReplaceACL is the write path Apple Home was observed to use after
 // CommissioningComplete to add its HomePod / Apple TV controllers as Administer
 // subjects (docs/matter-ecosystem-observations.md; Matter §9.10). ListFabrics
-// is
-// what a write is checked against before it is stored ([FabricSource]): a
-// store that could not answer it would let a write of a removed fabric
-// store under the index the next fabric gets. It keeps the Extension entries
-// too, under one setting for each fabric, as matter.js persists the extension
-// attribute like any other fabric-scoped state (TC-ACL-2.10 step 9 reboots
-// the DUT and reads the extension back).
+// is what a write is checked against before it is stored ([FabricSource]): a
+// store that could not answer it would let a write of a removed fabric store
+// under the index the next fabric gets. It keeps the Extension entries too,
+// under one setting for each fabric, as matter.js persists the extension
+// attribute like any other fabric-scoped state (TC-ACL-2.10 step 9 reboots the
+// DUT and reads the extension back).
 type ACLStoreFacade interface {
 	FabricSource
 	ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error)
@@ -407,14 +406,12 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 //
 // A drop that takes Acl rows (a fabric the server saw rows of, whose rows
 // the store no longer holds), the Extension entry or the auxiliary entries
-// last served out of the attributes
-// advances the DataVersion once and reports the attributes that shrank
-// ([AccessControl.OnAttributeChange]). An event of the fabric's writes
-// that is still to be told does not hold the drop up: the event log takes
-// none of a fabric that is gone ([im.EventLog.DropFabric]).
-// A drop that removes nothing —
-// the second drop of a fabric, the drop at a new fabric's index whose rows
-// the store holds — moves and reports nothing.
+// last served out of the attributes advances the DataVersion once and reports
+// the attributes that shrank ([AccessControl.OnAttributeChange]). An event of
+// the fabric's writes that is still to be told does not hold the drop up: the
+// event log takes none of a fabric that is gone ([im.EventLog.DropFabric]).
+// A drop that removes nothing — the second drop of a fabric, the drop at a new
+// fabric's index whose rows the store holds — moves and reports nothing.
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
 	if len(moved) > 0 {
@@ -785,10 +782,10 @@ func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabri
 // it writes the ACL after CommissioningComplete to add its HomePod / Apple TV
 // controllers as Administer subjects; without a working write path the write
 // timed out after 10 s and the fabric was removed with RemoveFabric. An
-// Extension write is held to matter.js's
-// checks — at most one entry for the fabric, its Data a well-formed TLV
-// list (AccessControlServer.ts:343-361, :414-432 at effbe2151) — and to
-// the model's 128 bytes of Data (access-control.element.ts:206).
+// Extension write is held to matter.js's checks — at most one entry for the
+// fabric, its Data a well-formed TLV list (AccessControlServer.ts:343-361,
+// :414-432 at effbe2151) — and to the model's 128 bytes of Data
+// (access-control.element.ts:206).
 //
 // It names the written attribute when it stored a list —
 // the accessing fabric's ACL or Extension list differed from the one it

@@ -28,16 +28,16 @@ import (
 //
 // demoEvse is a port of connectedhomeip's EVSE app
 // (examples/evse-app/evse-common), made at 6170af84 and cited at the
-// harness pin 043d5633, the device the
-// EEVSE, EEVSEM, DEM and DEMM certification cases run against, transcribed
-// onto this module's servers: the EnergyEvse state machine is the server's
-// (cluster/energy/evse.go); what stays here is the app's configuration,
-// its charging-schedule computation (EVSEManufacturerImpl.cpp) and its
-// test event triggers (EnergyEvseEventTriggers.cpp; examples/
-// energy-management/energy-management-triggers/DEMTestEventTriggers.cpp).
-// The app at the pin also sets 32 A hardware limits and a 20 A circuit
-// capacity when it starts (EVSEManufacturerImpl.cpp:86-98); here they are 0
-// until the basic-functionality trigger.
+// harness pin 043d5633, the device the EEVSE, EEVSEM, DEM and DEMM
+// certification cases run against, transcribed onto this module's servers: the
+// EnergyEvse state machine is the server's (cluster/energy/evse.go); what stays
+// here is the app's configuration, its charging-schedule computation
+// (EVSEManufacturerImpl.cpp) and its test event triggers
+// (EnergyEvseEventTriggers.cpp;
+// examples/energy-management/energy-management-triggers/DEMTestEventTriggers.cpp).
+// The app at the pin also sets 32 A hardware limits and a 20 A circuit capacity
+// when it starts (EVSEManufacturerImpl.cpp:86-98); here they are 0 until the
+// basic-functionality trigger.
 //
 // chip's app serves everything on one endpoint (evse-app.zap: endpoint 1
 // carries EnergyEvse, EnergyEvseMode, DeviceEnergyManagement(Mode),
@@ -632,12 +632,12 @@ func ptr[T any](v T) *T { return &v }
 // stored value to: chip's trigger file asks for PFR before the power fields
 // and for SFR before the manufacturer state
 // (DEMTestEventTriggers.cpp:90-102, :117-129) and fills the others whatever
-// the features. EarliestStartTime and LatestEndTime are
-// "STA" — a cleared one is null and the EndTime under STA, absent
-// without; the pause fields "PAU", the power fields "PFR", the
-// manufacturer state "SFR", the duration adjustments "FA" and the power
-// adjustments "FA & PFR", which take ForecastAdjustment's values
-// (DEMTestEventTriggers.cpp:261-275) on a slot that names none.
+// the features. EarliestStartTime and LatestEndTime are "STA" — a cleared one
+// is null and the EndTime under STA, absent without; the pause fields "PAU",
+// the power fields "PFR", the manufacturer state "SFR", the duration
+// adjustments "FA" and the power adjustments "FA & PFR", which take
+// ForecastAdjustment's values (DEMTestEventTriggers.cpp:261-275) on a slot that
+// names none.
 func (d *demoDem) conform(f dem.ForecastStruct) dem.ForecastStruct {
 	f = f.Clone()
 	has := func(feature dem.Feature) bool { return d.features&feature != 0 }

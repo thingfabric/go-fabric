@@ -662,9 +662,8 @@ func (b *BridgedDeviceBasicInformation) RestoreConfigurationVersion(v uint32) {
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146:
 // overflow from 0xffffffff to 1). Raising the bridge's version with it is
 // the caller's (bridge.Bridge.IncreaseConfigurationVersion;
-// BridgedDeviceBasicInformationServer.ts:78-88).
-// ctx is the host's, entered as [BridgedDeviceBasicInformation.SetNodeLabel]
-// enters it; the listeners see it.
+// BridgedDeviceBasicInformationServer.ts:78-88). ctx is the host's, entered as
+// [BridgedDeviceBasicInformation.SetNodeLabel] enters it; the listeners see it.
 func (b *BridgedDeviceBasicInformation) IncreaseConfigurationVersion(ctx context.Context) (uint32, error) {
 	ctx = hostcall.Enter(ctx)
 	b.mu.Lock()

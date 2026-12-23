@@ -456,17 +456,16 @@ func (p *peripheral) dropAll(disconnect bool) {
 
 // Advertise implements contract.GATTPeripheral: an LEAdvertisement1 of
 // type peripheral with the Matter service UUID, the service data of the
-// payload, Discoverable, the name
-// MATTER-<discriminator>, no appearance and the interval as both minimum
-// and maximum (chip BluezAdvertisement.cpp:43-90, :144-189;
-// Linux/BLEManagerImpl.cpp:379 for the name). The first registers it
+// payload, Discoverable, the name MATTER-<discriminator>, no appearance and the
+// interval as both minimum and maximum (chip BluezAdvertisement.cpp:43-90,
+// :144-189; Linux/BLEManagerImpl.cpp:379 for the name). The first registers it
 // (LEAdvertisingManager1.RegisterAdvertisement,
-// BluezAdvertisement.cpp:259-265); a later one changes its properties,
-// which BlueZ applies to the running advertisement (:144-152;
+// BluezAdvertisement.cpp:259-265); a later one changes its properties, which
+// BlueZ applies to the running advertisement (:144-152;
 // BLEManagerImpl.cpp:781-801). matter.js hands bleno the payload's AD
 // structures as they are and sets no name (BlenoBleServer.ts:372-407 at
-// effbe2151); BlueZ composes the advertisement from properties, so it gets
-// the service data as one of them.
+// effbe2151); BlueZ composes the advertisement from properties, so it gets the
+// service data as one of them.
 //
 // With Discoverable set, bluetoothd puts "BR/EDR not supported" into the flags
 // where the adapter itself is not discoverable or is LE only (set_flags in
@@ -1091,12 +1090,11 @@ func matterServiceData(data []byte) ([]byte, bool) {
 // (BluezEndpoint.cpp:564-576) and registered with
 // GattManager1.RegisterApplication (BluezEndpoint.cpp:268-295). An unregister
 // owed by the previous registration is retried first. c3 is copied. ctx bounds
-// the
-// registration only: the service stays registered until its Serve
-// returned, or — never served — until Close. A registration while one is
-// registered is refused with [ErrServing]. When the adapter's GattManager1
-// left or came back while BlueZ answered, the application stays owed to
-// the work that follows the adapter (#610 rows 4 and 5).
+// the registration only: the service stays registered until its Serve returned,
+// or — never served — until Close. A registration while one is registered is
+// refused with [ErrServing]. When the adapter's GattManager1 left or came back
+// while BlueZ answered, the application stays owed to the work that follows the
+// adapter (#610 rows 4 and 5).
 func (p *peripheral) RegisterService(ctx context.Context, c3 []byte) (contract.GATTService, error) {
 	p.mu.Lock()
 	if p.closed {

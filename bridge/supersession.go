@@ -106,12 +106,11 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // names subject node 0 — matter.js supersedes only with a CASE session of
 // the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
 // at effbe2151: !newer.isPase && newer.peerIs(older.peerAddress) &&
-// hasEqualCats(newer, older)), and a
-// PASE session the node facade adopted onto a fabric keeps peer node 0.
-// Only a newerID the lookup no longer holds passes (what moves onto it is
-// closed by [Bridge.SessionSuperseded]); one it holds but does not
-// describe has no subject and takes nothing — matter.js supersedes only on
-// a positive match (SessionManager.ts:1242-1244 at effbe2151).
+// hasEqualCats(newer, older)), and a PASE session the node facade adopted onto
+// a fabric keeps peer node 0. Only a newerID the lookup no longer holds passes
+// (what moves onto it is closed by [Bridge.SessionSuperseded]); one it holds
+// but does not describe has no subject and takes nothing — matter.js supersedes
+// only on a positive match (SessionManager.ts:1242-1244 at effbe2151).
 func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
@@ -165,13 +164,13 @@ func (b *Bridge) logSupersessionRefused(olderID, newerID datatype.SessionID, rea
 
 // supersededTarget is target re-pointed at newerID. The subscriber — fabric,
 // node id, CATs — is the same on newerID by the supersession rule
-// ([Bridge.supersedingSubjectMatches]), and the
-// address is read per session at every send ([Bridge.currentPeerAddr]);
-// the fallback address becomes newerID's. Either session may be one another
-// stack of the node keeps ([Bridge.routeOnSession]). The DestNodeID echo
-// (peerSourceNodeID) stays: it names the subscriber's node, which newerID
-// shares. Ongoing reports open a fresh exchange each, so the Subscribe
-// exchange the route remembers is not used on newerID.
+// ([Bridge.supersedingSubjectMatches]), and the address is read per session at
+// every send ([Bridge.currentPeerAddr]); the fallback address becomes
+// newerID's. Either session may be one another stack of the node keeps
+// ([Bridge.routeOnSession]). The DestNodeID echo (peerSourceNodeID) stays: it
+// names the subscriber's node, which newerID shares. Ongoing reports open a
+// fresh exchange each, so the Subscribe exchange the route remembers is not
+// used on newerID.
 func (b *Bridge) supersededTarget(target subTarget, newerID datatype.SessionID) subTarget {
 	target.src = b.routeOnSession(newerID, target.src)
 	target.sessionID = newerID

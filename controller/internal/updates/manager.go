@@ -363,8 +363,7 @@ type Manager struct {
 
 	mu sync.Mutex
 	// suppress is internal.suppressUpdates (SoftwareUpdateManager.ts:2286-2287
-	// at effbe2151): set until Start
-	// and again from Close.
+	// at effbe2151): set until Start and again from Close.
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[exchange.PeerAddress]*consent

@@ -71,13 +71,11 @@
 // command executes while the device is off. That gate reads the OnOff
 // attribute of a different cluster on the same endpoint
 // (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
-// effbe2151), which
-// the host owns. The arithmetic that *is* this cluster's — folding
-// OptionsMask and OptionsOverride onto the Options attribute — is
-// [EffectiveOptions], so a host applies the gate without re-deriving the
-// bitmap rule. With the engine the host names its On/Off state in
-// [Transitions.OnOff] and the server applies the gate and the coupling
-// itself.
+// effbe2151), which the host owns. The arithmetic that *is* this cluster's —
+// folding OptionsMask and OptionsOverride onto the Options attribute — is
+// [EffectiveOptions], so a host applies the gate without re-deriving the bitmap
+// rule. With the engine the host names its On/Off state in [Transitions.OnOff]
+// and the server applies the gate and the coupling itself.
 //
 // # The generated definition
 //
@@ -89,10 +87,10 @@
 // request alone (lvldef.MoveToLevelRequest, …WithOnOffRequest), by value
 // or by pointer: the bridge decodes every payload through the definition,
 // giving an omitted TransitionTime or Rate — mandatory but nullable — its null
-// fallback first
-// (bridge/fields_definition.go requestFallbacks, notes/parity/by_design.md
-// BD-Matter-LevelControl-LenientDecoders). The engine and a host's
-// [lvldef.LevelSource] receive the same generated requests (port.go).
+// fallback first (bridge/fields_definition.go requestFallbacks,
+// notes/parity/by_design.md BD-Matter-LevelControl-LenientDecoders). The engine
+// and a host's [lvldef.LevelSource] receive the same generated requests
+// (port.go).
 package levelcontrol
 
 import (

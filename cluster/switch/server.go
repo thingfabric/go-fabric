@@ -448,9 +448,9 @@ func (s *Server) setRawPositionLocked(ctx context.Context, position uint8) {
 // SetCurrentPosition reports a position the host debounced itself,
 // matter.js's write of `state.currentPosition` (#handleWrittenPosition
 // SwitchServer.ts:177-190, the currentPosition$Changed reactor :91). A
-// position outside the range is refused with
-// CONSTRAINT_ERROR (:86); an unchanged one changes nothing. ctx is the
-// host's, entered as [Server.SetRawPosition] enters it.
+// position outside the range is refused with CONSTRAINT_ERROR (:86); an
+// unchanged one changes nothing. ctx is the host's, entered as
+// [Server.SetRawPosition] enters it.
 func (s *Server) SetCurrentPosition(ctx context.Context, position uint8) error {
 	ctx = hostcall.Enter(ctx)
 	s.mu.Lock()
@@ -663,10 +663,9 @@ func (s *Server) neutral() uint8 {
 }
 
 // gesture emits one narrated event and, with move, writes position to
-// CurrentPosition; rawPosition follows it, so a
-// later position input is decided from there. An event the server does
-// not serve is not queued and answers [ErrEventNotServed]. Both are
-// delivered under ctx, entered.
+// CurrentPosition; rawPosition follows it, so a later position input is decided
+// from there. An event the server does not serve is not queued and answers
+// [ErrEventNotServed]. Both are delivered under ctx, entered.
 func (s *Server) gesture(ctx context.Context, event datatype.EventID, payload any, position uint8, move bool) error {
 	ctx = hostcall.Enter(ctx)
 	var err error

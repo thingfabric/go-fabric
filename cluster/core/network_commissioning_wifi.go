@@ -386,9 +386,8 @@ func (w *WiFiNetworkCommissioning) log() *slog.Logger {
 // Rejoin backoff: the first retry after a failed join of the committed
 // network waits wifiRejoinFirstDelay — connectedhomeip's
 // CHIP_DEVICE_CONFIG_WIFI_STATION_RECONNECT_INTERVAL, 5000 ms
-// (src/include/platform/CHIPDeviceConfig.h:406-414
-// at 043d5633); each further one doubles the wait, up to
-// wifiRejoinMaxDelay (this module's number).
+// (src/include/platform/CHIPDeviceConfig.h:406-414 at 043d5633); each further
+// one doubles the wait, up to wifiRejoinMaxDelay (this module's number).
 const (
 	wifiRejoinFirstDelay = 5 * time.Second
 	wifiRejoinMaxDelay   = 5 * time.Minute

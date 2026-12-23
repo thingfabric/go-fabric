@@ -178,9 +178,8 @@ type exchangeKick struct {
 
 // bdxMaxRetransmissionInterval is the retransmission interval that still
 // fits every transmission of a BDX message inside the 30 s after which its
-// receiver gives the transfer up: that budget over
-// the four waits between five transmissions, less 100 ms for the last one
-// to arrive — 7.4 s.
+// receiver gives the transfer up: that budget over the four waits between five
+// transmissions, less 100 ms for the last one to arrive — 7.4 s.
 // Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:63-78 at effbe2151
 // (BDX_PEER_RESPONSE_BUDGET, BDX_RESPONSE_BUDGET_MARGIN, BDX_MAX_RETRANSMISSION_INTERVAL).
 const bdxMaxRetransmissionInterval = 30*time.Second/mrp.MaxRetransmissions - 100*time.Millisecond
@@ -411,15 +410,14 @@ func (t *outboundReliableTracker) markSent(sessionID datatype.SessionID, counter
 }
 
 // kickForLiveness is the liveness kick on the secure session's exchange:
-// when the peer sent dupCounter again —
-// a duplicate requiring an acknowledgement — and [mrp.ShouldKickForLiveness]
-// holds for the exchange's outstanding message, that message is
-// retransmitted now through send, its acknowledgement of the duplicate
-// with it, and its schedule restarts from now as a retransmission's would.
-// active and threshold are the peer's active interval and threshold. It
-// reports whether it retransmitted; a send that failed counts too, as
-// matter.js's kick has replaced the standalone acknowledgement once it
-// started the retransmission.
+// when the peer sent dupCounter again — a duplicate requiring an
+// acknowledgement — and [mrp.ShouldKickForLiveness] holds for the exchange's
+// outstanding message, that message is retransmitted now through send, its
+// acknowledgement of the duplicate with it, and its schedule restarts from now
+// as a retransmission's would. active and threshold are the peer's active
+// interval and threshold. It reports whether it retransmitted; a send that
+// failed counts too, as matter.js's kick has replaced the standalone
+// acknowledgement once it started the retransmission.
 // Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:593-646 at effbe2151
 // (#kickRetransmissionForLiveness),
 // packages/protocol/src/protocol/MessageExchange.ts:956-1040 at effbe2151
@@ -568,10 +566,9 @@ const unsecuredEntryLifetime = 60 * time.Second
 // a message waiting for its acknowledgement, and each exchange has one
 // such message ([outboundReliableTracker.track]): a message of a new exchange
 // past the limit takes the place of the exchange tracked least recently. The
-// message that loses its place
-// loses its retransmissions, nothing else — the rule session 0 has
-// ([unsecuredEntryLimit]). Without it a peer that holds a session and
-// never acknowledges adds an entry per request, each paced by the
+// message that loses its place loses its retransmissions, nothing else — the
+// rule session 0 has ([unsecuredEntryLimit]). Without it a peer that holds a
+// session and never acknowledges adds an entry per request, each paced by the
 // intervals it stated (up to a uint32 of milliseconds), for as long as the
 // session lives, in memory of the whole node.
 //
@@ -740,16 +737,15 @@ func (t *outboundReliableTracker) Untrack(sessionID datatype.SessionID, counter 
 // arrived: a Sigma2 still retransmitted after Sigma3 is wasted at best, and
 // connectedhomeip drops it with "Dropping message without piggyback ack when we
 // are waiting for an ack", src/messaging/ExchangeContext.cpp:585-594 at
-// 043d5633) — before the report of a completed
-// handshake is sent, so that report stays tracked — and when the handshake
-// is ended from outside while it waits for the peer: its responder was
-// reaped or evicted, its handler was replaced or is gone. connectedhomeip
-// aborts the exchange of a pairing session that is cleared while it still
-// waits for a response, and clears its retransmission entry with it
-// (src/messaging/ExchangeHolder.h:133-139, src/messaging/ExchangeContext.cpp:277-287
-// and :241-246 at 043d5633, `Abort` → `DoClose(true)` →
-// `ClearRetransTable(this)`). A handshake that fails on a message does not
-// call it: what it sent goes on being retransmitted
+// 043d5633) — before the report of a completed handshake is sent, so that
+// report stays tracked — and when the handshake is ended from outside while it
+// waits for the peer: its responder was reaped or evicted, its handler was
+// replaced or is gone. connectedhomeip aborts the exchange of a pairing session
+// that is cleared while it still waits for a response, and clears its
+// retransmission entry with it (src/messaging/ExchangeHolder.h:133-139,
+// src/messaging/ExchangeContext.cpp:277-287 and :241-246 at 043d5633, `Abort` →
+// `DoClose(true)` → `ClearRetransTable(this)`). A handshake that fails on a
+// message does not call it: what it sent goes on being retransmitted
 // ([Bridge.sendHandshakeFailureReport]). At a timeout the references differ.
 // matter.js's PASE pairing timer closes the exchange with a TimeoutError, and a
 // close with a cause stops the retransmission timer at once
@@ -849,12 +845,11 @@ func (t *outboundReliableTracker) AckOnExchange(exchange mrp.ExchangeKey, acked 
 }
 
 // AckUnsecured is the acknowledgement of acked on the unsecured session:
-// it clears the message only for the handshake hk it
-// arrived on — its initiator and its exchange. Message counters on the
-// unsecured session are one sequence for every handshake
-// ([Bridge.nextUnsecuredCounter]), so the counter alone names no
-// handshake. matter.js acts on an acknowledgement inside the exchange of
-// the unsecured session the message names
+// it clears the message only for the handshake hk it arrived on — its initiator
+// and its exchange. Message counters on the unsecured session are one sequence
+// for every handshake ([Bridge.nextUnsecuredCounter]), so the counter alone
+// names no handshake. matter.js acts on an acknowledgement inside the exchange
+// of the unsecured session the message names
 // (packages/protocol/src/protocol/ExchangeManager.ts:305-311 and :397-400,
 // MessageExchange.ts:534-550 at effbe2151); an acknowledgement of another
 // handshake's counter is stray there and is here.

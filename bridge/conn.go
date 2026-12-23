@@ -167,17 +167,16 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 }
 
 // settleHandshake follows one handshake step on exchangeID over src — the
-// step's result or its error — and ends the
-// handshake's hold on a connection when the step ended the handshake. A
-// session it established is bound to the connection first, as matter.js
-// creates the secure session on the channel the handshake ran on
-// (`createSecureSession({ channel, … })`, CaseServer.ts:186-187 resume,
-// :324-325 Sigma3; PaseServer.ts:191-192, at effbe2151) before the unsecured
-// session is closed in the handler's finally (CaseServer.ts:97-100,
-// PaseServer.ts:109-116): the connection is then held by the session
-// itself, before its first authenticated message. A Sigma1 or Sigma3 the CASE
-// responder's state refuses leaves the original handshake running; a PASE
-// message the pairing does not take next ends it.
+// step's result or its error — and ends the handshake's hold on a connection
+// when the step ended the handshake. A session it established is bound to the
+// connection first, as matter.js creates the secure session on the channel the
+// handshake ran on (`createSecureSession({ channel, … })`,
+// CaseServer.ts:186-187 resume, :324-325 Sigma3; PaseServer.ts:191-192, at
+// effbe2151) before the unsecured session is closed in the handler's finally
+// (CaseServer.ts:97-100, PaseServer.ts:109-116): the connection is then held by
+// the session itself, before its first authenticated message. A Sigma1 or
+// Sigma3 the CASE responder's state refuses leaves the original handshake
+// running; a PASE message the pairing does not take next ends it.
 //
 // Over UDP the established session is bound to the handshake's source
 // address the same way, so a session that has not carried an

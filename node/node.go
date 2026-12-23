@@ -1755,11 +1755,10 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// matter.js CommissioningServer.ts:275-287 at effbe2151, which asks,
 	// before enterCommissionableMode, whether the fabric table is empty —
 	// not whether its identities loaded). A node with stored fabrics none
-	// of which loaded is a broken
-	// commissioned node, not a new one: advertising it as commissionable
-	// would invite a stranger onto a bridge its owners still administer.
-	// A store that cannot list its fabrics fails closed the same way.
-	// With Commissioning.WindowOnDemand the host opens it
+	// of which loaded is a broken commissioned node, not a new one: advertising
+	// it as commissionable would invite a stranger onto a bridge its owners
+	// still administer. A store that cannot list its fabrics fails closed the
+	// same way. With Commissioning.WindowOnDemand the host opens it
 	// (CommissioningServer.ts:266-273 at effbe2151, `enabled: false`).
 	switch {
 	case err != nil:

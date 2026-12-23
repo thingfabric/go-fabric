@@ -9,12 +9,12 @@ import "thingfabric.dev/go-fabric/tlv"
 
 // Secret redaction removes the values the model marks secret ([Field.Secret],
 // [Attribute.Secret]) from a value before the module logs it. It mirrors
-// matter.js's SecretRedaction namespace:
-// matter.js packages/model/src/logic/SecretRedaction.ts:17-147 at effbe2151
-// with one difference: matter.js turns it off when Logger.redactSecrets is
-// false, by default true
-// (matter.js packages/general/src/log/Logger.ts:80-88 at effbe2151);
-// this module has no such switch, a marked secret never reaches its logs.
+// matter.js's SecretRedaction namespace: matter.js
+// packages/model/src/logic/SecretRedaction.ts:17-147 at effbe2151 with one
+// difference: matter.js turns it off when Logger.redactSecrets is false, by
+// default true (matter.js packages/general/src/log/Logger.ts:80-88 at
+// effbe2151); this module has no such switch, a marked secret never reaches its
+// logs.
 //
 // The value is the TLV form, a [Node], walked by the model: a struct's
 // members by field id (a child's context tag), a list's entries by

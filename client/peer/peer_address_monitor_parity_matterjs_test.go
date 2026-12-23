@@ -117,9 +117,9 @@ func waitVerifyCallers(t *testing.T, n int) {
 // Two cases are not ported, the ones that hold a suspect run to the
 // session's own address, alone and joined by an address change
 // (PeerAddressMonitorTest.ts:144 and :223): a suspect run walks the
-// alternates here
-// (BD-Matter-SuspectProbeWalksAlternates; TestMonitorSessionSuspect and
-// TestMonitorSuspectMigratesToAnAlternate hold this module's behaviour).
+// alternates here (BD-Matter-SuspectProbeWalksAlternates;
+// TestMonitorSessionSuspect and TestMonitorSuspectMigratesToAnAlternate hold
+// this module's behaviour).
 func TestPeerAddressMonitorVerifyReachability(t *testing.T) {
 	t.Parallel()
 	t.Run("address-change: current matches a channel-agnostic discovered address → skip, no probe", func(t *testing.T) {

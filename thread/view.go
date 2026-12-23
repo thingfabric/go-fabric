@@ -72,8 +72,8 @@ func ValidDataset(blob []byte) bool {
 // view a server checks a dataset with — the Thread Network Directory, the
 // Thread Border Router Management cluster — where [DecodeDataset], the
 // commissioner's codec after matter.js, reads the last occurrence and
-// accepts the one-byte Channel. A DatasetView
-// shares its bytes with the blob it was made from.
+// accepts the one-byte Channel. A DatasetView shares its bytes with the blob it
+// was made from.
 type DatasetView struct{ data []byte }
 
 // NewDatasetView is OperationalDatasetView::Init (ThreadOperationalDataset.cpp:167-172): the view of

@@ -84,10 +84,10 @@ func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 	})
 }
 
-// TestNilConnRoutesAreSkippedW2B2b: no route, as the
-// new or the former route of a session, is counted, released and noted
-// nowhere; a live one takes the session-traffic note. Kills conn.go:247
-// and :253 (&& → ||), :275 (&& → ||, != → ==).
+// TestNilConnRoutesAreSkippedW2B2b: no route, as the new or the former route of
+// a session, is counted, released and noted nowhere; a live one takes the
+// session-traffic note. Kills conn.go:247 and :253 (&& → ||), :275 (&& → ||, !=
+// → ==).
 func TestNilConnRoutesAreSkippedW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)

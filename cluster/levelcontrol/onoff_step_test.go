@@ -137,8 +137,8 @@ func TestOnOffCouplingOfTheLevel(t *testing.T) {
 // describe "LevelControl options without the OnOff feature" (at effbe2151)
 // by meaning: the gate and the "with On/Off" coupling follow the presence
 // of the On/Off cluster (#optionsAllowExecution
-// LevelControlServer.ts:861-863, #couplesOnOff
-// :833-835), the reaction to its changes needs OO (:144-146).
+// LevelControlServer.ts:861-863, #couplesOnOff :833-835), the reaction to its
+// changes needs OO (:144-146).
 func TestOnOffWithoutTheOOFeature(t *testing.T) {
 	t.Run("ignores MoveToLevel while the On/Off cluster of the endpoint is off", func(t *testing.T) {
 		o := &notifyingOnOff{}

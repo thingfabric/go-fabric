@@ -28,8 +28,8 @@ import (
 // responder seeded from the current operational identity, fabric
 // verifier, CaseConfig.OnEstablished set). Of two messages of one
 // handshake that ask at once, the adapter of one may go unused; its staked id
-// goes back ([CaseConfig.OnUnfinished]). Operators rotate
-// the underlying identity by replacing the factory closure.
+// goes back ([CaseConfig.OnUnfinished]). Operators rotate the underlying
+// identity by replacing the factory closure.
 //
 // Memory model: one adapter per handshake, for the handshake's lifetime.
 // The bridge ends an adapter whose Sigma1 began a handshake with the

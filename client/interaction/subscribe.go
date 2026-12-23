@@ -93,8 +93,7 @@ type SubscribeRequest struct {
 	// the error logged; a sustained subscription logs it, warning once,
 	// and keeps running. Mirrors matter.js's subscribe, whose updated
 	// rejection fails the establishment (ClientSubscribeTest.ts:1276-1332
-	// at effbe2151), and
-	// SustainedSubscription.#deliver
+	// at effbe2151), and SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
 	// Every callback that tells the caller something — Updated,

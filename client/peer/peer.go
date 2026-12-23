@@ -458,9 +458,9 @@ func (p *Peer) save() (again bool) {
 // one an Adopt of the same address hands it meanwhile, from another
 // goroutine or from a peer-added observer itself. matter.js orders the
 // two by construction: PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
-// at effbe2151) is emitted inside BasicSet.add
-// (`#added`, packages/general/src/util/Set.ts:140), which runs before the adopting
-// call adds its session (PeerSet.ts:121-124).
+// at effbe2151) is emitted inside BasicSet.add (`#added`,
+// packages/general/src/util/Set.ts:140), which runs before the adopting call
+// adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
 	// The discovered addresses are read before the lock: the read takes
 	// the discovery cache's lock, and no session read waits behind it.

@@ -159,9 +159,9 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 			t.Fatalf("subscription %d, %v", res.sub.ID(), res.sub.MaxInterval())
 		}
 		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
-		// effbe2151): every filter was sent, so the
-		// wildcard subscription primes compactly — an unacknowledged final
-		// report status closes it (ClientInteraction.ts:82-99).
+		// effbe2151): every filter was sent, so the wildcard subscription
+		// primes compactly — an unacknowledged final report status closes it
+		// (ClientInteraction.ts:82-99).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
 		select {
 		case <-res.sub.Done():

@@ -156,10 +156,10 @@ func (c *Controller) DiagnosticEvents() []DiagnosticEvent {
 // the receive path, a peer's worker, for a discovery event the one that
 // delivers the DNS-SD cache's packets and callbacks — after the trace
 // stored it and outside its lock: it must not block and may read
-// [Controller.DiagnosticEvents]. There is
-// no queued variant: the controller keeps no ordered callback queue (the
-// node's OnDiagnosticEventAsync runs on one). It returns the unsubscribe
-// function; once Close has begun it registers nothing.
+// [Controller.DiagnosticEvents]. There is no queued variant: the controller
+// keeps no ordered callback queue (the node's OnDiagnosticEventAsync runs on
+// one). It returns the unsubscribe function; once Close has begun it registers
+// nothing.
 //
 // ctx is the context of the work that recorded the event, without its
 // cancellation: a pairing's for its steps and its outcome, a node

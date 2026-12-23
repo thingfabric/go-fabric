@@ -504,10 +504,9 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 // The session is registered before Sigma2_Resume goes out and, while it
 // establishes, processes what the initiator sends on it, as in matter.js
 // (packages/protocol/src/session/NodeSession.ts:223-225 at effbe2151): the
-// initiator holds the session once
-// Sigma2_Resume reached it and sends on it at once, its Success first and
-// then its first request, which this manager reads on another goroutine
-// while this one still returns from the send
+// initiator holds the session once Sigma2_Resume reached it and sends on it at
+// once, its Success first and then its first request, which this manager reads
+// on another goroutine while this one still returns from the send
 // (BD-Matter-CASEServer-ResumedSessionBeforeSigma2Resume).
 //
 // The claim of the presented id ([recordLookup.ClaimResumptionID]) ends here:

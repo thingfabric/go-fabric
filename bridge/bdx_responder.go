@@ -61,8 +61,8 @@ const maxExchangesPerSession = 30
 // boundSessionExchanges ends the least recently active exchanges of
 // sessionID, never keep — the one just opened — while the session holds
 // more than [maxExchangesPerSession] open exchanges, the ones the peer opened
-// for BDX and the ones this node opened. An ended
-// exchange's Receive and Send return [ErrExchangeClosed].
+// for BDX and the ones this node opened. An ended exchange's Receive and Send
+// return [ErrExchangeClosed].
 func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initiatedSecureExchange) {
 	for {
 		var (
@@ -91,9 +91,9 @@ func (b *Bridge) boundSessionExchanges(sessionID datatype.SessionID, keep *initi
 }
 
 // endSessionExchanges ends every exchange of the secure session sessionID, the
-// session having closed: a pending Receive and every
-// later Send return [ErrExchangeClosed], and a later session given the same
-// id finds none of them.
+// session having closed: a pending Receive and every later Send return
+// [ErrExchangeClosed], and a later session given the same id finds none of
+// them.
 func (b *Bridge) endSessionExchanges(sessionID datatype.SessionID) {
 	for _, ex := range onSession(&b.bdx.exchanges, sessionID) {
 		ex.fail(errExchangeSessionGone)

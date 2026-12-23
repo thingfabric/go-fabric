@@ -124,9 +124,9 @@ func (n *Node) noteICDActive() {
 // its store writes and hooks on the node's job queue, off the report's
 // exchange (ClientStructure.ts:431-453); a sustained subscription's
 // re-subscriptions send the versions then current
-// (ClientNodeInteraction.ts:161-168) and the
-// event minimum past the highest event it delivered itself, the
-// request's own event filters until then (SustainedSubscription.ts:379-384).
+// (ClientNodeInteraction.ts:161-168) and the event minimum past the highest
+// event it delivered itself, the request's own event filters until then
+// (SustainedSubscription.ts:379-384).
 //
 // A sustained subscription's re-subscription starts from the caller's own
 // filters, runs the caller's RefreshRequest on them, then injects the

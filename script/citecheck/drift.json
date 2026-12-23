@@ -668,7 +668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 202,
+    "line": 201,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -698,7 +698,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1242,
+    "line": 1241,
     "citation": "ThermostatServer.ts:1088",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -708,7 +708,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1528,
+    "line": 1527,
     "citation": "ThermostatServer.ts:437-438",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -785,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 816,
+    "line": 815,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -815,7 +815,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 945,
+    "line": 944,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -890,7 +890,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1382,
+    "line": 1374,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -1158,7 +1158,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 379,
+    "line": 378,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",
@@ -1178,7 +1178,7 @@
   },
   {
     "file": "secure/mattercert/verify.go",
-    "line": 529,
+    "line": 528,
     "citation": "OperationalBase.ts:91-97",
     "resolved": "packages/protocol/src/certificate/kinds/OperationalBase.ts",
     "at": "effbe2151",

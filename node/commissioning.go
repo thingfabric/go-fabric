@@ -573,11 +573,10 @@ func stoppedAs(err error) error {
 //
 // Mirrors matter.js DeviceCommissioner.allowBasicCommissioning
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at
-// effbe2151), which
-// opens the window with the node's configured passcode; ADR 0025 principle
-// 3 (the window's wiring stays behind [Node.Bridge]). Before [Node.Start]
-// completed it returns [ErrNotStarted], and from the first [Node.Stop] on
-// [ErrStopped]; either way it opens nothing — a node with
+// effbe2151), which opens the window with the node's configured passcode; ADR
+// 0025 principle 3 (the window's wiring stays behind [Node.Bridge]). Before
+// [Node.Start] completed it returns [ErrNotStarted], and from the first
+// [Node.Stop] on [ErrStopped]; either way it opens nothing — a node with
 // [Commissioning].WindowOnDemand opens its window here, after Start.
 func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 	if n.stopBegan() {

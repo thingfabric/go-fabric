@@ -525,8 +525,7 @@ func (a *AvSettings) PhysicalMovementComplete(ctx context.Context, err error) er
 }
 
 // startMovement records the target of a movement the port started and sets
-// MovementState Moving
-// (HandleMPTZSetPosition,
+// MovementState Moving (HandleMPTZSetPosition,
 // CameraAvSettingsUserLevelManagementLogic.cpp:810-817).
 func (a *AvSettings) startMovement(ctx context.Context, pan, tilt *int16, zoom *uint8) error {
 	return a.commandChange(ctx, func(next *avSettingsState) []datatype.AttributeID {

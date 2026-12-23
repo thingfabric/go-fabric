@@ -758,16 +758,14 @@ func (s *Server) tracker() *contract.DataVersionTracker {
 
 // reportCountdown is the wire report of CountdownTime when its throttle
 // emits: the report listeners are told, with the origin of the value's last
-// change. The DataVersion advanced, and the
-// change listeners were told, when the change happened
-// ([Server.SetCountdownTime]): CountdownTime is ordinary state in
-// matter.js, whose commit advances the version
+// change. The DataVersion advanced, and the change listeners were told, when
+// the change happened ([Server.SetCountdownTime]): CountdownTime is ordinary
+// state in matter.js, whose commit advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151), and the quiet emit adds an advance only for a dynamic
-// property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
-// calls advanceVersionFor, Datasource.ts:845-854), which
-// OperationalStateServer declares none of. ctx is the reported change's
-// ([cluster.Quieter.Report]).
+// effbe2151), and the quiet emit adds an advance only for a dynamic property
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264 calls
+// advanceVersionFor, Datasource.ts:845-854), which OperationalStateServer
+// declares none of. ctx is the reported change's ([cluster.Quieter.Report]).
 func (s *Server) reportCountdown(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.countOrigin

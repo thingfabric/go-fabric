@@ -651,8 +651,8 @@ func (a *CaseAdapter) heldByProvider() bool { return a.place != nil && a.place.h
 // endedRefusal is the step of a Sigma1 that reached an adapter whose
 // handshake the router ended ([CaseAdapter.endHandshake]): it begins nothing
 // here and is refused as a Sigma1 the responder refuses; the initiator's
-// next Sigma1 meets a fresh adapter.
-// peer is what the Sigma1 stated once the responder accepted it.
+// next Sigma1 meets a fresh adapter. peer is what the Sigma1 stated once the
+// responder accepted it.
 func endedRefusal(peer *sessionparams.Parameters) stepResult {
 	return stepResult{reply: mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseSigma3Refusal()}, peer: peer}
 }
@@ -798,11 +798,10 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		// chip CASESession.cpp sends a SecureChannel StatusReport on every
 		// Sigma failure so the commissioner learns the round was actively
 		// rejected and stops retransmitting instead of waiting for its own
-		// timeout. A Sigma1 addressing
-		// a fabric this node does not hold earns NoSharedTrustRoots;
-		// everything else is InvalidParameter — matter.js CaseServer.ts:90-96
-		// at effbe2151 (FabricNotFoundError → NoSharedTrustRoots, else
-		// InvalidParam).
+		// timeout. A Sigma1 addressing a fabric this node does not hold earns
+		// NoSharedTrustRoots; everything else is InvalidParameter — matter.js
+		// CaseServer.ts:90-96 at effbe2151 (FabricNotFoundError →
+		// NoSharedTrustRoots, else InvalidParam).
 		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
 		// ([sigma.Responder.ProcessSigma1] commits only a
@@ -966,14 +965,13 @@ func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 }
 
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
-// On success the optional [CaseConfig.OnEstablished]
-// callback fires with the established session ([sigma.Established]) and the
-// adapter returns a Secure-Channel StatusReport(Success/Success) for the caller
-// to ship: the initiator's session is established only by this report
-// (connectedhomeip src/protocols/secure_channel/CASESession.cpp:2449-2462 at
-// 043d5633; matter.js sends it at
-// packages/protocol/src/session/case/CaseServer.ts:341 at effbe2151). Without
-// it the initiator sends nothing on the CASE session.
+// On success the optional [CaseConfig.OnEstablished] callback fires with the
+// established session ([sigma.Established]) and the adapter returns a
+// Secure-Channel StatusReport(Success/Success) for the caller to ship: the
+// initiator's session is established only by this report (connectedhomeip
+// src/protocols/secure_channel/CASESession.cpp:2449-2462 at 043d5633; matter.js
+// sends it at packages/protocol/src/session/case/CaseServer.ts:341 at
+// effbe2151). Without it the initiator sends nothing on the CASE session.
 //
 // Once the handshake established its session, a Sigma3 — the bytes that
 // established it included — is not answered: it is acknowledged, as the

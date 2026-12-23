@@ -524,14 +524,12 @@ func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.C
 
 	servers := d.serversFor(ep, path)
 	if len(servers) == 0 {
-		// Wildcard endpoint expansion (Matter
-		// §8.2.1.6): paths that match no concrete cluster on
-		// this endpoint are SILENTLY SKIPPED, not surfaced as
-		// UnsupportedCluster — the spec says the generator only
-		// emits paths where the cluster/attribute actually
-		// exists. Concrete endpoints (operator named the EP
-		// explicitly) keep the error surface so callers see why
-		// their read returned nothing.
+		// Wildcard endpoint expansion (Matter §8.2.1.6): paths that match no
+		// concrete cluster on this endpoint are SILENTLY SKIPPED, not surfaced
+		// as UnsupportedCluster — the spec says the generator only emits paths
+		// where the cluster/attribute actually exists. Concrete endpoints
+		// (operator named the EP explicitly) keep the error surface so callers
+		// see why their read returned nothing.
 		if wildcardEndpoint {
 			return results
 		}
@@ -723,11 +721,10 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// this.#asStatus(path, Status.UnsupportedWrite)`; chip
 	// src/app/WriteHandler.cpp:789-790 at 043d5633); a wildcard
 	// path silently skips the attribute (mirrors
-	// AttributeWriteResponse.ts:338-340 at effbe2151,
-	// `if (!attribute.limits.writable) return;`). An attribute
-	// without a read-only record — a writable one, one of a
-	// cluster the snapshot does not have (known == false) — falls
-	// through unchanged.
+	// AttributeWriteResponse.ts:338-340 at effbe2151, `if
+	// (!attribute.limits.writable) return;`). An attribute without a read-only
+	// record — a writable one, one of a cluster the snapshot does not have
+	// (known == false) — falls through unchanged.
 	// An attribute the cluster does not implement answers
 	// UNSUPPORTED_ATTRIBUTE before its writability is
 	// considered — matter.js AttributeWriteResponse.ts:234-236
@@ -958,10 +955,10 @@ func refusedWrite(ctx context.Context, path im.ConcreteAttributePath, status con
 // side's command report: a host's [contract.StatusError], or an error of
 // no status type (answered FAILURE, as matter.js answers an unhandled
 // error, packages/protocol/src/action/server/CommandInvokeResponse.ts:512,
-// :519-520 at effbe2151), is the host's; a
-// typed Interaction Model status of a cluster server is the server's —
-// unless it wraps an error of no status type, the host port's failure a
-// server answered FAILURE for (cluster/onoff's sink, say).
+// :519-520 at effbe2151), is the host's; a typed Interaction Model status of a
+// cluster server is the server's — unless it wraps an error of no status type,
+// the host port's failure a server answered FAILURE for (cluster/onoff's sink,
+// say).
 func markHandlerError(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, element uint32, err error) {
 	if _, ok := hostStatusError(err); ok {
 		pairsignal.MarkHandlerError(ctx, uint16(endpoint), uint32(cluster), element, pairsignal.OriginHost, false, err.Error())
@@ -1149,13 +1146,9 @@ func (d *TopologyDispatcher) resolveEndpoints(path im.ConcreteAttributePath) []*
 	// All endpoints, root first so wildcard reports surface
 	// device-identity attributes (VendorID/ProductID/UniqueID on the
 	// root) before the bridged endpoints. The aggregator endpoint
-	// (EP 1) must be included between root and the bridged endpoints:
-	// Apple Home reads Aggregator.Descriptor.{DeviceTypeList, PartsList,
-	// ServerList} from the Subscribe-Initial cache during HAP service
-	// rebuild — a missing aggregator report makes
-	// `_attributeValueDictionaryForAttributePath` log "PartsList absent
-	// from cache" and Apple aborts the pair with HAPErrorDomain Code 14
-	// ("Could not construct any of the services of node ...").
+	// (EP 1) belongs between root and the bridged endpoints: its
+	// Descriptor.PartsList names them. That Apple Home aborts a pairing
+	// without its report is assumed.
 	// Every other endpoint follows in topology order — the parts of a
 	// bridged endpoint ([Spec.Parts]) included, which `Topology.Bridged()`
 	// leaves out.
@@ -1208,12 +1201,11 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	if path.HasAttribute {
 		return []datatype.AttributeID{path.Attribute}
 	}
-	// The five global attributes below are
-	// mandatory on every cluster server. matter.js's behaviour layer
-	// auto-generates them at the cluster level; we synthesize them in
-	// the dispatcher (see [synthesizeGlobalRead]) when the cluster
-	// itself does not return a value. EventList (0xFFFA) is left out: matter.js
-	// marks it deprecated
+	// The five global attributes below are mandatory on every cluster server.
+	// matter.js's behaviour layer auto-generates them at the cluster level; we
+	// synthesize them in the dispatcher (see [synthesizeGlobalRead]) when the
+	// cluster itself does not return a value. EventList (0xFFFA) is left out:
+	// matter.js marks it deprecated
 	// (packages/model/src/standard/elements/event-list.element.ts:12 at
 	// effbe2151, conformance D). In this project's pairing runs of 2026-05
 	// Apple Home answered it with `MTRErrorDomain Code=12 "No known schema for
@@ -1401,11 +1393,10 @@ func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, att
 // is the spec-compliant minimum (a cluster with no commands legitimately
 // reports `AcceptedCommandList = []`).
 //
-// AttributeList includes both the cluster's own attributes (via
-// The description's Attributes / the description's Reportable) and the five global IDs, per
-// Matter §7.13.3: AttributeList shall name every attribute the server
-// supports. That the global attributes are among them is this module's
-// reading.
+// AttributeList includes both the cluster's own attributes (its description's
+// Attributes) and the five global IDs, per Matter §7.13.3: AttributeList shall
+// name every attribute the server supports. That the global attributes are
+// among them is this module's reading.
 func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrAttributeList:

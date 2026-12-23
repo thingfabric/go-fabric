@@ -166,10 +166,9 @@ type Registry struct {
 // — Peers.initialize (Peers.ts:139-168): synchronous, nothing started. A
 // commissioned node's protocol peer is bound from its record
 // (CommissioningClient.ts:187-190, #bindPeer :810-839). A node that fails
-// to load is logged and kept, unavailable
-// (Peers.ts:157-166). The id counter moves past
-// every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the load
-// from cfg.Store.
+// to load is logged and kept, unavailable (Peers.ts:157-166). The id counter
+// moves past every stored "peerN" (ClientNodeStores.ts:44-54). ctx bounds the
+// load from cfg.Store.
 func NewRegistry(ctx context.Context, cfg RegistryConfig) (*Registry, error) {
 	switch {
 	case cfg.Commissioner == nil:

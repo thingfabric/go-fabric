@@ -53,8 +53,7 @@ type DataVersionReader interface {
 // endpoint.UnenforcedACL.
 //
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
-// (Check, CheckACL) and the
-// access passes of matter.js at effbe2151 — a write's
+// (Check, CheckACL) and the access passes of matter.js at effbe2151 — a write's
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225,
 // :243-248) and an invoke's
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260,

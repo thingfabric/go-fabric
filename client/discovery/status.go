@@ -77,8 +77,7 @@ func (st *Status) IsResolving() bool {
 
 // ConnectionInitiatedAt is when the latest connection attempt was
 // registered, zero once none is outstanding and on a closed cache
-// (IpServiceStatus.ts:100-102,
-// :119-123, :146).
+// (IpServiceStatus.ts:100-102, :119-123, :146).
 func (st *Status) ConnectionInitiatedAt() time.Time {
 	if !st.s.names.open() {
 		return time.Time{}

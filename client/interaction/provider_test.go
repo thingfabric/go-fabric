@@ -30,8 +30,8 @@ import (
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
 // ExchangeProvider.ts:123-165) names no peer address for a session without
-// a fabric, reports reachable, and the maximum
-// response time of the session; an exchange on a closed session fails.
+// a fabric, reports reachable, and the maximum response time of the session; an
+// exchange on a closed session fails.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

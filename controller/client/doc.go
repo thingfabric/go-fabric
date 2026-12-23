@@ -48,10 +48,9 @@
 //
 // # Not here
 //
-// Groups, matter.js's discovery runners
-// (the host runs discovery.Scanner and hands the registry a device), TCP
-// and the transport preference, matter.js's remote API
-// (applyWireChanges), writes through the cache (RemoteWriter.ts) and
-// generated client behaviour types. Writes go to the peer; the image
-// follows when the peer reports the new value.
+// Groups, matter.js's discovery runners (the host runs discovery.Scanner and
+// hands the registry a device), TCP and the transport preference, matter.js's
+// remote API (applyWireChanges), writes through the cache (RemoteWriter.ts) and
+// generated client behaviour types. Writes go to the peer; the image follows
+// when the peer reports the new value.
 package client

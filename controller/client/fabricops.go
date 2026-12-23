@@ -280,11 +280,10 @@ func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddre
 // effbe2151) as the node's fabric operation: a commissioned node is
 // decommissioned first (CommissioningClient.decommission,
 // CommissioningClient.ts:388-492 at effbe2151), then the node is deleted
-// (ClientNode.ts:208). A
-// removal the peer refused, or one that was not confirmed, returns its
-// error and keeps the node. A node that failed to load is refused with its
-// load error and nothing is erased (ClientNode.ts:175-178, assertNotGone); [Registry.Forget]
-// drops it.
+// (ClientNode.ts:208). A removal the peer refused, or one that was not
+// confirmed, returns its error and keeps the node. A node that failed to load
+// is refused with its load error and nothing is erased (ClientNode.ts:175-178,
+// assertNotGone); [Registry.Forget] drops it.
 //
 // The store learns of the removal before the device does: when it cannot
 // take that note the decommission ends with [ErrNotPersisted], the device

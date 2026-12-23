@@ -222,10 +222,9 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 }
 
 // newest is matter.js's lookup without one (DclOtaUpdateService.ts:234-287
-// at effbe2151): the
-// listed versions above current, highest first, until one is applicable —
-// at most maxOTAVersionsPerCheck of them. Nothing applicable, or the
-// ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
+// at effbe2151): the listed versions above current, highest first, until one is
+// applicable — at most maxOTAVersionsPerCheck of them. Nothing applicable, or
+// the ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
 // so is a list whose version checks failed — other than with NOT_FOUND —
 // without one being applicable.
 func (o *OTAVersions) newest(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, current uint32) (SoftwareVersion, error) {

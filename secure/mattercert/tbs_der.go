@@ -59,8 +59,8 @@ func matterEpochToTime(matterSecs uint64) time.Time {
 }
 
 // Matter Subject DN OIDs (Matter Core §6.5.6.1 "Distinguished Name
-// Encoding"): 1.3.6.1.4.1.37244.1.1 to .1.7
-// (matter.js packages/protocol/src/certificate/kinds/definitions/asn.ts:95-113).
+// Encoding"): 1.3.6.1.4.1.37244.1.1 to .1.7 (matter.js
+// packages/protocol/src/certificate/kinds/definitions/asn.ts:95-113).
 var (
 	oidMatterNodeID      = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 1}
 	oidMatterICACID      = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 3}

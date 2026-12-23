@@ -409,13 +409,12 @@ var (
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: the
 // countdown reaching zero reports IdentifyTime, the one edge of the
-// countdown matter.js reports — its steps are quiet
-// unless they reach 0 or start from 0, and every other change of
-// IdentifyTime reports at once (IdentifyServer.ts:46-57 at effbe2151). A
-// controller's write and the Identify and TriggerEffect commands are
-// reported by the bridge's write and invoke paths: the write by the
-// attribute [Identify.MatterWrite] names, a command by the bridge's
-// comparison of the cluster's values before and after it
+// countdown matter.js reports — its steps are quiet unless they reach 0 or
+// start from 0, and every other change of IdentifyTime reports at once
+// (IdentifyServer.ts:46-57 at effbe2151). A controller's write and the Identify
+// and TriggerEffect commands are reported by the bridge's write and invoke
+// paths: the write by the attribute [Identify.MatterWrite] names, a command by
+// the bridge's comparison of the cluster's values before and after it
 // (bridge/receive_dispatch.go reportInvokeChanges).
 //
 // cb gets the context of the change, without its cancellation.
@@ -485,12 +484,11 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 
 // MatterWrite handles direct writes to IdentifyTime per Matter
 // §1.2.5: the attribute counts seconds (§1.2.5.1) and its access column makes
-// it writable, so clients drive Identify
-// either via the command or by setting the attribute directly, and the
-// host's handler sees both: matter.js's #identifyTimeChangedHandler runs
-// whichever wrote it (IdentifyServer.ts:65-66 at effbe2151), so the write
-// runs the handler as the Identify command does and a refusal refuses the
-// write with its status.
+// it writable, so clients drive Identify either via the command or by setting
+// the attribute directly, and the host's handler sees both: matter.js's
+// #identifyTimeChangedHandler runs whichever wrote it (IdentifyServer.ts:65-66
+// at effbe2151), so the write runs the handler as the Identify command does and
+// a refusal refuses the write with its status.
 //
 // It names the written attribute when [Identify.writeChanged] reports a change.
 func (i *Identify) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

@@ -481,10 +481,10 @@ const (
 // §10.7.3.1). An event without a timestamp empties the chain, as does a
 // delta that finds it empty or on the other clock. connectedhomeip opens
 // every message with an absolute time, so a message starts with an empty
-// chain. Mirrors matter.js
-// EventTimestampChain (packages/protocol/src/action/client/InputChunk.ts:368-415
-// at effbe2151, matter.js #4832); the sum wraps where matter.js's Number
-// arithmetic loses precision, both far beyond any real clock.
+// chain. Mirrors matter.js EventTimestampChain
+// (packages/protocol/src/action/client/InputChunk.ts:368-415 at effbe2151,
+// matter.js #4832); the sum wraps where matter.js's Number arithmetic loses
+// precision, both far beyond any real clock.
 type eventTimestampChain struct {
 	clock eventClock // 0: no prior absolute time
 	value uint64

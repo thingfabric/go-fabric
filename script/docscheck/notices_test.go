@@ -49,8 +49,8 @@ var noticesPlatforms = []struct{ goos, goarch string }{
 // on any of noticesPlatforms (the union, each measured with CGO_ENABLED=0,
 // GOOS and GOARCH set for its go command, so the verdict is the same on every
 // machine). The table called modernc.org/sqlite and its eight dependencies
-// test-only while package store linked the
-// driver; measured on darwin alone it was red on every linux runner.
+// test-only while package store linked the driver; measured on darwin alone it
+// was red on every linux runner.
 //
 // The measurement needs the modules of every platform, those of darwin
 // and windows a linux build never fetches among them. CI runs with the

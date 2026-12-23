@@ -141,9 +141,9 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 }
 
 // EmitRemainingScreenTimeExpired emits RemainingScreenTimeExpired (event
-// 0x00, info, ScreenTime; content-control.element.ts:75).
-// ctx is the host's: entered (internal/hostcall.Enter), the event's
-// emitter sees it, and the call is not abortable.
+// 0x00, info, ScreenTime; content-control.element.ts:75). ctx is the host's:
+// entered (internal/hostcall.Enter), the event's emitter sees it, and the call
+// is not abortable.
 func (s *ContentControlServer) EmitRemainingScreenTimeExpired(ctx context.Context) error {
 	return s.EmitEvent(hostcall.Enter(ctx), ccdef.EventRemainingScreenTimeExpired, ccdef.RemainingScreenTimeExpiredEvent{})
 }

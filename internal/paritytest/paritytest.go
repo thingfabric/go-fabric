@@ -164,13 +164,13 @@ var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage 
 //
 // It models the forms the clusters checked here use, as matter.js reads them
 // (packages/model/src/aspects/Conformance.ts:913-1062 at effbe2151):
-// comma-separated terms are alternatives tried
-// in order ("Resume, O", "PRSCONST, [AUTO]"); a term in brackets is
-// optional when it holds; "M" is mandatory, "O" optional; "X" and "D"
-// (disallowed, deprecated) never hold; a name holds when names says so;
-// "A | B" holds when either side does; a choice suffix ("O.a+") is
-// dropped. "Rev >= vN" holds as optional at the shipped revision, a rule of
-// this package: matter.js answers it as conditional (:995-997).
+// comma-separated terms are alternatives tried in order ("Resume, O",
+// "PRSCONST, [AUTO]"); a term in brackets is optional when it holds; "M" is
+// mandatory, "O" optional; "X" and "D" (disallowed, deprecated) never hold; a
+// name holds when names says so; "A | B" holds when either side does; a choice
+// suffix ("O.a+") is dropped. "Rev >= vN" holds as optional at the shipped
+// revision, a rule of this package: matter.js answers it as conditional
+// (:995-997).
 //
 // A form it does not model — negation ("!OFFONLY"), conjunction
 // ("MS & !AS"), a group in parentheses or a comparison other than the

@@ -328,9 +328,8 @@ func TestValveTimeSyncTakesTheNodesTime(t *testing.T) {
 // reference application's UTCTimeAvailabilityChanged calls
 // (examples/all-clusters-app/linux/ValveControlDelegate.cpp:70-73): when
 // the Matter time moves, AutoCloseTime moves with it, RemainingDuration
-// ahead — also for an opening that began without a time —
-// and stays as it is without a time, while the valve does not count down,
-// or without TS.
+// ahead — also for an opening that began without a time — and stays as it is
+// without a time, while the valve does not count down, or without TS.
 func TestValveAutoCloseTimeFollowsTheMatterTime(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

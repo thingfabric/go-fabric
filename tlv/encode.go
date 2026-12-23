@@ -313,11 +313,11 @@ func (e *Encoder) EndContainer() error {
 // For Location (exact=2) callers validate length separately and should
 // not rely on trimming.
 //
-// maxBytes ≤ 0 imposes no bound: the value
-// comes from a [BoundedString] any cluster server — a host's behind
-// contract/ included — may return, and a negative one must not panic the
-// encoder. matter.js refuses a negative maxLength once, at schema
-// construction (TlvString.ts:54 at effbe2151), never per encode.
+// maxBytes ≤ 0 imposes no bound: the value comes from a [BoundedString] any
+// cluster server — a host's behind contract/ included — may return, and a
+// negative one must not panic the encoder. matter.js refuses a negative
+// maxLength once, at schema construction (TlvString.ts:54 at effbe2151), never
+// per encode.
 func (e *Encoder) PutUTF8Bounded(tag Tag, s string, maxBytes int) {
 	b := []byte(validUTF8(s))
 	if maxBytes <= 0 || len(b) <= maxBytes {

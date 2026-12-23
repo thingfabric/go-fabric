@@ -407,10 +407,9 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // which is wrong for a bridge that wants longer idle intervals.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:275-281
-// at effbe2151
-// (`sendSigma2({ ..., responderSessionParams: this.#sessions.sessionParameters })`)
-// and chip CASESession.cpp:91, :1383-1384 at 043d5633 (context tag 5,
-// kResponderSessionParams).
+// at effbe2151 (`sendSigma2({ ..., responderSessionParams:
+// this.#sessions.sessionParameters })`) and chip CASESession.cpp:91, :1383-1384
+// at 043d5633 (context tag 5, kResponderSessionParams).
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)

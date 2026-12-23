@@ -218,9 +218,9 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 const maxAudioLevel = uint8(254)
 
 // chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:429-494,
-// InitArguments, and :401-427, DefaultAttributeValues)
-// of the attributes whose definition names no default; a definition's default
-// (matter.js's model) stands where it names one.
+// InitArguments, and :401-427, DefaultAttributeValues) of the attributes whose
+// definition names no default; a definition's default (matter.js's model)
+// stands where it names one.
 func chipDefaults() map[datatype.AttributeID]any {
 	all := map[datatype.AttributeID]any{
 		csdef.AttrMaxConcurrentEncoders:            uint8(0),
@@ -648,8 +648,7 @@ func (a *AvStream) SetAttributes(ctx context.Context, patch specserver.Patch) er
 // is set. A Viewport the rule refuses — kept by a release that took it, or
 // for another sensor — is passed over and the configured one stays, as in
 // connectedhomeip (CameraAVStreamManagementCluster.cpp:1482-1505 at
-// 043d5633).
-// ctx is the host's, entered as [AvStream.SetAttributes] enters it.
+// 043d5633). ctx is the host's, entered as [AvStream.SetAttributes] enters it.
 func (a *AvStream) RestoreAttributes(ctx context.Context, patch specserver.Patch) error {
 	ctx = hostcall.Enter(ctx)
 	values := patch.AttributeValues()

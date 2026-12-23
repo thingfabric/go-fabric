@@ -215,9 +215,8 @@ var (
 
 // segment is a run of text a sentence cannot cross: one paragraph of
 // consecutive full-line comments, or one line of anything else. lines[i]
-// is the Go line of text byte i,
-// offs[i] the offset of byte i in the file, -1 for a separator the join
-// put in.
+// is the Go line of text byte i, offs[i] the offset of byte i in the file, -1
+// for a separator the join put in.
 type segment struct {
 	text  string
 	lines []int

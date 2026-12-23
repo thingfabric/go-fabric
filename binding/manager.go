@@ -356,9 +356,8 @@ func (m *Manager) signal() {
 
 // Attach makes the manager resolve the entries of the Binding server on
 // endpoint: every entry it holds now and every entry a later write adds or
-// removes. A server already
-// attached to the endpoint is detached first ([Manager.Detach]);
-// attaching the same server again does nothing.
+// removes. A server already attached to the endpoint is detached first
+// ([Manager.Detach]); attaching the same server again does nothing.
 func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding) {
 	if b == nil {
 		return

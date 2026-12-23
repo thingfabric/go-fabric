@@ -118,10 +118,10 @@ func (b *BorderRouter) BorderAgentID(ctx context.Context) ([]byte, error) {
 // ThreadVersion implements [threadborderroutermanagement.BorderRouter]: the Version of the
 // border router's own diagnostics record, the configured one when the
 // border router serves no /diagnostics ([CodeUnsupported], matching
-// [errors.ErrUnsupported]) or no Version
-// in its record (GetThreadVersion, GenericThreadBorderRouterDelegate.cpp:94-97, reads otThreadGetVersion).
-// Every other failure of the read — a cancelled ctx, a transport or
-// protocol error — is the error, never the configured value.
+// [errors.ErrUnsupported]) or no Version in its record (GetThreadVersion,
+// GenericThreadBorderRouterDelegate.cpp:94-97, reads otThreadGetVersion). Every
+// other failure of the read — a cancelled ctx, a transport or protocol error —
+// is the error, never the configured value.
 func (b *BorderRouter) ThreadVersion(ctx context.Context) (uint16, error) {
 	d, err := b.Diagnostics(ctx)
 	if err != nil {
@@ -166,10 +166,11 @@ func (b *BorderRouter) Dataset(ctx context.Context, pending bool) ([]byte, error
 // is read every PollInterval until the role is attached — or ctx ends,
 // which the fail-safe's expiry does. The empty dataset clears the active
 // one, as chip attaches an empty dataset to clear it
-// (GenericThreadBorderRouterDelegate.cpp:211-219). A PUT
-// the border router refuses with a 4xx wrote nothing and takes only this
-// activation off the uncommitted ones, ahead of chip; a transport failure or a 5xx leaves the revert owed,
-// as chip leaves the flag on every error (GenericThreadBorderRouterDelegate.cpp:137-146).
+// (GenericThreadBorderRouterDelegate.cpp:211-219). A PUT the border router
+// refuses with a 4xx wrote nothing and takes only this activation off the
+// uncommitted ones, ahead of chip; a transport failure or a 5xx leaves the
+// revert owed, as chip leaves the flag on every error
+// (GenericThreadBorderRouterDelegate.cpp:137-146).
 //
 // ot-br-posix does not store the TLVs of the PUT as they are: it lays them
 // over the active dataset, or over one it draws for a new network when there

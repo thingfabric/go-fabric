@@ -253,9 +253,9 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 // datagrams on the same exchange within ms. Bug E (commit forthcoming)
 // gates `handleCase` so only the first invocation runs; replays log +
 // drop. Without this gate Apple receives 5 Sigma2 replies, advances to
-// Sigma3 after the first, and aborts with
-// `CHIP Error 0x0000002A: Invalid message type` from CASESession.cpp
-// when the late copies arrive in state AwaitingStatusReport.
+// Sigma3 after the first, and aborts with `CHIP Error 0x0000002A: Invalid
+// message type` from CASESession.cpp when the late copies arrive in state
+// AwaitingStatusReport.
 func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

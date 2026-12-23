@@ -470,10 +470,9 @@ func parseHostIPs(ips []string) []net.IP {
 // addresses one after the other (connectedhomeip
 // src/app/OperationalSessionSetup.cpp:477 at 043d5633), so every unreachable
 // one (loopback, link-local duplicates, tunnels) costs it a failed handshake.
-// Container
-// bridges (docker0, hassio, br-<hex>, veth*, …) pass the flag checks —
-// they are UP and multicast-capable — but their addresses are unroutable
-// from LAN peers, so they are dropped by exclude — nil means
+// Container bridges (docker0, hassio, br-<hex>, veth*, …) pass the flag checks
+// — they are UP and multicast-capable — but their addresses are unroutable from
+// LAN peers, so they are dropped by exclude — nil means
 // [DefaultInterfaceFilter], which holds the same policy the daemon's
 // client-discovery advertiser applies.
 //

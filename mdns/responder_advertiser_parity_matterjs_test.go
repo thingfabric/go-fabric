@@ -4,15 +4,14 @@
 package mdns
 
 // A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at 862ad75f,
-// its lines here at effbe2151:
-// what the advertiser puts on the wire for the operational, commissionable
-// and commissioner services — the announcement, its record set, the
-// cache-flush bits, the TTL-0 expiry and the split of an oversized
-// announcement. The records come from this module's builders, so the TXT
-// values are theirs (the operational SAT is always emitted,
+// its lines here at effbe2151: what the advertiser puts on the wire for the
+// operational, commissionable and commissioner services — the announcement, its
+// record set, the cache-flush bits, the TTL-0 expiry and the split of an
+// oversized announcement. The records come from this module's builders, so the
+// TXT values are theirs (the operational SAT is always emitted,
 // notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted); everything else is
-// matter.js's expected message. Like matter.js's expectMessage
-// (:1047-1070) the comparison is by set, not by order.
+// matter.js's expected message. Like matter.js's expectMessage (:1047-1070) the
+// comparison is by set, not by order.
 
 import (
 	"context"

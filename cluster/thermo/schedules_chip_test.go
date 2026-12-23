@@ -8,14 +8,13 @@
 // since matter.js implements the feature, released since #5044). They are the attributes
 // and commands served, the counts and ScheduleTypes read, the SchedulePort's
 // answers, the pending list a peer reads during its write, the field
-// sizes, and a second peer's write. chip's fixture
-// (:38-98) is a HEAT+MSCH thermostat with NumberOfSchedules 2,
-// NumberOfScheduleTransitions 4, NumberOfScheduleTransitionPerDay 2 and
-// one schedule type, Heat, of two schedules supporting names and
-// setpoints; its delegate is the SchedulePort, its SeedBuiltInSchedule a
-// configured schedule — with one transition, which the Schedules
-// attribute's "1 to numberOfScheduleTransitions" requires of a schedule
-// the device supplies.
+// sizes, and a second peer's write. chip's fixture (:38-98) is a HEAT+MSCH
+// thermostat with NumberOfSchedules 2, NumberOfScheduleTransitions 4,
+// NumberOfScheduleTransitionPerDay 2 and one schedule type, Heat, of two
+// schedules supporting names and setpoints; its delegate is the SchedulePort,
+// its SeedBuiltInSchedule a configured schedule — with one transition, which
+// the Schedules attribute's "1 to numberOfScheduleTransitions" requires of a
+// schedule the device supplies.
 //
 // Not ported: SetActiveScheduleRequestPropagatesDelegateGetError
 // (TestThermostatClusterSchedules.cpp:796) — the active handle is the

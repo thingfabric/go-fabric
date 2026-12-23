@@ -345,9 +345,8 @@ func (w *CommissioningWindow) setLogger(l *slog.Logger) { w.log.Store(l) }
 // registration adds to the first, never replaces it: the node facade
 // registers its own at construction, before a host can reach the window
 // ([node.Node.Bridge]), so the facade's handling (the commissionable
-// record) runs first and a host cannot remove it. A
-// nil fn registers nothing; stop is idempotent. Safe to call
-// concurrently.
+// record) runs first and a host cannot remove it. A nil fn registers nothing;
+// stop is idempotent. Safe to call concurrently.
 func (w *CommissioningWindow) OnTransition(fn func(WindowState)) (stop func()) {
 	if fn == nil {
 		return func() {}
@@ -397,16 +396,14 @@ var ErrCommissioningBlocked = errors.New("bridge: commissioning is blocked by th
 // [CommissioningWindow.OpenOwnWindow] and [CommissioningWindow.OpenWindow]
 // return an error wrapping [ErrCommissioningBlocked] and err — after
 // [Bridge.Stop], [ErrStopped] first — so the node's own window, a basic
-// window and both AdministratorCommissioning commands
-// stay closed and no commissionable
-// record is advertised; a commissioning under way when the block is set
-// ends as RevokeCommissioning ends it — the PASE sessions close, the
-// fail-safe armed over PASE expires and an open window is revoked —
-// whether or not a window is still open: the window's timer ends the
-// window, not the commissioner's session or its fail-safe. nil lifts the
-// block; nothing reopens by itself here (the node facade reopens an
-// uncommissioned node's own window). Paired controllers are unaffected:
-// the block concerns new commissioning only.
+// window and both AdministratorCommissioning commands stay closed and no
+// commissionable record is advertised; a commissioning under way when the block
+// is set ends as RevokeCommissioning ends it — the PASE sessions close, the
+// fail-safe armed over PASE expires and an open window is revoked — whether or
+// not a window is still open: the window's timer ends the window, not the
+// commissioner's session or its fail-safe. nil lifts the block; nothing reopens
+// by itself here (the node facade reopens an uncommissioned node's own window).
+// Paired controllers are unaffected: the block concerns new commissioning only.
 //
 // matter.js has no counterpart; it is a host extension for a node that
 // cannot serve the attestation it promised (issue #133,

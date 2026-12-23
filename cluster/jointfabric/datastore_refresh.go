@@ -417,9 +417,9 @@ func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.Endp
 // list, and returns the entries to send on their own. The node answers one
 // status for the list, and the cause is an entry new to it: a status that
 // would drop the entry is recorded when the write held one new entry; with
-// several, each records FAILURE and is sent alone
-// to get its own. A removal, which the write left out, never records a
-// status that would drop it (JointFabricDatastore.cpp:487-544).
+// several, each records FAILURE and is sent alone to get its own. A removal,
+// which the write left out, never records a status that would drop it
+// (JointFabricDatastore.cpp:487-544).
 func markWriteFailed[E any, P synced[E]](entries []E, node datatype.NodeID, inWrite func(*E) bool, code contract.Status) (alone []E) {
 	isNew := func(e *E) bool {
 		return P(e).node() == node && inWrite(e) && P(e).status().State != stateCommitted
@@ -473,8 +473,7 @@ func (d *Datastore) writeRefused(ctx context.Context, rf *refresh, attr datatype
 // refreshKeySets reconciles the node's key set entries with the key sets it
 // lists: a removal of one it does not have is done, any other is sent; then
 // the key sets it lacks are written (JointFabricDatastore.cpp:1071-1364), and the memberships that
-// waited for them. Other nodes' entries are
-// their own refreshes'.
+// waited for them. Other nodes' entries are their own refreshes'.
 func (d *Datastore) refreshKeySets(ctx context.Context, rf *refresh) error {
 	ids, err := d.sync.FetchGroupKeySetList(ctx, rf.node)
 	if err != nil {

@@ -32,18 +32,16 @@ func DecodeVVSC(raw []byte) (*Certificate, error) {
 // ValidateVVSC checks the profile of a Vendor ID Verification Signer
 // Certificate (Matter Core §6.5.12): at most five RDNs in its subject and
 // in its issuer (generalVerify, OperationalBase.ts:61-107, the RDN rule
-// :91-97), basic
-// constraints with is-ca false (Vvsc.ts:25-30 validateFields: is-ca shall be
-// false), a key
-// usage of exactly digitalSignature, an unnamed bit counted as set
-// (:53-58), a matter-vvs-id (:61-64) and no matter-node-id (:66-69),
-// matter-fabric-id (:71-74) or CAT (:76-79) in the subject, and the
+// :91-97), basic constraints with is-ca false (Vvsc.ts:25-30 validateFields:
+// is-ca shall be false), a key usage of exactly digitalSignature, an unnamed
+// bit counted as set (:53-58), a matter-vvs-id (:61-64) and no matter-node-id
+// (:66-69), matter-fabric-id (:71-74) or CAT (:76-79) in the subject, and the
 // 160-bit key identifiers the certificate schema requires
-// (definitions/operational.ts:47-48). It checks the fields as they stand,
-// so a decoded certificate changed afterwards is checked as changed, as
-// Vvsc.verify reads its cert. The chain of a VVSC is not verified, as
-// matter.js does not ("TODO Verify the VVSC chain", Vvsc.ts:43). Mirrors
-// matter.js Vvsc.ts at effbe2151 (matter.js #4880).
+// (definitions/operational.ts:47-48). It checks the fields as they stand, so a
+// decoded certificate changed afterwards is checked as changed, as Vvsc.verify
+// reads its cert. The chain of a VVSC is not verified, as matter.js does not
+// ("TODO Verify the VVSC chain", Vvsc.ts:43). Mirrors matter.js Vvsc.ts at
+// effbe2151 (matter.js #4880).
 func ValidateVVSC(c *Certificate) error {
 	if c == nil {
 		return fmt.Errorf("%w: nil certificate", ErrInvalidVVSC)

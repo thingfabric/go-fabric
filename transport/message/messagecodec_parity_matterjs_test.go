@@ -260,9 +260,9 @@ func TestMessageCodecEncode(t *testing.T) {
 // with both or neither of the source and the destination node id
 // (MessageCodec.ts:236-241), a group session without a
 // destination group id — none, or a destination node id, which is MCSP
-// (:243-246) — and a group
-// session without a source node id (:247-249). Until the db021da0 lift a group
-// session with a destination node id was accepted here.
+// (:243-246) — and a group session without a source node id (:247-249). Until
+// the db021da0 lift a group session with a destination node id was accepted
+// here.
 func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

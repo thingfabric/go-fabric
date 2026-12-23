@@ -323,9 +323,8 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		}
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
 		// requires (Application Cluster §1.17.5.4.2,
-		// ServiceAreaCluster.cpp:506-512 at
-		// 043d5633); matter.js judges null or not null only
-		// (ServiceAreaServer.ts:137-143 at effbe2151).
+		// ServiceAreaCluster.cpp:506-512 at 043d5633); matter.js judges null or
+		// not null only (ServiceAreaServer.ts:137-143 at effbe2151).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
 				return invalid("area %d is on map %d, which SupportedMaps lacks", a.AreaId, a.MapId.Value)

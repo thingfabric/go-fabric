@@ -23,8 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestReadParity_GenerateAttributePathList mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1007
+// TestReadParity_GenerateAttributePathList mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1007
 // (TestReadClientGenerateAttributePathList).
 //
 // Invariant: a ReadRequest with two attribute paths (one with ListIndex)
@@ -89,8 +89,8 @@ func TestReadParity_GenerateInvalidAttributePathList(t *testing.T) {
 	_ = out.HasListIndex && !out.HasAttribute
 }
 
-// TestReadParity_InvalidAttributePathRoundtrip mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2255
+// TestReadParity_InvalidAttributePathRoundtrip mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2255
 // (TestReadInvalidAttributePathRoundtrip).
 //
 // chip sends a ReadRequest targeting a cluster that does not exist on the
@@ -121,8 +121,8 @@ func TestReadParity_InvalidAttributePathRoundtrip(t *testing.T) {
 	}
 }
 
-// TestReadParity_ReadWildcard mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1990 (TestReadWildcard).
+// TestReadParity_ReadWildcard mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1990 (TestReadWildcard).
 //
 // A fully-wildcard path expands to all matching attributes. In our Go
 // dispatcher we use the fakeDispatcher which returns a single result per
@@ -148,8 +148,8 @@ func TestReadParity_ReadWildcard(t *testing.T) {
 	}
 }
 
-// TestReadParity_DataVersionFilterHit mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1433
+// TestReadParity_DataVersionFilterHit mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1433
 // (TestReadRoundtripWithDataVersionFilter).
 //
 // When a DataVersionFilter matches and the bridge's DataVersion equals
@@ -179,8 +179,8 @@ func TestReadParity_DataVersionFilterHit(t *testing.T) {
 	}
 }
 
-// TestReadParity_DataVersionFilterMiss mirrors
-// chip src/app/tests/TestReadInteraction.cpp:1487
+// TestReadParity_DataVersionFilterMiss mirrors chip
+// src/app/tests/TestReadInteraction.cpp:1487
 // (TestReadRoundtripWithNoMatchPathDataVersionFilter).
 //
 // When the DataVersionFilter does not match (different cluster), the
@@ -212,9 +212,8 @@ func TestReadParity_DataVersionFilterMiss(t *testing.T) {
 	}
 }
 
-// TestReadParity_ProcessSubscribeRequest mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2298
-// (TestProcessSubscribeRequest).
+// TestReadParity_ProcessSubscribeRequest mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2298 (TestProcessSubscribeRequest).
 //
 // A SubscribeRequest with keepSubscriptions=true, minInterval=2,
 // maxInterval=3, and one attribute path round-trips correctly.
@@ -266,8 +265,8 @@ func TestReadParity_ProcessSubscribeRequest(t *testing.T) {
 	}
 }
 
-// TestReadParity_ChunkingSessionNotRequired mirrors
-// chip src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
+// TestReadParity_ChunkingSessionNotRequired mirrors chip
+// src/app/tests/TestReadInteraction.cpp:2047 (TestReadChunking).
 //
 // In chip, oversized responses are chunked into multiple ReportData
 // messages. In our Go bridge the chunking boundary is enforced by the

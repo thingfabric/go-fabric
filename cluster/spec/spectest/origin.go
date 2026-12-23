@@ -22,8 +22,7 @@ import (
 // attribute it writes — the written attribute reaches the listeners from
 // the write, as the matter.js Datasource queues a change notification
 // on the write's commit (Datasource.ts:1702-1708 at effbe2151,
-// #noteIfChanged) — and [Write] builds
-// such a case.
+// #noteIfChanged) — and [Write] builds such a case.
 type OriginCase struct {
 	Name       string
 	Act        func(tb testing.TB, srv contract.ClusterServer)

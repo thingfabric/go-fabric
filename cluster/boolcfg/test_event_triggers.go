@@ -30,9 +30,8 @@ var _ contract.TestEventTriggerHandler = (*Server)(nil)
 // the suppressed alarms ([Server.ClearAllAlarms]), as connectedhomeip's
 // all-clusters app does — the app on its endpoint 1, the server on its own
 // (boolcfg-stub.cpp:27-49, endpoint 1 at :35 and
-// boolcfg-stub.cpp:40); the app ignores the
-// result of either call and reports the trigger handled, and so does the
-// server. Any other trigger is not its
+// boolcfg-stub.cpp:40); the app ignores the result of either call and reports
+// the trigger handled, and so does the server. Any other trigger is not its
 // ([contract.ErrUnknownTestEventTrigger]).
 func (s *Server) HandleTestEventTrigger(ctx context.Context, trigger uint64) error {
 	switch trigger &^ contract.TestEventTriggerEndpointMask {

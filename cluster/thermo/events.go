@@ -499,10 +499,9 @@ func (s *ThermostatServer) localTemperatureChanged(ctx context.Context, v *int16
 // report always stops first; a change that is not significant leaves
 // nothing pending; a significant one is reported when 60 s passed since
 // the last report (or there was none), else a timer waits for the rest of
-// the window. Mirrors matter.js
-// ThermostatServer.ts:2199-2221 at effbe2151 (#handleLocalTemperatureChange).
-// A deferred report goes out under ctx entered, its origin kept
-// (hostcall.Enter): it outlives the change.
+// the window. Mirrors matter.js ThermostatServer.ts:2199-2221 at effbe2151
+// (#handleLocalTemperatureChange). A deferred report goes out under ctx
+// entered, its origin kept (hostcall.Enter): it outlives the change.
 func (s *ThermostatServer) decideLocalTemperatureLocked(ctx context.Context, v *int16) bool {
 	lt := &s.ltEvent
 	if lt.timer != nil {
@@ -556,8 +555,8 @@ func (s *ThermostatServer) localTemperatureTimerFired(gen uint64) {
 // significantLocalTemperatureLocked reports whether v differs
 // significantly from the last reported value: a switch between null and a
 // value whatever the threshold, else a difference of at least the
-// threshold. Mirrors matter.js
-// ThermostatServer.ts:2237-2243 at effbe2151 (#isSignificantLocalTemperatureChange).
+// threshold. Mirrors matter.js ThermostatServer.ts:2237-2243 at effbe2151
+// (#isSignificantLocalTemperatureChange).
 func (s *ThermostatServer) significantLocalTemperatureLocked(v *int16) bool {
 	reported := s.ltEvent.reported
 	if v == nil || reported == nil {

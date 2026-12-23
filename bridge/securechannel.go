@@ -474,16 +474,15 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		// src/protocols/secure_channel/CASESession.cpp:2650-2652 at 043d5633).
 		// Dedupe at the router by hashing the Sigma1 payload and
 		// short-circuiting replays on the same (exchangeID, sigma1Hash) tuple.
-		// The dedupe is this module's
-		// own: matter.js's CASE server has no such step (its entry
-		// points are onNewExchange and #handleSigma1,
+		// The dedupe is this module's own: matter.js's CASE server has no such
+		// step (its entry points are onNewExchange and #handleSigma1,
 		// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-143 at
-		// effbe2151); a retransmission meets its exchange
-		// layer, where a duplicate is acknowledged
-		// (packages/protocol/src/protocol/MessageExchange.ts:514-524;
-		// the retransmission sent in the acknowledgement's place is
-		// for BDX alone, :593-596), and a message whose id the pending
-		// reply acknowledges gets that reply again (:525-533).
+		// effbe2151); a retransmission meets its exchange layer, where a
+		// duplicate is acknowledged
+		// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
+		// retransmission sent in the acknowledgement's place is for BDX alone,
+		// :593-596), and a message whose id the pending reply acknowledges gets
+		// that reply again (:525-533).
 		key := handshakeKeyOf(rx.hdr, rx.proto.ExchangeID)
 		h := sha256.Sum256(payload)
 		replay, overRecord := b.markSigma1Replied(key, h)
@@ -587,24 +586,23 @@ func (b *Bridge) dispatchSigma3(rx inbound, payload []byte) error {
 	// message without piggyback ack when we are waiting for an ack`
 	// (src/messaging/ExchangeContext.cpp:585-594 at 043d5633).
 	// Once the handler established the session with the Sigma3 and
-	// before its reply is sent
-	// (the step below), so the reply to Sigma3 itself — the
-	// StatusReport that ends the handshake — stays tracked and is
-	// retransmitted until the initiator acknowledges it:
-	// matter.js sends it as an ordinary reliable message and waits for
-	// its acknowledgement (packages/protocol/src/session/case/CaseServer.ts:341,
+	// before its reply is sent (the step below), so the reply to Sigma3 itself
+	// — the StatusReport that ends the handshake — stays tracked and is
+	// retransmitted until the initiator acknowledges it: matter.js sends it as
+	// an ordinary reliable message and waits for its acknowledgement
+	// (packages/protocol/src/session/case/CaseServer.ts:341,
 	// packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
-	// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811
-	// and :844-852 at effbe2151), connectedhomeip likewise
+	// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and
+	// :844-852 at effbe2151), connectedhomeip likewise
 	// (src/protocols/secure_channel/PairingSession.h:157-190,
-	// src/messaging/ExchangeMessageDispatch.cpp:54-75 at 043d5633).
-	// Dropped after the handler, the report went out once: lost, it
-	// left the initiator waiting out its timeout for a session this
-	// node had already installed. A Sigma3 the handler did not take — one
-	// that reached it after it established its session, a garbage one
-	// racing the completing Sigma3 included — abandons nothing: the
-	// success report it sent stays tracked. Nor does a Sigma3 that fails: an
-	// unacknowledged Sigma2 goes on being retransmitted.
+	// src/messaging/ExchangeMessageDispatch.cpp:54-75 at 043d5633). Dropped
+	// after the handler, the report went out once: lost, it left the initiator
+	// waiting out its timeout for a session this node had already installed. A
+	// Sigma3 the handler did not take — one that reached it after it
+	// established its session, a garbage one racing the completing Sigma3
+	// included — abandons nothing: the success report it sent stays tracked.
+	// Nor does a Sigma3 that fails: an unacknowledged Sigma2 goes on being
+	// retransmitted.
 	m := b.handshakeRequestOf(rx)
 	key := m.key
 	if ok := b.handshakeCompleted(key); ok {
@@ -1178,16 +1176,15 @@ type PeerSessionParamsSource interface {
 
 // handshakePeerTimingOf is the initiator's MRP timing for the reply to the
 // request received at rxAt: the intervals the initiator stated ([stepResult];
-// the defaults when it stated none),
-// the peer counted active from rxAt. matter.js creates the responder's
-// unsecured session with the peer active (UnsecuredSession.ts:36,
-// `setActiveTimestamp: !isInitiator`) and adopts the initiator's parameters
-// before it replies (PaseServer.ts:160-163,
-// CaseServer.ts:#adoptPeerTimingParameters, :145-155 at effbe2151, only
-// once the Sigma1 was accepted), so its PBKDFParamResponse, Pake2 and
-// Sigma2 retransmit at the peer's active interval (MRP.ts:181). A refused
-// Sigma1 states no timing here ([CaseAdapter.processSigma1]), so its
-// StatusReport keeps the defaults.
+// the defaults when it stated none), the peer counted active from rxAt.
+// matter.js creates the responder's unsecured session with the peer active
+// (UnsecuredSession.ts:36, `setActiveTimestamp: !isInitiator`) and adopts the
+// initiator's parameters before it replies (PaseServer.ts:160-163,
+// CaseServer.ts:#adoptPeerTimingParameters, :145-155 at effbe2151, only once
+// the Sigma1 was accepted), so its PBKDFParamResponse, Pake2 and Sigma2
+// retransmit at the peer's active interval (MRP.ts:181). A refused Sigma1
+// states no timing here ([CaseAdapter.processSigma1]), so its StatusReport
+// keeps the defaults.
 //
 // The initiator has not authenticated yet, so its intervals are clamped to
 // [sessionparams.MaxUnauthenticatedInterval] here, where the bridge adopts

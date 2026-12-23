@@ -443,12 +443,12 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 // (#coupleOnCommit, LevelControlServer.ts:722-757). matter.js changes both
 // clusters' state in one transaction, and the switch is the level command's
 // own: no OnLevel applies to it (#reactToOnOffChange,
-// LevelControlServer.ts:279-282). Here the
-// device gets both as the one call of [lvldef.NativeRamp].Ramp
-// ([onoffseam.Joiner]): it is asked in the place of the On/Off cluster's sink,
-// so a refusal leaves both clusters as they are. An On/Off port that cannot
-// join is switched through its SetOnOff, on before the ramp and off after it,
-// and the ramp is then a plain one, as on an endpoint without the cluster.
+// LevelControlServer.ts:279-282). Here the device gets both as the one call of
+// [lvldef.NativeRamp].Ramp ([onoffseam.Joiner]): it is asked in the place of
+// the On/Off cluster's sink, so a refusal leaves both clusters as they are. An
+// On/Off port that cannot join is switched through its SetOnOff, on before the
+// ramp and off after it, and the ramp is then a plain one, as on an endpoint
+// without the cluster.
 //
 // The arrival is where matter.js's last step commits the minimum
 // (LevelControlServer.ts:633-635). The device's ramp has no steps this side
@@ -547,9 +547,9 @@ func (n *NativeSource) offAfter(ctx context.Context, d time.Duration) error {
 		// Transitions.ts:377-380 at effbe2151) and switches off in the same
 		// transaction's preCommit once currentLevel is the minimum
 		// (#turnOffAtMinLevel, LevelControlServer.ts:744-757; preCommit,
-		// LevelControlServer.ts:820 at effbe2151),
-		// so OnOff is false when the command returns. The device's later
-		// report still corrects the level; it is not waited for.
+		// LevelControlServer.ts:820 at effbe2151), so OnOff is false when the
+		// command returns. The device's later report still corrects the level;
+		// it is not waited for.
 		return n.switchOff(ctx)
 	}
 	n.subscribe()

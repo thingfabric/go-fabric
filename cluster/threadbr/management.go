@@ -51,9 +51,8 @@ type ManagementConfig struct {
 	// SetPendingDatasetRequest
 	// (ThreadBorderRouterManagementCluster.cpp:114-117).
 	Features tbrm.Feature
-	// Logger receives what chip logs and the
-	// refreshes that fail; slog.Default when nil. A dataset is never
-	// logged.
+	// Logger receives what chip logs and the refreshes that fail; slog.Default
+	// when nil. A dataset is never logged.
 	Logger *slog.Logger
 }
 

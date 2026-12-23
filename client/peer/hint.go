@@ -135,8 +135,7 @@ var (
 // any host on the link may send included: what such an address steers is
 // a Sigma1 to the port the record names on this host, a handshake that
 // fails at any service that is not a Matter node, and a controller and a
-// device on one
-// host — the examples, fabrictest — reach each other only over it
+// device on one host — the examples, fabrictest — reach each other only over it
 // (deliberate, accepted).
 //
 // matter.js has no such filter to mirror: it takes no hinted address, and

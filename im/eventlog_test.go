@@ -230,9 +230,9 @@ func TestEventLog_HarvestDropsCriticalOnlyWhenNothingElseRemains(t *testing.T) {
 // returns the record whose Number == 10 as well as every later one. Mirrors
 // matter.js OccurrenceManager.ts #findMinEventNumberIndex and chip
 // EventManagement.cpp IncludeEventInReport (drops only Number <
-// mStartingEventNumber). A controller
-// following the chip convention sends EventMin = lastSeen+1, so an exclusive
-// (>) bound would silently drop the event whose Number == EventMin.
+// mStartingEventNumber). A controller following the chip convention sends
+// EventMin = lastSeen+1, so an exclusive (>) bound would silently drop the
+// event whose Number == EventMin.
 func TestEventLog_QueryEventMinIsInclusive(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()

@@ -33,8 +33,7 @@
 // Subscriptions survive a restart the way matter.js keeps them
 // (docs/adr/0008): [Subscription.PeerSubscription] captures the persisted
 // form, [Manager.Restore] re-creates a former subscription under its old
-// id, and [State.Ended] tells a subscription that
-// ended for good apart from one that merely lost its session. The bridge
-// drives the rest — the store, the CASE session to the controller, the
-// priming report.
+// id, and [State.Ended] tells a subscription that ended for good apart from one
+// that merely lost its session. The bridge drives the rest — the store, the
+// CASE session to the controller, the priming report.
 package subscription

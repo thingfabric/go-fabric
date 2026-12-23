@@ -199,10 +199,10 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 // entry's revision. Mirrors matter.js effbe2151 packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
-// nextInput` at :104-108 — the listed revision
-// stays, :86-87). It catches a bridged endpoint whose host
-// device type is BridgedNode itself, which endpoint.ClusterServers lists
-// next to the BridgedNode entry it adds (descriptorDeviceTypes).
+// nextInput` at :104-108 — the listed revision stays, :86-87). It catches a
+// bridged endpoint whose host device type is BridgedNode itself, which
+// endpoint.ClusterServers lists next to the BridgedNode entry it adds
+// (descriptorDeviceTypes).
 func dedupeDeviceTypes(deviceTypes []descdef.DeviceTypeStruct) []descdef.DeviceTypeStruct {
 	out := make([]descdef.DeviceTypeStruct, 0, len(deviceTypes))
 next:
@@ -406,8 +406,8 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // ServerList read; it overrides the static list set by [NewDescriptor].
 // The Root endpoint's Descriptor uses this so the actual mounted
 // MatterClusterServer set (assembled by the host after the full
-// endpoint composition completes) decides alone, and
-// the advertised ServerList cannot drift from it.
+// endpoint composition completes) decides alone, and the advertised ServerList
+// cannot drift from it.
 //
 // Mirrors matter.js DescriptorServer.#serverList
 // (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at effbe2151):

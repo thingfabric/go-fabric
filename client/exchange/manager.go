@@ -372,8 +372,8 @@ type CheckInReceiver func(payload []byte) bool
 // SetCheckInReceiver installs fn for the Check-In of a sleeping device,
 // Secure Channel opcode 0x50 on the unsecured session: each one goes to fn,
 // nothing is answered and, the Check-In being unreliable, nothing is
-// acknowledged; the
-// exchange closes once fn returns. nil drops them again. Mirrors matter.js
+// acknowledged; the exchange closes once fn returns. nil drops them again.
+// Mirrors matter.js
 // packages/protocol/src/securechannel/SecureChannelProtocol.ts:135-166
 // (#handleIcdCheckIn), where the fabrics' ICD state is fn.
 func (m *Manager) SetCheckInReceiver(fn CheckInReceiver) {
@@ -942,8 +942,8 @@ type exchangeKey struct {
 // is the next value of a counter that starts at random and wraps at
 // 0xFFFF (ExchangeManager.ts:803-817), past the ids of the exchanges
 // Initiate opened on s and that are still open (#freeExchangeIdFor,
-// ExchangeManager.ts:188-198 at effbe2151), and the
-// exchange is indexed apart from received ones.
+// ExchangeManager.ts:188-198 at effbe2151), and the exchange is indexed apart
+// from received ones.
 //
 // A session closed, released or lost to its peer takes no new exchange:
 // Initiate returns [ErrSessionClosed] ([Session.addExchange]). A session
@@ -1277,15 +1277,14 @@ const (
 	// handlers too. One, because a session carries one handshake: the CASE
 	// responder closes the session when its handshake ends
 	// (client/handshake/server.go:274, CaseServer.ts:97-101). An ICD
-	// Check-In's exchange, which ends with its message, and
-	// a refused PBKDFParamRequest's, whose answer's wait
-	// inboundUnsecuredAckWaitLimit bounds, are not counted. The rule is
-	// the device side's for a second PASE handshake while one is in
-	// progress (bridge/securechannel.go:702-709, matter.js
-	// PaseServer.ts:82-92 as cited there): the running attempt is kept. A
-	// device whose Sigma1 opens a second exchange on its source's session,
-	// while its earlier handshake still runs, is answered Busy with the
-	// time to wait; its retry after that handshake ended (its session lives
+	// Check-In's exchange, which ends with its message, and a refused
+	// PBKDFParamRequest's, whose answer's wait inboundUnsecuredAckWaitLimit
+	// bounds, are not counted. The rule is the device side's for a second PASE
+	// handshake while one is in progress (bridge/securechannel.go:702-709,
+	// matter.js PaseServer.ts:82-92 as cited there): the running attempt is
+	// kept. A device whose Sigma1 opens a second exchange on its source's
+	// session, while its earlier handshake still runs, is answered Busy with
+	// the time to wait; its retry after that handshake ended (its session lives
 	// inboundUnsecuredLifetime at most) is served.
 	maxInboundUnsecuredHandshakes = 1
 )
@@ -1570,8 +1569,8 @@ func busyWait(running *Exchange) uint16 {
 // (src/protocols/secure_channel/CASEServer.cpp:85-121,
 // CASEServer.cpp:225-237 at 043d5633); matter.js's CASE server has no
 // such bound (packages/protocol/src/session/case/CaseServer.ts:62-65 at
-// effbe2151). released
-// is [Manager.route]'s: the session was released meanwhile.
+// effbe2151). released is [Manager.route]'s: the session was released
+// meanwhile.
 func (m *Manager) answerBusy(s *Session, msg *Message, running *Exchange) (released bool) {
 	x := m.acceptAs(s, msg, false)
 	if x == nil {
@@ -1806,10 +1805,10 @@ func (m *Manager) HandlePeerLossBefore(peer PeerAddress, cause error, keep *Sess
 // SessionsRegisteredSince returns what [Manager.HandlePeerLossBefore] given
 // session leaves open: session, unless it closed, and the peer's secure
 // sessions that came after it, in the order they registered. A session m
-// does not know has none. Mirrors
-// matter.js packages/protocol/src/session/SessionManager.ts:412-424 at
-// effbe2151 (sessionsRegisteredSince: positionOf, else []; sessionsFor
-// filtered by isRegisteredBefore).
+// does not know has none. Mirrors matter.js
+// packages/protocol/src/session/SessionManager.ts:412-424 at effbe2151
+// (sessionsRegisteredSince: positionOf, else []; sessionsFor filtered by
+// isRegisteredBefore).
 func (m *Manager) SessionsRegisteredSince(session *Session) []*Session {
 	if session == nil || session.m != m || session.secure == nil {
 		return nil

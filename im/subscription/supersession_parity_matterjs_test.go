@@ -222,9 +222,9 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 	t.Run("resends a keep-alive at once on its new session when it failed on the session it left", func(t *testing.T) {
 		t.Parallel()
 		// Not a matter.js row: the keep-alive half of
-		// ServerSubscription.ts:569-577
-		// (#keepAliveOwed ||= !onlyWithData) — a keep-alive that failed on
-		// the session the subscription left goes out again, empty.
+		// ServerSubscription.ts:569-577 (#keepAliveOwed ||= !onlyWithData) — a
+		// keep-alive that failed on the session the subscription left goes out
+		// again, empty.
 		m, rs, _ := newSupersessionManager(t)
 		sub := subscribeOn(t, m, 1, false)
 		rs.onRep = func(sub *Subscription, r Report, index int) {

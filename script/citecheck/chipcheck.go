@@ -47,9 +47,8 @@ type chipSummary struct {
 	// those naming another chip commit; dropped those the file bound
 	// (mention.ByFile) that name no file of the tree at the harness commit,
 	// nor one a chip sentence of the same Go file names, at no commit such
-	// a sentence names.
-	// ours are those a chip sentence names that are files of this
-	// repository, and none of chip's tree.
+	// a sentence names. ours are those a chip sentence names that are files of
+	// this repository, and none of chip's tree.
 	checked, offHarness, dropped, ours int
 	byRule                             map[string]int
 	noLine, driftChecked               int

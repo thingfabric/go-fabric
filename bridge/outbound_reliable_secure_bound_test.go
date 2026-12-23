@@ -22,8 +22,8 @@ func statedForever(datatype.SessionID) time.Duration {
 // TestSecureRetransmitTableIsBoundedPerSession: a secure session's messages
 // waiting for their acknowledgement belong to at most secureExchangeLimit
 // exchanges; the exchange tracked least recently loses its message's
-// retransmissions to a newer one, the hook hears of
-// it, and another session's entries stay.
+// retransmissions to a newer one, the hook hears of it, and another session's
+// entries stay.
 func TestSecureRetransmitTableIsBoundedPerSession(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)

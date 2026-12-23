@@ -62,8 +62,8 @@ func (s *heldStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, 
 // (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
 // effbe2151; the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185,
-// createEnumValidator). A hand-written server takes
-// the generated write form, read by the generated names.
+// createEnumValidator). A hand-written server takes the generated write form,
+// read by the generated names.
 func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

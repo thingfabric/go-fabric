@@ -151,8 +151,8 @@ func TestSessionSubjectFromTheDescriptor(t *testing.T) {
 }
 
 // TestSessionSubjectWithoutASessionTable: a lookup without a session table
-// describes nothing, and every session on it
-// has the zero subject — fail-closed (AttachSessionLookup refuses it besides).
+// describes nothing, and every session on it has the zero subject — fail-closed
+// (AttachSessionLookup refuses it besides).
 func TestSessionSubjectWithoutASessionTable(t *testing.T) {
 	t.Parallel()
 	b := newACLTestBridge(t, &aclStoreFake{})

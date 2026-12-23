@@ -152,11 +152,10 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // checks the string's UTF-8 byte length (`byteLengthOf(value) >
 // this.maxLength`) before it slices at the IS1
 // (packages/types/src/tlv/TlvString.ts:66-79, the check :72-73, at
-// effbe2151) and answers the
-// ValidationOutOfBoundsError CONSTRAINT_ERROR. The value is an
-// [undecodedValue], which the server's write check answers
-// CONSTRAINT_ERROR. Attributes of a cluster no registered definition
-// describes, and strings that fit, pass through truncated.
+// effbe2151) and answers the ValidationOutOfBoundsError CONSTRAINT_ERROR. The
+// value is an [undecodedValue], which the server's write check answers
+// CONSTRAINT_ERROR. Attributes of a cluster no registered definition describes,
+// and strings that fit, pass through truncated.
 func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.AttributeValue, bool) {
 	if el.RawLength == 0 || el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
 		return im.AttributeValue{}, false

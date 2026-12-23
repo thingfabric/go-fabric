@@ -8,10 +8,10 @@
 // Read.AttributePaths (packages/protocol/src/action/request/Read.ts:338-352)
 // is the matter.js collection that accumulates the attribute paths of a
 // batched Read, enforcing deduplication and insertion order. Our Go
-// ConcreteAttributePath exercises the same invariants:
-// the TLV round-trip preserves all Has* flags, wildcard predicates fire
-// correctly, and deduplication is the caller's responsibility (the decoder
-// accepts duplicates so application-layer dedup tests use direct struct equality).
+// ConcreteAttributePath exercises the same invariants: the TLV round-trip
+// preserves all Has* flags, wildcard predicates fire correctly, and
+// deduplication is the caller's responsibility (the decoder accepts duplicates
+// so application-layer dedup tests use direct struct equality).
 //
 // Secondary source for wildcard / command path shapes:
 //   packages/types/src/protocol/types/TlvAttributePath.ts:19-29

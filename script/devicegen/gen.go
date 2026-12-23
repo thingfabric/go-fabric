@@ -108,9 +108,8 @@ type typeModel struct {
 // StandardDeviceTypeCorpusTest pins the missing components as "component
 // endpoints are the developer's to add"
 // (packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts:307,
-// :328-359). Every component
-// must be a committed device type, so the generated constructor can take
-// it. nil for any other device type.
+// :328-359). Every component must be a committed device type, so the generated
+// constructor can take it. nil for any other device type.
 func compositeComponents(dt *deviceType, committedTypes map[string]bool) ([]string, error) {
 	var out []string
 	for _, r := range dt.Effective.Requirements {

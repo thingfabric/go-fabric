@@ -577,8 +577,8 @@ var chipFamilies = []family{
 			// snapshot; the network the snapshot configured survives the
 			// restart and is rejoined (WiFiNetworkCommissioning.Start, as
 			// chip's Linux driver keeps it: src/platform/Linux/NetworkCommissioningWiFiDriver.cpp:77-168
-			// at 043d5633), so 4.1, 4.4 and 4.9 run;
-			// the simulated driver knows only --wifi-sim-ssid's network.
+			// at 043d5633), so 4.1, 4.4 and 4.9 run; the simulated driver knows
+			// only --wifi-sim-ssid's network.
 			"4.23": {classHarness, "TC-CNET-4.23 steps 0-15 pass on the simulated driver (a wrong SSID is NetworkNotFound, a wrong passphrase AuthFailure, examples/reference-bridge/wifisim.go); step 16 calls the TH's CloseBLEConnection (TC_CNET_4_23.py:528) before its CASE CommissioningComplete, which the harness image's controller, built without BLE, refuses (CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE without CONFIG_NETWORK_LAYER_BLE, src/controller/python/ChipDeviceController-ScriptBinding.cpp:1497-1505): the case assumes a BLE-commissioned DUT. Commissioned over BLE onto Wi-Fi it runs in the BLE cases leg (make chiptool-ble-cases, blecases_test.go), classified there", false},
 			"4.25": {classNotSupported, "TC-CNET-4.25 verifies Wi-Fi per-device credentials (NetworkCommissioning PDC); the module serves no PDC, and the case skips itself on an endpoint without it", true},
 			"4.26": {classNotSupported, "TC-CNET-4.26 verifies QueryIdentity (per-device credentials); no PDC, the case skips itself", true},

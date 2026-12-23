@@ -71,12 +71,11 @@ func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
 // Write to the member endpoints, keeps the socket in the multicast groups
-// that have a member endpoint,
-// reports GroupKeyManagement.GroupTable changes to subscribers, and hands
-// a removed fabric to g. Pass the *groups.Manager GroupKeyManagement was
-// configured with. nil reverts to the noop, which drops every group
-// message — fails closed, and silently, since a group message is never
-// answered. Mirrors matter.js ServerNetworkRuntime installing
+// that have a member endpoint, reports GroupKeyManagement.GroupTable changes to
+// subscribers, and hands a removed fabric to g. Pass the *groups.Manager
+// GroupKeyManagement was configured with. nil reverts to the noop, which drops
+// every group message — fails closed, and silently, since a group message is
+// never answered. Mirrors matter.js ServerNetworkRuntime installing
 // ServerGroupNetworking and the session manager's group-session path.
 func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 	if g == nil {

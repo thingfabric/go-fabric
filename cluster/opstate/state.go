@@ -57,11 +57,10 @@ func (s *Server) move(ctx context.Context, change func(next *opState) error) err
 // report tells what differs between prev and next as one commit: the
 // DataVersion advances once and the listeners hear one change of origin.
 // CountdownTime goes to the change listeners at once and on the wire through
-// its throttle. The
-// OperationalError event follows when the error changed to one, as matter.js
-// reacts to operationalError$Changed. A server outside the topology has no
-// event log to record in: the state stands and the event is dropped, as
-// alarmbase's SetState drops its Notify.
+// its throttle. The OperationalError event follows when the error changed to
+// one, as matter.js reacts to operationalError$Changed. A server outside the
+// topology has no event log to record in: the state stands and the event is
+// dropped, as alarmbase's SetState drops its Notify.
 func (s *Server) report(ctx context.Context, origin contract.Origin, prev, next opState) error {
 	var changed []datatype.AttributeID
 	if (prev.phases == nil) != (next.phases == nil) || !slices.Equal(prev.phases, next.phases) {
@@ -221,14 +220,14 @@ func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
 // SetCountdownTime sets CountdownTime (nil is null). The value is read
 // back at once, the DataVersion advances at once and the change listeners
 // (the host's OnChanged) see it at once, but on the wire a change is
-// reported as matter.js reports its "Q"
-// quality: at once from or to null, otherwise at most once a second, with
-// the latest value (see [cluster.Quieter]; the throttle is the
-// QuietEvent's `online` view only, Events.ts:269-296 at effbe2151). The server applies matter.js's
-// throttle, not the specification's fuller list of when a countdown change
-// is reportable — matter.js's RvcOperationalStateServer notes the same
-// gap. ctx is the host's, entered as [Server.SetOperationalState] enters
-// it; a report the throttle defers goes out under it as well.
+// reported as matter.js reports its "Q" quality: at once from or to null,
+// otherwise at most once a second, with the latest value (see
+// [cluster.Quieter]; the throttle is the QuietEvent's `online` view only,
+// Events.ts:269-296 at effbe2151). The server applies matter.js's throttle, not
+// the specification's fuller list of when a countdown change is reportable —
+// matter.js's RvcOperationalStateServer notes the same gap. ctx is the host's,
+// entered as [Server.SetOperationalState] enters it; a report the throttle
+// defers goes out under it as well.
 func (s *Server) SetCountdownTime(ctx context.Context, seconds *uint32) error {
 	return s.move(ctx, func(next *opState) error { return next.setCountdown(s.countOn, seconds) })
 }

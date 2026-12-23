@@ -397,9 +397,8 @@ func (rec *reachRecorder) subscription(n *client.Node, active bool) {
 // event records a root BasicInformation StartUp, ShutDown or Leave; OK
 // marks one that arrived while the subscription was active, not in
 // priming data (matter.js #onShutdown Peers.ts:894-908 and #onStartUp
-// Peers.ts:921-938 at effbe2151 ignore
-// an event without an active subscription; a report still reads it as
-// evidence). A Leave cuts a report.
+// Peers.ts:921-938 at effbe2151 ignore an event without an active subscription;
+// a report still reads it as evidence). A Leave cuts a report.
 func (rec *reachRecorder) event(n *client.Node, e client.RecordedEvent) {
 	if rec == nil || e.Path.Endpoint != 0 || e.Path.Cluster != basicinformation.ClusterID {
 		return

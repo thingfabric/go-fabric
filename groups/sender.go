@@ -97,8 +97,7 @@ type senderKey struct {
 // group of one fabric under the group's current operational key. Obtain
 // one from [Manager.Sender]. Group sessions are long-lived and do not use
 // MRP: nothing is acknowledged, retransmitted or answered
-// (GroupSession.ts:115-117). Safe for concurrent
-// use.
+// (GroupSession.ts:115-117). Safe for concurrent use.
 //
 // A sender ends with its key: once the group's key set or GroupKeyMap entry
 // changed so that the group no longer has the key, it sends nothing more and

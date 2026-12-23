@@ -169,11 +169,10 @@ func countInbound(m *Manager) int {
 // TestSigma1ReachesHandlerOnInboundSession: a Sigma1 on an unsecured
 // session the peer opens reaches the Secure Channel handler
 // (ExchangeManager.ts:307-311, :324-327, SecureChannelProtocol.ts:132-134
-// at effbe2151): the
-// session is keyed by the peer's source node id, our messages name it as
-// destination, a retransmitted Sigma1 is acknowledged on the same exchange,
-// the peer's next message reaches the handler's Next, and the session is
-// closed once the handler is done.
+// at effbe2151): the session is keyed by the peer's source node id, our
+// messages name it as destination, a retransmitted Sigma1 is acknowledged on
+// the same exchange, the peer's next message reaches the handler's Next, and
+// the session is closed once the handler is done.
 func TestSigma1ReachesHandlerOnInboundSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

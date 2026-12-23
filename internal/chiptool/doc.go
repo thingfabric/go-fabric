@@ -80,8 +80,8 @@
 // measured reason (2026-11-13): the group toggle of TestChipToolSuite/groups
 // never arrives inside the container (the cause is not established), and
 // the Go-TH cases against the harness image (goCertCase.image) need Docker
-// inside it. The families and the BLE legs need the
-// harness image. A green run there is a local loop, not the guard: CI is.
+// inside it. The families and the BLE legs need the harness image. A green run
+// there is a local loop, not the guard: CI is.
 //
 // `make chiptool-setup` makes a sparse connectedhomeip checkout at
 // ../connectedhomeip — the source AGENTS.md sends you to when chip-tool or a
@@ -150,13 +150,12 @@
 // PICS hold, and a substitution of an attribute the daemon does not serve
 // is named at the step. The out-of-band controls of the TS (matter.js's
 // backchannel) are the daemon's app pipe. The leg needs no harness image but
-// for the cases named below;
-// its counts are pinned in testdata/chip-cases.golden.json under goCert,
-// and TestCertifiabilityDocument renders those cases as passed, "Go
-// controller as TH, after matter.js TC-X.test.ts". Built with the chiptool
-// tag, the same test holds those entries to the registered ports
-// (goCertCases): an entry no registered port has, or a port without an
-// entry, fails it.
+// for the cases named below; its counts are pinned in
+// testdata/chip-cases.golden.json under goCert, and TestCertifiabilityDocument
+// renders those cases as passed, "Go controller as TH, after matter.js
+// TC-X.test.ts". Built with the chiptool tag, the same test holds those entries
+// to the registered ports (goCertCases): an entry no registered port has, or a
+// port without an entry, fails it.
 //
 // The same leg runs cases in matter.js's own direction (goCertCase role
 // roleDUT): the module's controller is the DUT and the daemon the TH device the TS file names, with the flags and

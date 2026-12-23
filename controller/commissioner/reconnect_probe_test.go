@@ -642,9 +642,8 @@ func TestReconnectProbeFailureNamesReport(t *testing.T) {
 
 // TestReconnectProbeStateIsData (#831): the last probe's state is the
 // step's data — the Thread role, the channel, the routable addresses and the
-// number of the mesh-local ones — so the
-// diagnosis reads a Leader without a routable address from data, not
-// from its words.
+// number of the mesh-local ones — so the diagnosis reads a Leader without a
+// routable address from data, not from its words.
 func TestReconnectProbeStateIsData(t *testing.T) {
 	t.Parallel()
 	dev := &probedDevice{states: []probeState{{

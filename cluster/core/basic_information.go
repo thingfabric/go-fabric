@@ -285,8 +285,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	// matter.js basic-information.element.ts: HardwareVersionString +
 	// SoftwareVersionString carry `constraint: "1 to 64"` — empty
 	// strings violate the spec's lower bound. The default is the decimal
-	// rendering of the
-	// numeric version, one byte even for 0. Mirrors matter.js
+	// rendering of the numeric version, one byte even for 0. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/BasicInformationServer.ts:70
 	// at effbe2151 — setDefault("hardwareVersionString",
 	// state.hardwareVersion.toString()).
@@ -360,13 +359,12 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 
 // instanceOptions declares the optional elements this instance serves: the
 // revision-gated attributes, Reachable (served for Apple Home, see the note at
-// its read),
-// SerialNumber, the four optional strings and ProductAppearance when the
-// host set them (ProductLabel
-// defaulted to the ProductName), and the ShutDown, Leave and
-// ReachableChanged events the server emits. LocalConfigDisabled is not
-// listed — matter.js's bridge sample does not emit it — so a write to it is
-// refused with the definition's status, UNSUPPORTED_ATTRIBUTE.
+// its read), SerialNumber, the four optional strings and ProductAppearance when
+// the host set them (ProductLabel defaulted to the ProductName), and the
+// ShutDown, Leave and ReachableChanged events the server emits.
+// LocalConfigDisabled is not listed — matter.js's bridge sample does not emit
+// it — so a write to it is refused with the definition's status,
+// UNSUPPORTED_ATTRIBUTE.
 func (b *BasicInformation) instanceOptions() specserver.Selection {
 	opts := specserver.Selection{
 		// UniqueID ("Rev >= v4, O"), SpecificationVersion and

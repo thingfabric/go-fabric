@@ -55,11 +55,11 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 }
 
 // refusePaseWindowClosed answers a PBKDFParamRequest that meets no PASE
-// acceptor with a failure report
-// (GeneralFailure, InvalidParameter); the pairing report names it
-// window-closed, which is what leaves a node without one. matter.js sends InvalidParam when no
-// PASE server is set (SecureChannelProtocol.ts:122-130 at effbe2151). It begins no handshake:
-// the single-active-PASE claim is not taken and no PASE failure is counted.
+// acceptor with a failure report (GeneralFailure, InvalidParameter); the
+// pairing report names it window-closed, which is what leaves a node without
+// one. matter.js sends InvalidParam when no PASE server is set
+// (SecureChannelProtocol.ts:122-130 at effbe2151). It begins no handshake: the
+// single-active-PASE claim is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(rx inbound) {
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
 	b.logger.Info("matter.rx.sc.pase_window_closed",

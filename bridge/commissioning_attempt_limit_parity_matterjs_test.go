@@ -365,9 +365,9 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 }
 
 // TestCommissioningAttemptLimitPASEFailureParity ports
-// CommissioningAttemptLimitTest.ts:108 over the
-// production router: a PBKDFParamRequest the acceptor rejects is one failed
-// attempt, and the window stays open.
+// CommissioningAttemptLimitTest.ts:108 over the production router: a
+// PBKDFParamRequest the acceptor rejects is one failed attempt, and the window
+// stays open.
 func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 	t.Parallel()
 	t.Run("counts a failed PASE pairing as a failed commissioning attempt", func(t *testing.T) {

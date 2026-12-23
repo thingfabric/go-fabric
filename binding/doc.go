@@ -28,12 +28,11 @@
 //
 // An entry the manager cannot use is dropped with a warning whose reason
 // attribute says why; the write that brought it already succeeded. The manager
-// never closes a CASE session when a
-// binding goes: matter.js's reference counts of bound peers have no
-// consumer (BindingManager.ts:640-661) and are not ported. A peer the
-// manager itself created for an entry — the [Peers] set held none for the
-// node — is released each time the last entry naming the node goes: the
-// entries' Connect calls end, then its connection process stops; the peer
-// stays in the set, never closed, for another holder may use it, and a
+// never closes a CASE session when a binding goes: matter.js's reference counts
+// of bound peers have no consumer (BindingManager.ts:640-661) and are not
+// ported. A peer the manager itself created for an entry — the [Peers] set held
+// none for the node — is released each time the last entry naming the node
+// goes: the entries' Connect calls end, then its connection process stops; the
+// peer stays in the set, never closed, for another holder may use it, and a
 // later entry for the node is released the same way (ahead of matter.js).
 package binding

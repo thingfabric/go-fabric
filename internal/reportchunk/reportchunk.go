@@ -439,9 +439,9 @@ func ApplyFabricScope(rep im.AttributeReport, write im.AttributeValueWriter) im.
 // AttributeDataEncoder.ts) and packs as many members into the initial
 // REPLACE-ALL as the message holds; chip's AttributeValueEncoder does the
 // same (src/app/AttributeValueEncoder.cpp:60-140 at 043d5633). Without it
-// a list larger than one datagram — the NOCs of
-// three fabrics, a long ACL — rides in a single oversized message that a
-// chip controller cannot authenticate and discards.
+// a list larger than one datagram — the NOCs of three fabrics, a long ACL —
+// rides in a single oversized message that a chip controller cannot
+// authenticate and discards.
 //
 // ok is false when rep is no splittable list: a status, an entry that
 // already addresses a list item, a non-list value, an empty list, or one

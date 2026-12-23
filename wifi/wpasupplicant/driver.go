@@ -65,11 +65,10 @@ const (
 // DefaultScanTimeout is a safety net, not the advertised value: the
 // cluster keeps advertising ScanMaxTimeSeconds 10 (chip's
 // GetScanNetworkTimeoutSeconds, NetworkCommissioningDriver.h:89 at
-// 043d5633), but chip's driver sets no timer of
-// its own — it answers at wpa_supplicant's ScanDone — and a scan while the
-// station is associated took 10.008 s and 9.990 s on the ble-virtual job's
-// mac80211_hwsim radio (run 43137917486; 3.72 s unassociated). 30 s ends
-// only a scan that never reports.
+// 043d5633), but chip's driver sets no timer of its own — it answers at
+// wpa_supplicant's ScanDone — and a scan while the station is associated took
+// 10.008 s and 9.990 s on the ble-virtual job's mac80211_hwsim radio (run
+// 43137917486; 3.72 s unassociated). 30 s ends only a scan that never reports.
 const (
 	DefaultInterface      = "wlan0"
 	DefaultScanTimeout    = 30 * time.Second
@@ -608,11 +607,11 @@ var _ contract.WiFiLinkReporter = (*Driver)(nil)
 // from that network's Properties, its quotes stripped, as connectedhomeip's
 // WpaSupplicantClient::GetConfiguredNetwork reads it
 // (src/platform/Linux/WpaSupplicantClient.cpp:380-427 at 043d5633). A
-// CurrentNetwork of "/" is no network
-// (GetCurrentNetworkPath, WpaSupplicantClient.cpp:397-403). known is false when a
-// read fails or the SSID is not a quoted string: wpa_supplicant's form of
-// an SSID it does not quote is not decoded here. Each read is bounded by
-// removeTimeout, as the put-back's calls are.
+// CurrentNetwork of "/" is no network (GetCurrentNetworkPath,
+// WpaSupplicantClient.cpp:397-403). known is false when a read fails or the
+// SSID is not a quoted string: wpa_supplicant's form of an SSID it does not
+// quote is not decoded here. Each read is bounded by removeTimeout, as the
+// put-back's calls are.
 func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
@@ -668,32 +667,29 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // batches State changes, so any of them can be the first one seen
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:298-304,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:409-411);
-// "completed" after it is Success
-// (OnAssociationCompleted, OnConnectResult,
+// "completed" after it is Success (OnAssociationCompleted, OnConnectResult,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-437);
-// "disconnected" after it fails with the
-// interface's DisconnectReason as errorValue
-// (`wpa_supplicant_1_interface_get_disconnect_reason`,
+// "disconnected" after it fails with the interface's DisconnectReason as
+// errorValue (`wpa_supplicant_1_interface_get_disconnect_reason`,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:305-307,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:395) — unless
-// AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the
-// network again
-// (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:334-359). Its status is [disconnectStatus]'s. The join's
-// bound (the timeout or a deadline of the call's context) ends it with
-// Success when the
-// interface's State then reads "completed" (OnWiFiConnectTimeout,
-// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:944-951), else with [timeoutStatus]'s status, errorValue 0 —
-// NetworkNotFound for a network wpa_supplicant never began to associate
-// with. A "completed" signalled before the attempt started is not taken
-// as Success, where connectedhomeip at 043d5633 takes it
+// AssocStatusCode is AUTH_TIMEOUT with retries left, which selects the network
+// again (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:334-359).
+// Its status is [disconnectStatus]'s. The join's bound (the timeout or a
+// deadline of the call's context) ends it with Success when the interface's
+// State then reads "completed" (OnWiFiConnectTimeout,
+// ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:944-951), else
+// with [timeoutStatus]'s status, errorValue 0 — NetworkNotFound for a network
+// wpa_supplicant never began to associate with. A "completed" signalled before
+// the attempt started is not taken as Success, where connectedhomeip at
+// 043d5633 takes it
 // (ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:419-434): a
-// signal of the network that was current can still arrive after the
-// hand-over ([Driver.run]: godbus delivers a signal that finds the
-// channel full from a goroutine of its own, default_handler.go:316-333
-// at v5.2.4), so such a join is decided by the State read at the bound.
-// The call's context cancelled and Close end it with UnknownError and
-// errorValue 0; connectedhomeip reports no result for a cancelled
-// attempt (CancelConnectWiFiNetwork,
+// signal of the network that was current can still arrive after the hand-over
+// ([Driver.run]: godbus delivers a signal that finds the channel full from a
+// goroutine of its own, default_handler.go:316-333 at v5.2.4), so such a join
+// is decided by the State read at the bound. The call's context cancelled and
+// Close end it with UnknownError and errorValue 0; connectedhomeip reports no
+// result for a cancelled attempt (CancelConnectWiFiNetwork,
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:929-936).
 //
 // The attempt follows the State changes from SelectNetwork on only
@@ -703,11 +699,11 @@ func (d *Driver) CurrentNetwork(ctx context.Context) (ssid []byte, known bool) {
 // ConnectivityManagerImpl_NetworkManagementWpaSupplicant.cpp:1036-1067 at 043d5633); here the current network is kept
 // until the join has ended: a join that ends in Success removes it then,
 // and a join that does not removes the network it added
-// ([Driver.removeAdded]) and selects the kept
-// one again ([Driver.restore]), so a failed join leaves wpa_supplicant on
-// the network it was on. The network's arguments are [networkArgs]'s. The committed network is not saved into
-// wpa_supplicant's configuration (no SaveConfig): the node's store keeps
-// it and the cluster rejoins it.
+// ([Driver.removeAdded]) and selects the kept one again ([Driver.restore]), so
+// a failed join leaves wpa_supplicant on the network it was on. The network's
+// arguments are [networkArgs]'s. The committed network is not saved into
+// wpa_supplicant's configuration (no SaveConfig): the node's store keeps it and
+// the cluster rejoins it.
 func (d *Driver) ConnectNetwork(ctx context.Context, ssid, credentials []byte) (status uint8, debugText string, errorValue int32) {
 	d.mu.Lock()
 	switch {

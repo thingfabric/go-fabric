@@ -420,17 +420,17 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // (arrivedSession), before the handler of the camera's Answer can run: the
 // camera sends it on the same CASE session right after the response, and the
 // served requestor answers NOT_FOUND to an Answer whose session is unknown to
-// it (cluster/camera Requestor.findSessionStrict;
-// matter.js packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:305-336
-// at effbe2151). The registration at the arrival is why the controller takes
-// no Requestor.HoldUnknownSignals hold (notes/parity/by_design.md,
+// it (cluster/camera Requestor.findSessionStrict; matter.js
+// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:305-336
+// at effbe2151). The registration at the arrival is why the controller takes no
+// Requestor.HoldUnknownSignals hold (notes/parity/by_design.md,
 // BD-Matter-Camera-RequestorRegistersAtArrival). matterjs-server registers the
 // session after the invoke resolves, and its requestor takes signals from the
 // camera as of that moment
-// (packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 0bd06f2);
-// on Node the response's continuation runs to its end before the Answer's
-// datagram is decoded — a runtime property Go's scheduling does not have, so
-// the registration moves to the arrival (issue 464).
+// (packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 0bd06f2); on
+// Node the response's continuation runs to its end before the Answer's datagram
+// is decoded — a runtime property Go's scheduling does not have, so the
+// registration moves to the arrival (issue 464).
 func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
 	a := &arrivedSession{p: p, t: t, offer: o, registered: registered}
 	// An arrival after newSession returned registers nothing: no one would

@@ -192,10 +192,9 @@ func ValidateRCAC(c *Certificate) error {
 	}
 	// BasicConstraints PathLenConstraint, when present, must be ≤ 1
 	// (an operational chain has at most one ICAC below its root; the field is
-	// Core §6.5.11.1's).
-	// chip CHIPCert.cpp:1138-1141 ONLY checks the upper bound and ONLY
-	// when the constraint is present — an RCAC without an explicit
-	// PathLenConstraint (chip-tool / openssl default) is accepted.
+	// Core §6.5.11.1's). chip CHIPCert.cpp:1138-1141 ONLY checks the upper
+	// bound and ONLY when the constraint is present — an RCAC without an
+	// explicit PathLenConstraint (chip-tool / openssl default) is accepted.
 	if constraints.HasPathLen && constraints.PathLen > 1 {
 		return fmt.Errorf("%w: BasicConstraints PathLenConstraint=%d exceeds 1 (Matter allows at most one ICAC)",
 			ErrInvalidRCAC, constraints.PathLen)

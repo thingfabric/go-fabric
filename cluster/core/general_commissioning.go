@@ -91,13 +91,12 @@ type GeneralCommissioning struct {
 	// §7.10.3. Bumped after every successful ArmFailSafe, SetRegulatoryConfig,
 	// and CommissioningComplete so DataVersionFilter evaluation correctly
 	// detects that the cluster changed.
-	// Satisfies [contract.ClusterDataVersion].
-	// chip reports a Breadcrumb that moved with NotifyAttributeChanged
-	// (src/app/clusters/general-commissioning-server/
-	// GeneralCommissioningCluster.cpp:377-382 at 043d5633); matter.js
-	// advances the version when a commit changed the state
-	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-	// effbe2151). go-fabric does it with an explicit DataVersionTracker
+	// Satisfies [contract.ClusterDataVersion]. chip reports a Breadcrumb that
+	// moved with NotifyAttributeChanged
+	// (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:377-382
+	// at 043d5633); matter.js advances the version when a commit changed the
+	// state (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
+	// at effbe2151). go-fabric does it with an explicit DataVersionTracker
 	// (same pattern as OperationalCredentials).
 	dataVersion contract.DataVersionTracker
 
@@ -760,9 +759,8 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// the emission and logged.
 		//
 		// Step 4 of the commissioning's completion: what PASE sessions
-		// there are end, at once and before the response
-		// goes out, after the window ended (onCommissioned) — through
-		// the closer the bridge wired
+		// there are end, at once and before the response goes out, after the
+		// window ended (onCommissioned) — through the closer the bridge wired
 		// (contract.GeneralCommissioningServer).
 		//
 		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160

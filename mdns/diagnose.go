@@ -115,9 +115,8 @@ func diagnoseCommissionable(svc *Service, name string) []Finding {
 
 	// Alexa discovers a node on UDP 5540 only (matter.js docs/ECOSYSTEMS.md:127
 	// and docs/KNOWN_ISSUES.md:17 at effbe2151). A configured port is
-	// legitimate
-	// for the other ecosystems, which is why this is a warning attached
-	// to the record rather than a refusal to advertise.
+	// legitimate for the other ecosystems, which is why this is a warning
+	// attached to the record rather than a refusal to advertise.
 	if svc.Port != 0 && svc.Port != matterDefaultCommissioningPort {
 		out = append(out, Finding{
 			Severity: SeverityWarning,

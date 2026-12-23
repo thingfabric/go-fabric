@@ -173,9 +173,8 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 
 // TestArmFailsafeTakesBasicCommissioningInfoByShape: the flow refuses a
 // BasicCommissioningInfo whose shape does not decode as no
-// BasicCommissioningInfo — matter.js dereferences the
-// value it could not decode and fails there too
-// (ControllerCommissioningFlow.ts:894-905 at effbe2151).
+// BasicCommissioningInfo — matter.js dereferences the value it could not decode
+// and fails there too (ControllerCommissioningFlow.ts:894-905 at effbe2151).
 func TestArmFailsafeTakesBasicCommissioningInfoByShape(t *testing.T) {
 	t.Parallel()
 	device := func(value spec.Encodable) func(imRequest) (uint8, []byte, bool) {

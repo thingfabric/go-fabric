@@ -353,8 +353,7 @@ func (g groupState) equal(o groupState) bool {
 }
 
 // expectedGroupState is the describe's expectedGroupState
-// (OperationalCredentialsServerTest.ts:263-268) for
-// the group on ep.
+// (OperationalCredentialsServerTest.ts:263-268) for the group on ep.
 func expectedGroupState(endpoints ...datatype.EndpointNumber) groupState {
 	return groupState{keySetID: 1, endpoints: endpoints, address: groups.IANAGroupcastAddress.String(), operate: true}
 }

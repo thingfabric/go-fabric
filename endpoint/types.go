@@ -64,9 +64,8 @@ type Snapshot struct {
 // The older "composed bridge" pattern, where EP 0 carries both RootNode +
 // Aggregator device types and lists bridged endpoints directly, is not built.
 // It is assumed, not on record, that Apple Home shows such a bridge as empty
-// even though
-// the pair lands. matter.js's bridge example has the three tiers above: it
-// adds an Aggregator endpoint to the node and the devices to that
+// even though the pair lands. matter.js's bridge example has the three tiers
+// above: it adds an Aggregator endpoint to the node and the devices to that
 // (BridgedDevicesNode.ts:77-78 at effbe2151).
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
@@ -248,8 +247,8 @@ type Endpoint struct {
 	// then never match and a controller gets every endpoint again on each
 	// re-subscribe (seen with Apple Home,
 	// notes/parity/matter_behaviour_findings_closed.md) — and an embedded
-	// Identify would report IdentifyTime=0
-	// on the read that follows its own successful write.
+	// Identify would report IdentifyTime=0 on the read that follows its own
+	// successful write.
 	//
 	// The state is owned by the assembler's [endpointStateRegistry] and
 	// keyed there by the endpoint's stable [Endpoint.SourceKey], so the

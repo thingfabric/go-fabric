@@ -581,8 +581,7 @@ func TestCameraSimPushTransportLifecycle(t *testing.T) {
 
 	// Mirrors chip examples/camera-app/linux/src/pushav-transport/pushav-transport.cpp:896-903 at 043d5633:
 	// a continuous transport set Active starts recording at once
-	// (:563-605: PushTransportBegin), each
-	// begin a new CMAF session.
+	// (:563-605: PushTransportBegin), each begin a new CMAF session.
 	if err := port.SetTransportStatus(ctx, []uint16{1, 9}, padef.TransportStatusActive); err != nil {
 		t.Fatal(err)
 	}

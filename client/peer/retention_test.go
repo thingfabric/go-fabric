@@ -588,9 +588,9 @@ func (f *fakeMDNS) announceOn(t *testing.T, ifIndex int, rrs ...dns.RR) {
 
 // TestIssue507_ZoneSpelledTwoWays: the stored operational address carries
 // its zone as the interface index, discovery spells it with the
-// interface's name. The anchor treats them as one
-// address: it is not anchored beside its own discovered spelling, and its
-// retention ends when the other spelling is advertised.
+// interface's name. The anchor treats them as one address: it is not anchored
+// beside its own discovered spelling, and its retention ends when the other
+// spelling is advertised.
 func TestIssue507_ZoneSpelledTwoWays(t *testing.T) {
 	t.Parallel()
 	ifi, err := net.InterfaceByIndex(1)

@@ -900,17 +900,17 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		subject := contract.SubjectOf(ctx)
 		fabric, filtered, _ := subject.FabricView()
 		// Every fabric of the node has an entry, also one that never
-		// stored a scene. matter.js holds
-		// one for each fabric known when the server initialises and adds
-		// one only when a fabric's scene count is updated
-		// (ScenesManagementServer.ts:984-1005 #initializeFabricSceneInfo,
-		// :1009-1029 #updateFabricSceneInfoCountsForFabric at effbe2151;
-		// a read creates none), so a fabric commissioned after start
-		// reads an empty list until its first scene or a restart. This
-		// module serves the entry from the start, on purpose (the
-		// by_design entry for FabricSceneInfo). Without the fabric list
-		// the accessing fabric still sees its own entry. A fabric list the port
-		// cannot read fails the read, as the unloaded table above does.
+		// stored a scene. matter.js holds one for each fabric known when the
+		// server initialises and adds one only when a fabric's scene count is
+		// updated (ScenesManagementServer.ts:984-1005
+		// #initializeFabricSceneInfo, :1009-1029
+		// #updateFabricSceneInfoCountsForFabric at effbe2151; a read creates
+		// none), so a fabric commissioned after start reads an empty list until
+		// its first scene or a restart. This module serves the entry from the
+		// start, on purpose (the by_design entry for FabricSceneInfo). Without
+		// the fabric list the accessing fabric still sees its own entry. A
+		// fabric list the port cannot read fails the read, as the unloaded
+		// table above does.
 		var fabrics []datatype.FabricIndex
 		switch {
 		case s.cfg.ListFabrics != nil:

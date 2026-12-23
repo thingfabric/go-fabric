@@ -57,18 +57,17 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 // overtakes the send's return finds it. A wait it replaces, which the Sigma1's
 // dispatch did not end, fails: no session is left waiting without its deadline.
 //
-// matter.js reads that Success with the
-// exchange's response timeout, which starts once its Sigma2_Resume's send
-// returned — acknowledged over MRP, written over a connection — and on its
-// expiry force-closes the session
+// matter.js reads that Success with the exchange's response timeout, which
+// starts once its Sigma2_Resume's send returned — acknowledged over MRP,
+// written over a connection — and on its expiry force-closes the session
 // (packages/protocol/src/session/case/CaseServer.ts:213-219,
-// MessageExchange.ts:894-917 at effbe2151), the timeout the responder's
-// wait for Sigma3 has too ([Bridge.caseSigma3Wait]). Over a connection
-// (overConn) it runs from the send. Over UDP it runs from the
-// acknowledgement ([Bridge.resumeAcknowledged]); from the send
-// it first covers the reply's whole time on the unsecured session
-// ([unsecuredEntryLifetime]) as well, so a Sigma2_Resume whose entry lost
-// its place in the retransmit table still ends the wait.
+// MessageExchange.ts:894-917 at effbe2151), the timeout the responder's wait
+// for Sigma3 has too ([Bridge.caseSigma3Wait]). Over a connection (overConn) it
+// runs from the send. Over UDP it runs from the acknowledgement
+// ([Bridge.resumeAcknowledged]); from the send it first covers the reply's
+// whole time on the unsecured session ([unsecuredEntryLifetime]) as well, so a
+// Sigma2_Resume whose entry lost its place in the retransmit table still ends
+// the wait.
 //
 // It returns nil, and the session is closed, when the handshake's record ended
 // while its Sigma1 was judged ([errResumeUnrecorded]): a Success would find

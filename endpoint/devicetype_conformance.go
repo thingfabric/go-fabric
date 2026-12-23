@@ -109,9 +109,8 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 	listed := map[datatype.DeviceTypeID]bool{}
 	for _, id := range p.facts.deviceTypeIDs(ep) {
 		// An unknown device type has no requirements here. A repeated one
-		// counts once —
-		// toward Base's Duplicate condition, where matter.js tallies each
-		// endpoint's application device types as a set
+		// counts once — toward Base's Duplicate condition, where matter.js
+		// tallies each endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
 		// effbe2151), and in what the endpoint is judged against.
@@ -667,13 +666,12 @@ type dtContext struct {
 
 // check is the whole judgement of one endpoint. Two device types may find the
 // same fault: the first one's report is kept, and Base, judged last, adds only
-// what is new (DeviceTypeConformance.check).
-// judged is check for an endpoint in a node scope, and nothing for one no
-// node endpoint is above: matter.js's service judges the endpoints of a
-// node scope and leaves any other unjudged
-// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484
-// at effbe2151, #judge). check judges any endpoint, as
-// DeviceTypeConformance.check does.
+// what is new (DeviceTypeConformance.check). judged is check for an endpoint in
+// a node scope, and nothing for one no node endpoint is above: matter.js's
+// service judges the endpoints of a node scope and leaves any other unjudged
+// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484 at
+// effbe2151, #judge). check judges any endpoint, as DeviceTypeConformance.check
+// does.
 func (p *dtPass) judged(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	if _, ok := p.nodeEndpointOf(ep); !ok {
 		return nil

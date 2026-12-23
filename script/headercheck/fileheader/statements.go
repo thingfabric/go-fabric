@@ -280,8 +280,8 @@ func deniedInSentence(before string) bool {
 // declarations annotated with a source's lines, [namedKey], or
 // [wordingKey] and the hash of a sentence; the sentence's first words, or the
 // source's name; the reason with what was read, a file and its lines. With
-// [noticeKey] the row ends the notice of a source. A
-// row holds for its words, or up to its number, only.
+// [noticeKey] the row ends the notice of a source. A row holds for its words,
+// or up to its number, only.
 const DecidedFile = "script/headercheck/decided.tsv"
 
 // openingWords is how many words of the sentence a row shows.

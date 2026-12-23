@@ -463,8 +463,7 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // stands, and the success report waiting for the initiator's acknowledgement
 // stays in retransmission; once that is acknowledged the record ends (#692),
 // and the retransmission of the completing Sigma3 over its route is
-// acknowledged and not answered. Through a PerExchangeCaseProvider (l1 item
-// 3). In matter.js a message on the handshake's live exchange that does not
+// acknowledged and not answered. The provider is a PerExchangeCaseProvider. In matter.js a message on the handshake's live exchange that does not
 // acknowledge the pending report fails before the retransmission timer is
 // touched (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
 // effbe2151), and nothing is sent for it: the exchange manager catches the

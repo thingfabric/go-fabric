@@ -321,11 +321,11 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 }
 
 // TestCloseSubscriptionByCounter_IsSessionScoped verifies the H4 fix
-// of the bridge's reports under way: two subscriptions
-// whose ongoing reports happen to reuse the same bare MessageCounter
-// value under different SessionIDs are independent. Reaping session
-// A's counter (retransmit-cap eviction) must not also reap session
-// B's still-healthy subscription that shares the counter value.
+// of the bridge's reports under way: two subscriptions whose ongoing reports
+// happen to reuse the same bare MessageCounter value under different SessionIDs
+// are independent. Reaping session A's counter (retransmit-cap eviction) must
+// not also reap session B's still-healthy subscription that shares the counter
+// value.
 func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

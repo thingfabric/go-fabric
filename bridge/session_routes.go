@@ -25,10 +25,10 @@ import (
 // handshake holds are guarded by its mu as well.
 type sessionRoutes struct {
 	// mu guards the tables below and, of the connections in them, the session
-	// counts and handshake holds. It is a leaf lock:
-	// nothing of the Bridge and no port is called under it but the two
-	// notes to a connection ([sessionTrafficNoter], [sessionsEndedNoter]),
-	// which are told in the order the bindings changed.
+	// counts and handshake holds. It is a leaf lock: nothing of the Bridge and
+	// no port is called under it but the two notes to a connection
+	// ([sessionTrafficNoter], [sessionsEndedNoter]), which are told in the
+	// order the bindings changed.
 	mu sync.Mutex
 
 	// bound is the route of each secure session: the source address of the
@@ -217,9 +217,9 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst peerRoute, sess *channe
 // effbe2151, #closeTcpChannelIfLastSession, scheduled from #deleteSession
 // ExchangeManager.ts:770-788 for every session whose transport channel is TCP).
 // matter.js recounts the live sessions on the channel (#sessionsOnChannel,
-// ExchangeManager.ts:708-722); the bridge keeps the count
-// on the route instead. The 10 s first-message timer of the listener is
-// not involved: it covers only a connection that never carried a message.
+// ExchangeManager.ts:708-722); the bridge keeps the count on the route instead.
+// The 10 s first-message timer of the listener is not involved: it covers only
+// a connection that never carried a message.
 //
 // The returned route, when not nil, is the connection to close outside
 // the lock.

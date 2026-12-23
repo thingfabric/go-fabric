@@ -109,8 +109,8 @@ func TestParityFabricManager_AddFabricNotPersistedDirectly(t *testing.T) {
 // persistence round-trip at the in-memory fakeStore level).
 //
 // Mirrors matter.js packages/protocol/test/fabric/FabricManagerTest.ts:111
-// (case "add a new fabric and persist") and :121
-// (case "restore a fabric from storage").
+// (case "add a new fabric and persist") and :121 (case "restore a fabric from
+// storage").
 //
 // Note: SQLite-level durability (true persist + re-open) is verified by
 // TestParityChip_Persistence_RoundTrip in the store package tests. Here we

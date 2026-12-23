@@ -850,11 +850,10 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 
 // Update fetches the ledger's roots (and, with the options, the test ledger's
 // and GitHub's) — update (DclCertificateService.ts:1062-1082); force fetches
-// those the store holds as well. One update runs
-// at a time; an offline or closed store does nothing. A failed update is
-// logged and returned. One the end of ctx cuts short saves what it fetched and
-// returns ctx's error; one Close cuts short saves nothing and returns
-// [ErrStoreClosed].
+// those the store holds as well. One update runs at a time; an offline or
+// closed store does nothing. A failed update is logged and returned. One the
+// end of ctx cuts short saves what it fetched and returns ctx's error; one
+// Close cuts short saves nothing and returns [ErrStoreClosed].
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
 		return nil
@@ -1148,9 +1147,9 @@ func (u *certificateUpdate) fetchGitHub(ctx context.Context, d certificateDir) e
 	return ctx.Err()
 }
 
-// capGitHubFiles is files' .der entries that d accepts, up
-// to maxGitHubFilesPerUpdate — the cap counts only files that would be
-// fetched; the rest is logged once and dropped.
+// capGitHubFiles is files' .der entries that d accepts, up to
+// maxGitHubFilesPerUpdate — the cap counts only files that would be fetched;
+// the rest is logged once and dropped.
 func (s *CertificateStore) capGitHubFiles(files []githubEntry, d certificateDir) []githubEntry {
 	der := make([]githubEntry, 0, min(len(files), maxGitHubFilesPerUpdate))
 	skipped := 0

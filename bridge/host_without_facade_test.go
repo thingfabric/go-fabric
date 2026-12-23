@@ -322,8 +322,8 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // until the bridge reports the handshake completed at the Success's first
 // transmission, then established and listed (matter.js
 // CaseServer.ts:314-331; NodeSession.ts:216-217). Before
-// Manager.OpenEstablishing and CaseConfig.OnCompletion
-// were public, only node could.
+// Manager.OpenEstablishing and CaseConfig.OnCompletion were public, only node
+// could.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()
 	h := &caseHost{entries: map[datatype.SessionID]*operational.Entry{}, listedAtCompletion: map[datatype.SessionID]bool{}, reported: make(chan struct{}, 8)}

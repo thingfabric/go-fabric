@@ -136,9 +136,8 @@ var _ mattercore.StoreFacade = stubOpCredsStore{}
 // (0x001F), OperationalCredentials (0x003E) and GeneralCommissioning
 // (0x0030). It stands in for an ordinary cluster that implements neither
 // [contract.ClusterDescription] nor
-// [contract.ClusterDescription], so the dispatcher
-// falls back to the Matter §7.6 default (Operate, 3) for every
-// attribute/command on it.
+// [contract.ClusterDescription], so the dispatcher falls back to the Matter
+// §7.6 default (Operate, 3) for every attribute/command on it.
 const plainClusterID datatype.ClusterID = 0x0201
 
 // privilegeTestTopology builds a root endpoint (ID 0) mounting real

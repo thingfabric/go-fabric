@@ -3,13 +3,13 @@
 
 // Package restticker is the ticker of a loop that polls while it has work and
 // rests while it knows when the next work is due: the subscription engine's and
-// the bridge's acknowledgement pump's. A tick comes at
-// what is due or less than an interval after it, never before, as a plain
-// ticker's does; resting saves the wake-ups in between, and a fake clock goes to
-// the next real deadline instead of tick by tick. The ticks are whole intervals
-// apart as long as a tick is handled at the instant it came, as on a fake clock;
-// on a real one each rest is measured from the end of the handling, so the grid
-// moves on by the time that took.
+// the bridge's acknowledgement pump's. A tick comes at what is due or less than
+// an interval after it, never before, as a plain ticker's does; resting saves
+// the wake-ups in between, and a fake clock goes to the next real deadline
+// instead of tick by tick. The ticks are whole intervals apart as long as a
+// tick is handled at the instant it came, as on a fake clock; on a real one
+// each rest is measured from the end of the handling, so the grid moves on by
+// the time that took.
 package restticker
 
 import (

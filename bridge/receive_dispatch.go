@@ -792,12 +792,11 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 		rx.hdr = &lastHdr
 	}
 	// Reliable: a lost InvokeResponse leaves the controller without an outcome
-	// even though the command executed.
-	// matter.js ships such a reply on an MRP session reliably
-	// (MessageExchange.ts:706 at effbe2151: neither suppressAck nor a
-	// standalone ack); the ACK pump retransmits the
-	// identical datagram until the peer acks. The response is a pure
-	// outcome report, meeting sendReplyReliable's idempotency contract.
+	// even though the command executed. matter.js ships such a reply on an MRP
+	// session reliably (MessageExchange.ts:706 at effbe2151: neither
+	// suppressAck nor a standalone ack); the ACK pump retransmits the identical
+	// datagram until the peer acks. The response is a pure outcome report,
+	// meeting sendReplyReliable's idempotency contract.
 	if err := b.sendReplyReliable(rx, im.OpcodeInvokeResponse, body); err != nil {
 		debugReplyError(b.logger, "send_invoke", rx.src, err)
 		return err
@@ -1148,11 +1147,12 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 // quieter ones looked at, whose throttle decides the mark. An advance may be owed
 // with nothing to mark — a quieter attribute whose server's report waits for its
 // throttle — and nothing changed moves nothing. A nil mgr advances without
-// marking. matter.js advances the version at the commit
-// that changed a value, a quieter one's included
+// marking. matter.js advances the version at the commit that changed a value, a
+// quieter one's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
 // effbe2151), and announces a change after its commit moved version and value
-// (:1424-1535). ctx is the command's, which the reports link to ([Bridge.mark]).
+// (:1424-1535). ctx is the command's, which the reports link to
+// ([Bridge.mark]).
 func (b *Bridge) reportCommandChange(ctx context.Context, topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, e invokeEnd) {
 	var advanced versionAdvances
 	if len(e.changed) > 0 || e.advance {

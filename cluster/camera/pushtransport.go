@@ -361,9 +361,8 @@ func (*PushTransport) MatterStart(context.Context) error { return nil }
 
 // change applies edit to a copy of the connection table and, when edit
 // reports a change, publishes the result (a command's change, as each one
-// is) and keeps it — both under pub; a
-// table the schema refuses is neither published nor kept. The table is
-// published under ctx.
+// is) and keeps it — both under pub; a table the schema refuses is neither
+// published nor kept. The table is published under ctx.
 func (p *PushTransport) change(ctx context.Context, edit func([]padef.TransportConfigurationStruct) ([]padef.TransportConfigurationStruct, bool)) error {
 	type connections = []padef.TransportConfigurationStruct
 	table := kept[connections]{pub: &p.pub, mu: &p.mu, state: &p.conns, clone: deepcopy.Each[padef.TransportConfigurationStruct]}
@@ -529,15 +528,15 @@ func (p *PushTransport) validateContainer(c padef.ContainerOptionsStruct) error 
 }
 
 // validateStreams is chip's ValidateStreamParameters
-// (PushAVStreamTransportLogic.cpp:849-1061): the stream
-// lists or the deprecated ids, never both and one at least; the lists free of duplicate
-// names and ids and naming allocated streams; a null deprecated id selects
-// the usage's stream (INVALID_IN_STATE without one), an id must be allocated
-// (InvalidStream). It returns the options to store: the deprecated ids become
-// one-stream lists named "video" and "audio", and an empty list is stored
-// absent (push-av-stream-transport-storage.h:430-457, :495-506, :539-550:
-// TransportOptionsStorage copies a list stream by stream and clears one with
-// no stream).
+// (PushAVStreamTransportLogic.cpp:849-1061): the stream lists or the deprecated
+// ids, never both and one at least; the lists free of duplicate names and ids
+// and naming allocated streams; a null deprecated id selects the usage's stream
+// (INVALID_IN_STATE without one), an id must be allocated (InvalidStream). It
+// returns the options to store: the deprecated ids become one-stream lists
+// named "video" and "audio", and an empty list is stored absent
+// (push-av-stream-transport-storage.h:430-457, :495-506, :539-550:
+// TransportOptionsStorage copies a list stream by stream and clears one with no
+// stream).
 func (p *PushTransport) validateStreams(o padef.TransportOptionsStruct) (padef.TransportOptionsStruct, error) {
 	out := o
 	if out.VideoStreams != nil && len(*out.VideoStreams) == 0 {
@@ -1213,10 +1212,9 @@ func (p *PushTransport) find(ctx context.Context, fields any) (any, error) {
 // (PushAVStreamTransportLogic.cpp:2197-2230, :2125-2154 at 043d5633): the
 // ActivationReason of a Command trigger — CONSTRAINT_ERROR without one, and
 // none in any other trigger's event —, the container type, and for CMAF the
-// session number.
-// ctx is the host's: entered (internal/hostcall.Enter); the port's
-// session number is asked and the event emitted under it, and the call is
-// not abortable.
+// session number. ctx is the host's: entered (internal/hostcall.Enter); the
+// port's session number is asked and the event emitted under it, and the call
+// is not abortable.
 func (p *PushTransport) TransportStarted(ctx context.Context, connectionID uint16, triggerType padef.TransportTriggerTypeEnum, activationReason *padef.TriggerActivationReasonEnum, cmafSessionNumber *uint64) error {
 	ctx = hostcall.Enter(ctx)
 	container, number, err := p.eventFields(ctx, connectionID, cmafSessionNumber)

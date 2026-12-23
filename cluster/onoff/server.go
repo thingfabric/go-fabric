@@ -133,9 +133,9 @@ type Config struct {
 	// transitions; nil is [clock.System].
 	TimeSource clock.Clock
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
-	// does not apply StartUpOnOff there
-	// (OnOffServer.ts:38, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
-	// The device layer sets it for a device added under the Aggregator.
+	// does not apply StartUpOnOff there (OnOffServer.ts:38,
+	// `!this.endpoint.ownerOfType(AggregatorEndpoint)`). The device layer sets
+	// it for a device added under the Aggregator.
 	Bridged bool
 	// Scenes is the optional ScenesManagement port; nil serves OnOff
 	// without scenes, and the endpoint layer sets it where the endpoint

@@ -803,9 +803,8 @@ func (b *Bridge) deliverOngoingReport(ctx context.Context, sub *subscription.Sub
 // last of them, counters, for the ACK pump to settle the
 // update should that message run out of retransmissions
 // ([Bridge.noteReportUndelivered]); without a tracker and on a reliable
-// connection none is. A message the
-// pump gave up before the record existed is settled here as it would have
-// been then.
+// connection none is. A message the pump gave up before the record existed is
+// settled here as it would have been then.
 func (b *Bridge) recordOngoingReport(st *reportState, sub *subscription.Subscription, sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counters []datatype.MessageCounter, owed *owedReport) {
 	key := reportExchangeKey(sessionID, exchangeID)
 	if len(counters) == 0 {
@@ -937,11 +936,10 @@ func (b *Bridge) endRefused(sub *subscription.Subscription, exchangeID datatype.
 
 // releaseReportCounter takes the peer's acknowledgement of message counter on
 // (sessionID, exchangeID): the last message of an ongoing report reached the
-// peer, so
-// its retransmissions cannot run out and the ACK pump has nothing to
+// peer, so its retransmissions cannot run out and the ACK pump has nothing to
 // settle; the update itself is settled by the peer's StatusResponse
-// ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline,
-// which has the exchange from the received message.
+// ([Bridge.deliverOngoingReport]). Caller is the inbound HasAck pipeline, which
+// has the exchange from the received message.
 func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
 	if st := reportStateOf(b.reports.exchanges.on(sessionID, exchangeID)); st != nil && counter != 0 {
 		st.undelivered(counter)
@@ -1142,9 +1140,8 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 // Use this for ongoing subscribe reports (matter.js's
 // ServerSubscription.#sendUpdateMessage pattern,
 // packages/node/src/node/server/ServerSubscription.ts:931-938 at
-// effbe2151). Every
-// chunk of one report rides the same exchange — a chunk sequence is a
-// single IM transaction. Returns the allocated exchange ID so the
+// effbe2151). Every chunk of one report rides the same exchange — a chunk
+// sequence is a single IM transaction. Returns the allocated exchange ID so the
 // caller can correlate the signalStatusResponseRX call back into the
 // per-subscription state machine.
 //
@@ -1348,8 +1345,8 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// effbe2151: no retransmission timer and no ack promise for it), which
 	// sendDataReportMessage sets for a closed subscription's report
 	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
-	// The peer's ack then finds no
-	// entry, a no-op ([outboundReliableTracker.AckOnExchange]).
+	// The peer's ack then finds no entry, a no-op
+	// ([outboundReliableTracker.AckOnExchange]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush
 	if track {
 		// Not sent while an earlier message of the exchange waits for its

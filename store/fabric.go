@@ -164,10 +164,9 @@ func (p FabricPending) String() string {
 // effbe2151): a persisted counter advances after each successful AddFabric so
 // a freshly-removed index is not immediately reused: a controller may still
 // hold data under the old one. Falls back to the lowest-free-slot scan when the
-// counter
-// cannot be read. The matter_metadata table itself is required: the
-// transaction's first statement writes it to take the write lock, so a
-// database without it ([Apply] creates it) fails the call.
+// counter cannot be read. The matter_metadata table itself is required: the
+// transaction's first statement writes it to take the write lock, so a database
+// without it ([Apply] creates it) fails the call.
 func (s *Store) AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	if err := insertablePending(rec.Pending); err != nil {
 		return 0, err

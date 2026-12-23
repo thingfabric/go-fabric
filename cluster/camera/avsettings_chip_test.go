@@ -4,14 +4,15 @@
 // CameraAvSettingsUserLevelManagement: a port of connectedhomeip
 // src/app/clusters/camera-av-settings-user-level-management-server/tests/
 // TestCameraAvSettingsUserLevelManagementCluster.cpp by meaning, the
-// line numbers at 043d5633. chip's
-// fixture (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature with five presets on a delegate that
-// accepts everything (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
+// line numbers at 043d5633. chip's fixture
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:108-132) is every feature
+// with five presets on a delegate that accepts everything
+// (TestCameraAvSettingsUserLevelManagementCluster.cpp:58-106,
 // MockCameraAvSettingsUserLevelManagementDelegate, here mockPTZ); chip's
 // HandleMPTZ… calls are the server's MatterInvoke, chip's
 // OnPhysicalMovementComplete the server's PhysicalMovementComplete, and a
-// Shutdown and Startup over the same storage a new server built from the
-// state the host persisted (cluster/camera doc, Persistence).
+// Shutdown and Startup over the same storage a new server built from the state
+// the host persisted (cluster/camera doc, Persistence).
 //
 // Not ported: the four TestMigrateCameraAvSettingsUserLevelManagementMigration
 // cases (TestCameraAvSettingsUserLevelManagementCluster.cpp:1251-1448, MigratesMPTZPositionTlv, MigratesMPTZPresetsTlv,

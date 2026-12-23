@@ -165,9 +165,9 @@ func loopbackSrc() udpRoute {
 // reach the handlers as the former session-0 datagrams did.
 const paseTestSessionID datatype.SessionID = 0x0F0F
 
-// paseTestLookup is a [SessionLookup]
-// holding one PASE session before AddNOC; peer is the peer's side of it, which seals the
-// test's requests and opens the bridge's replies.
+// paseTestLookup is a [SessionLookup] holding one PASE session before AddNOC;
+// peer is the peer's side of it, which seals the test's requests and opens the
+// bridge's replies.
 type paseTestLookup struct {
 	*OperationalSessionLookup // nil: knows no session
 

@@ -89,8 +89,8 @@ func (m *Manager) ForceUpdate(_ context.Context, p exchange.PeerAddress, t softw
 
 // closeTransfer disables the node for the "ota" scope and closes its
 // transfer (#cancelBdxTransfer, SoftwareUpdateManager.ts:1239-1250 at
-// effbe2151), outside m.mu: the
-// closed transfer reports its status back into the manager.
+// effbe2151), outside m.mu: the closed transfer reports its status back into
+// the manager.
 func (m *Manager) closeTransfer(p exchange.PeerAddress) {
 	_ = m.deps.disablePeer(p)
 }

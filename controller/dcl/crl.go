@@ -242,8 +242,7 @@ func canonicalName(name []byte) ([]string, error) {
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2240-2276).
 type crlParseResult struct {
-	// serials are the revoked serial numbers, the DER
-	// INTEGER content.
+	// serials are the revoked serial numbers, the DER INTEGER content.
 	serials serialSet
 	// issuer is the DER of the issuer Name, nil when absent.
 	issuer []byte

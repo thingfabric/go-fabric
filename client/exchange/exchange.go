@@ -806,8 +806,8 @@ const bdxProtocolID uint16 = 0x0002
 // on a BDX exchange so that the last of [MaxTransmissions] arrives before
 // connectedhomeip's OTA requestor, which gives a transfer 30 s without a
 // message, ends it: 30 s over the waits between them, less 100 ms on the
-// way. Mirrors matter.js
-// MessageExchange.ts:63-77 (BDX_MAX_RETRANSMISSION_INTERVAL).
+// way. Mirrors matter.js MessageExchange.ts:63-77
+// (BDX_MAX_RETRANSMISSION_INTERVAL).
 const bdxMaxRetransmissionInterval = 30*time.Second/(MaxTransmissions-1) - 100*time.Millisecond
 
 // sendPad is the pad of our sends: [Exchange.sendAdditionalDelay] and the

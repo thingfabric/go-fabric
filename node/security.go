@@ -55,8 +55,8 @@ type caseFabric struct {
 	// operational key of key set 0 (matter.js Fabric.destinationIdsFor,
 	// Fabric.ts:403-408 at effbe2151, `keySets.allKeysForId(0)`; chip
 	// CASESession.cpp:1009-1038 at 043d5633 tries every IPK epoch key)
-	// and addNOCIPK.
-	// identity.IPK is the current one among them (ipkCandidates).
+	// and addNOCIPK. identity.IPK is the current one among them
+	// (ipkCandidates).
 	ipks [][16]byte
 	// gen is the load that installed the identity, one more for every
 	// load ([caseIdentities.load]: AddNOC, UpdateNOC, a start); a key set

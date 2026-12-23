@@ -382,11 +382,10 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	// The cap yields to the subscriber's floor, or the granted interval would
 	// lie outside of what it asked for (Matter §8.5.3.2).
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:327-346
-	// at
-	// effbe2151 (Duration.max(minIntervalFloor, …) around the
-	// MAX_INTERVAL_PUBLISHER_LIMIT cap) and chip ReadHandler.cpp, which
-	// accepts the requested MaxInterval; such a request was refused as
-	// inverted after the clamp.
+	// at effbe2151 (Duration.max(minIntervalFloor, …) around the
+	// MAX_INTERVAL_PUBLISHER_LIMIT cap) and chip ReadHandler.cpp, which accepts
+	// the requested MaxInterval; such a request was refused as inverted after
+	// the clamp.
 	maxCeil := max(min(req.MaxIntervalCeiling, m.cfg.MaxIntervalCeilingSeconds), req.MinIntervalFloor)
 	// Never below matter.js's minimum interval of 2 s, whatever the
 	// subscriber's ceiling: matter.js

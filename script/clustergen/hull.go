@@ -46,9 +46,8 @@ import (
 //
 // Server.Handle<Command> registers a typed handler for a request command.
 // Mirrors matter.js packages/node/src/devices/on-off-light.ts:48-100 at
-// effbe2151
-// (OnOffServer and the other requirement behaviors a device type names,
-// which an application extends to override a command method with the
+// effbe2151 (OnOffServer and the other requirement behaviors a device type
+// names, which an application extends to override a command method with the
 // command's typed request and response).
 
 // hullField is one attribute field of State and Patch.

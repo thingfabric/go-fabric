@@ -119,8 +119,7 @@ type QueryImageScript struct {
 
 // ApplyUpdateScript is a scripted answer to one ApplyUpdateRequest —
 // matter.js OtaScriptedApplyAnswer (controller-adapter.ts:597-610 at
-// effbe2151). Each
-// action reaches the requestor the way matter.js routes it
+// effbe2151). Each action reaches the requestor the way matter.js routes it
 // (InProcessControllerAdapter.ts:751-803 at effbe2151):
 //
 //   - AwaitNextAction is stated directly, with DelayedActionTime (0 when

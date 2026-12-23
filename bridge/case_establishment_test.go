@@ -162,8 +162,8 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // the session is closed by entry through the host's hook, not left to the
 // idle reaper (a host without the hook installs established: no deadline).
 // Another message than a StatusReport on the exchange fails it at once; so
-// does the Sigma2_Resume's give-up.
-// matter.js packages/protocol/src/session/case/CaseServer.ts:213-219,
+// does the Sigma2_Resume's give-up. matter.js
+// packages/protocol/src/session/case/CaseServer.ts:213-219,
 // MessageExchange.ts:894-917, SecureChannelMessenger.ts:94-98 at effbe2151.
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()

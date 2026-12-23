@@ -55,8 +55,7 @@ type scRouter struct {
 	// commissioner cannot lock pairing out for the whole window.
 	// Mirrors matter.js PaseServer.ts:82-93 onNewExchange (ignore a new
 	// exchange while a PASE session, the pairing timer or a pairing
-	// messenger is there) + :129 the 60 s
-	// pairing timer.
+	// messenger is there) + :129 the 60 s pairing timer.
 	paseInFlight      HandshakeKey
 	paseInFlightSince time.Time
 	// paseClaimID numbers the claims: a step ends the claim it began under,
@@ -149,11 +148,10 @@ func (r *scRouter) hasStandingPase() bool {
 }
 
 // attachPase installs p as the PASE acceptor (nil: none), standing or the
-// commissioning window's, and frees the
-// single-active-PASE claim ([Bridge.AttachPaseHandlerProvider]), which ends
-// the handshake that held it, its messages in their handlers included. It
-// returns that handshake, if there was one, and its span, for the caller to
-// end.
+// commissioning window's, and frees the single-active-PASE claim
+// ([Bridge.AttachPaseHandlerProvider]), which ends the handshake that held it,
+// its messages in their handlers included. It returns that handshake, if there
+// was one, and its span, for the caller to end.
 func (r *scRouter) attachPase(p PaseHandlerProvider, standing bool) (ended HandshakeKey, held bool, _ *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -610,8 +608,7 @@ func (r *scRouter) markSigma1(key HandshakeKey, hash [32]byte) (replay, overReco
 // record it replaces is returned (replaced) for the caller to end; a wait for
 // the initiator's Success goes over with it, since the one of the handshake
 // before ended when this Sigma1 came ([Bridge.dispatchSecureChannel]) and what
-// waits is this one's. Reports
-// whether a record holds the handshake.
+// waits is this one's. Reports whether a record holds the handshake.
 func (r *scRouter) beganHandshake(h scHost, key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool, d time.Duration, t *handshakeTrace) (held bool, replaced *handshakeTrace) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -665,8 +662,7 @@ func (r *scRouter) evictPast(limit int, except HandshakeKey) (evicted []Handshak
 // sigma3Handled records a Sigma3's outcome on key's record
 // ([Bridge.sigma3Handled]) and returns what the record held when the
 // outcome ended the handshake — the span of one established, all of one that
-// failed — for the caller to
-// end; a completed record holds no span.
+// failed — for the caller to end; a completed record holds no span.
 func (r *scRouter) sigma3Handled(h scHost, key HandshakeKey, outcome stepOutcome) endedSigma1 {
 	r.mu.Lock()
 	defer r.mu.Unlock()

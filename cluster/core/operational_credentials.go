@@ -217,11 +217,11 @@ type OperationalCredentials struct {
 // RemoveFabric — the wire command, a host's revoke, a factory reset — has
 // dropped the fabric from persistent storage, and after an expired
 // fail-safe reverted a fabric AddNOC installed (Core §11.10.7.2 step 7: as
-// a RemoveFabric would leave the node). The daemon
-// uses it to evict every operational session, every active subscription
-// and every resumption record bound to the gone fabric — without the
-// eviction stale state survives the fabric's death and a later pairing collides
-// on session-id 1 with `aesccm: authentication failed`.
+// a RemoveFabric would leave the node). The daemon uses it to evict every
+// operational session, every active subscription and every resumption record
+// bound to the gone fabric — without the eviction stale state survives the
+// fabric's death and a later pairing collides on session-id 1 with `aesccm:
+// authentication failed`.
 //
 // The callbacks run inline on the removing goroutine, without the
 // server's locks, in registration order; a callback that panics is logged
@@ -1062,15 +1062,15 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 		f := &added[i]
 		// The rollback of an AddNOC is a fabric removal: Core
 		// §11.10.7.2 step 7 has it leave the node as a RemoveFabric would,
-		// which matter.js reaches by deleting the
-		// fabric (packages/protocol/src/common/FailsafeContext.ts:rollback
-		// → #associatedFabric.delete(), whose FabricManager deleting/deleted
-		// events fan out to every fabric-scoped holder, the group state
-		// among them). So the same consequences run as for the wire
-		// RemoveFabric: this cluster's own (NotifyFabricRemoved) and the
-		// host's fan-out (the OnFabricRemoved hook — sessions,
-		// subscriptions and, through Bridge.EmitFabricRemoved, the
-		// fabric's group keys, group table and multicast memberships).
+		// which matter.js reaches by deleting the fabric
+		// (packages/protocol/src/common/FailsafeContext.ts:rollback →
+		// #associatedFabric.delete(), whose FabricManager deleting/deleted
+		// events fan out to every fabric-scoped holder, the group state among
+		// them). So the same consequences run as for the wire RemoveFabric:
+		// this cluster's own (NotifyFabricRemoved) and the host's fan-out (the
+		// OnFabricRemoved hook — sessions, subscriptions and, through
+		// Bridge.EmitFabricRemoved, the fabric's group keys, group table and
+		// multicast memberships).
 		o.notifyFabricRemoved(f.FabricIndex)
 		o.notifyChanged(ctx)
 		o.deliverOwedFabricEvent(ctx, store.FabricPendingAdd, f.FabricIndex, func(ctx context.Context) {
@@ -1859,9 +1859,9 @@ func (o *OperationalCredentials) handleCSRRequest(ctx context.Context, fields an
 	// once per context) and :180-189 (createCertificateSigningRequest over
 	// the builder's pair, :185). connectedhomeip draws a new pair on every
 	// CSRRequest (NewOpKeypairForFabric, crypto/OperationalKeystore.h:65, which replaces the
-	// one pending for the fabric); a
-	// request for another target — the fabric an UpdateNOC replaces the
-	// key of, or the fabric an AddNOC installs — draws one here too.
+	// one pending for the fabric); a request for another target — the fabric an
+	// UpdateNOC replaces the key of, or the fabric an AddNOC installs — draws
+	// one here too.
 	csr, err := o.failSafeCSR(ctx, req.IsForUpdateNOC)
 	if err != nil {
 		o.nocMu.Unlock()
@@ -2126,10 +2126,9 @@ func (o *OperationalCredentials) validateAddNOC(ctx context.Context, req addNOCR
 	// NOCResponse.StatusCode (in-band) per Matter §11.18.6.7.
 	//
 	// An administrator may invoke AddNOC over an existing CASE session.
-	// matter.js makes no PASE-only check on AddNOC —
-	// the only session-related guard would be `csrSessionId !==
-	// session.id` (MissingCsr), which the pendingKey == nil
-	// branch covers below.
+	// matter.js makes no PASE-only check on AddNOC — the only session-related
+	// guard would be `csrSessionId !== session.id` (MissingCsr), which the
+	// pendingKey == nil branch covers below.
 	// Enforce CSR session-ID binding per Matter §11.18.6.8 — reject
 	// AddNOC from a session that did not issue the pending CSRRequest.
 	// Mirrors matter.js OperationalCredentialsServer.ts:241-246 at effbe2151:
@@ -2352,9 +2351,9 @@ func (o *OperationalCredentials) stageAddNOC(ctx context.Context, req addNOCRequ
 	// matter.js effbe2151 keeps the IPK on the fabric (FailsafeContext.ts:257,
 	// setIdentityProtectionKey) and no key set 0 in its GroupKeyManagement
 	// state (GroupKeyManagementServer.ts:781-785; keySetReadAllIndices
-	// prepends 0, :600);
-	// we match the chip behaviour to populate the GroupKeyManagement table so
-	// KeySetReadAllIndices correctly advertises the IPK slot.
+	// prepends 0, :600); we match the chip behaviour to populate the
+	// GroupKeyManagement table so KeySetReadAllIndices correctly advertises the
+	// IPK slot.
 	ipkRec := store.GroupKeySet{
 		FabricIndex:    idx,
 		GroupKeySetID:  0, // kIdentityProtectionKeySetId

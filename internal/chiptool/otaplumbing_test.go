@@ -172,11 +172,11 @@ func otaDownloadLinkCommand(work string) []string {
 // its store, in that order. The case starts the provider as its own child
 // (support_modules/su_support.py:238-299 at 043d5633, start_provider →
 // OTAProviderSubprocess) and stops it in its teardown; a case the runner
-// kills never gets there, and killing
-// `docker exec` does not reach the processes inside the container (the
-// same reason runYamlCase pkills the chip-tool server). The provider left
-// behind by TC-SU-2.2 would hold UDP 5541 and the store, which every SU
-// case's provider uses (TC_SU_2_2.py:316, :345, TC_SU_2_4.py:108-109).
+// kills never gets there, and killing `docker exec` does not reach the
+// processes inside the container (the same reason runYamlCase pkills the
+// chip-tool server). The provider left behind by TC-SU-2.2 would hold UDP 5541
+// and the store, which every SU case's provider uses (TC_SU_2_2.py:316, :345,
+// TC_SU_2_4.py:108-109).
 //
 // The store goes after the process is gone, not before: TC-SU-2.2's own
 // teardown removes the store first and terminates the provider second

@@ -36,14 +36,13 @@ const citecheckDriftRatchet = 124
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
 // (`at <sha>`, a sha opening or closing a parenthesis, "matter.js <sha>",
-// "pin <sha>", "HEAD <sha>"), so they are
-// measured there and not at the pin. The committed summary.md carries the
-// count and the rows per commit; exact in both directions, as
-// citecheckDriftRatchet: a new off-pin citation needs its justification in
-// the commit that raises it, and a citation re-read and re-labelled at the
-// pin lowers it in the same commit. The goal is 0. File-only mentions,
-// bare line parts and chip citations at a commit other than the harness
-// commit are counted in summary.md beside it, not held.
+// "pin <sha>", "HEAD <sha>"), so they are measured there and not at the pin.
+// The committed summary.md carries the count and the rows per commit; exact in
+// both directions, as citecheckDriftRatchet: a new off-pin citation needs its
+// justification in the commit that raises it, and a citation re-read and
+// re-labelled at the pin lowers it in the same commit. The goal is 0. File-only
+// mentions, bare line parts and chip citations at a commit other than the
+// harness commit are counted in summary.md beside it, not held.
 //
 // What stays off the pin says where a test port was taken from, compares
 // commits, or waits for a change of the code.
@@ -883,9 +882,8 @@ func TestCitecheckChipOnRatchet(t *testing.T) {
 // file.
 //
 // 5080 at the first measurement: 4955 without a file, 30 with an unknown or
-// ambiguous one, 95 beyond its end.
-// 5090 after -moves: parts read at the harness commit for the first time.
-// 0 after the last were given their file.
+// ambiguous one, 95 beyond its end. 5090 after -moves: parts read at the
+// harness commit for the first time. 0 after the last were given their file.
 const citecheckBareRatchet = 0
 
 func TestCitecheckBareOnRatchet(t *testing.T) {

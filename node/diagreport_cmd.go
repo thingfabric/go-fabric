@@ -156,9 +156,8 @@ func newCmdRecorder(n *Node, keep *diagrecord.Keeper) *cmdRecorder {
 // active interval; the budget takes its ack leg at this node's advertised
 // idle interval (on an exchange's first message chip uses the active one
 // only while the node was active within the threshold,
-// ReliableMessageProtocolConfig.cpp:145-152) and its
-// receipt leg at the active interval the controller stated for the
-// session.
+// ReliableMessageProtocolConfig.cpp:145-152) and its receipt leg at the active
+// interval the controller stated for the session.
 func mrpRound(base time.Duration) time.Duration {
 	var d time.Duration
 	for i := 0; i <= mrp.MaxRetransmissions; i++ {
@@ -188,9 +187,8 @@ func (rec *cmdRecorder) idleInterval() time.Duration {
 // Session.cpp:68-80 at 043d5633); the ack leg at this node's advertised
 // idle interval (on an exchange's first message chip uses the active one
 // only while the node was active within the threshold,
-// ReliableMessageProtocolConfig.cpp:145-152) and the
-// receipt leg at peerActive, the active interval the controller stated
-// for the session.
+// ReliableMessageProtocolConfig.cpp:145-152) and the receipt leg at peerActive,
+// the active interval the controller stated for the session.
 func (rec *cmdRecorder) budget(peerActive time.Duration) time.Duration {
 	return mrpRound(rec.idleInterval()) + cmdProcessing + mrpRound(peerActive)
 }

@@ -23,8 +23,7 @@ import (
 
 // TestParityMatterJS_LocalizationConfiguration: SupportedLocales defaults
 // to [ActiveLocale] (matter.js LocalizationConfigurationServer.ts:17-21
-// at effbe2151);
-// a written ActiveLocale outside it is CONSTRAINT_ERROR ("in
+// at effbe2151); a written ActiveLocale outside it is CONSTRAINT_ERROR ("in
 // supportedLocales"; chip LocalizationConfigurationCluster.cpp:125-128).
 func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	t.Parallel()

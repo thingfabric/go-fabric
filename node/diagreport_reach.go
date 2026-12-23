@@ -391,9 +391,8 @@ func (rec *reachRecorder) subscriptionLocked(e pairsignal.Event) {
 // else the fabric's teardown, else its session's close — or, for one closed
 // for good, this device's eviction at the fabric's subscription limit: the
 // subscriber's replacement and every reporter's reason arrive before the close
-// ([pairsignal.SubscriptionEnding]). Then, when it
-// was the fabric's last and the controller went quiet, the offline check
-// is armed.
+// ([pairsignal.SubscriptionEnding]). Then, when it was the fabric's last and
+// the controller went quiet, the offline check is armed.
 func (rec *reachRecorder) subscriptionEndedLocked(e pairsignal.Event) {
 	s := rec.subs[e.SubscriptionID]
 	if s == nil {

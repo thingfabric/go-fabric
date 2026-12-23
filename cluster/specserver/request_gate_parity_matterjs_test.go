@@ -71,9 +71,8 @@ func errorClass(err error) string {
 // collector records the errors of every field, a field's conformance
 // error and its value's alike
 // (packages/node/src/behavior/state/validation/location.ts:64-80,
-// conformance.ts:44-56 at effbe2151), while the
-// public check stops at the first, as the validator throws it without a
-// collector.
+// conformance.ts:44-56 at effbe2151), while the public check stops at the
+// first, as the validator throws it without a collector.
 func TestValueValidatorErrorCollectorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	inst := mustInstance(t, collectorCluster(), 0)

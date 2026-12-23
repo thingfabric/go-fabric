@@ -28,8 +28,8 @@ import (
 // StartRecorder records one start of a role, or a self-test, into a
 // [diagreport.KindStartup] report: the steps with their outcome and
 // duration, the log of the start at debug level, and what the log says of
-// the DNS-SD responder's sockets, joins and publication
-// (the module's start signals). Both roles share it.
+// the DNS-SD responder's sockets, joins and publication (the module's start
+// signals). Both roles share it.
 type StartRecorder struct {
 	hub  *Hub
 	role diagreport.Role

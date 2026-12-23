@@ -781,10 +781,9 @@ func testPake1(t *testing.T) []byte {
 
 // TestPaseAdapter_ClosesTheVerifiersItDrops: the adapter closes each
 // verifier its factory made when the handshake ends — after a confirmed
-// Pake3 and after a refused message — so Ke
-// and the handshake's secrets are overwritten (spake2.Verifier.Close)
-// rather than left to the collector. The callback still receives the
-// shared secret: it is a copy.
+// Pake3 and after a refused message — so Ke and the handshake's secrets are
+// overwritten (spake2.Verifier.Close) rather than left to the collector. The
+// callback still receives the shared secret: it is a copy.
 func TestPaseAdapter_ClosesTheVerifiersItDrops(t *testing.T) {
 	t.Parallel()
 	observe := func(a *PaseAdapter) (made *[]*spake2.Verifier) {

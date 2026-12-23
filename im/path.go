@@ -89,6 +89,7 @@ func (p ConcreteAttributePath) IsWildcardAttribute() bool { return !p.HasAttribu
 // reads any width that fits (src/lib/core/TLVReader.cpp:219-262 at 043d5633),
 // and in this project's pairing runs Apple Home read 35 reports whose paths
 // rode as TypeUnsignedInt1 (no log of them is in the repository). The strict-
+// width treatment is reserved for the AttributeData fields
 // `DataVersion` (Matter §10.6.4.1 TlvUInt32) and the ReportData
 // `SubscriptionId` (§10.6.4.1 TlvUInt32) — see read.go for those.
 func (p ConcreteAttributePath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {

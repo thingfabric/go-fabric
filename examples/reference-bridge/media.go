@@ -542,8 +542,8 @@ func (tvLauncher) LaunchURL(_ context.Context, _ *launchdef.State, req launchdef
 // AppNotAvailable (:256-267, :350-361, :439-450), the app's status moved
 // (ActiveVisibleFocus on launch through the platform's current app :269,
 // Stopped on stop :366, ActiveHidden on hide :452 — in chip only while it
-// is the current app), the launcher manager's response
-// with data "data" (ApplicationLauncherManager.cpp:37-74).
+// is the current app), the launcher manager's response with data "data"
+// (ApplicationLauncherManager.cpp:37-74).
 type tvPlatform struct{ media *demoMedia }
 
 func (p *tvPlatform) known(a *launcherdef.ApplicationStruct) bool {

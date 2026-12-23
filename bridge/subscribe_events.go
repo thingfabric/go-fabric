@@ -158,9 +158,8 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // In addition to the live subscription fan-out, EmitEvent appends
 // the event to the bridge's persistent [im.EventLog] so controllers
 // that send a ReadRequest with EventRequests (e.g. chip-tool's
-// `read-event-by-id`) can retrieve
-// historical events: the node buffers them whether or not a
-// subscription is live (Matter §7.14.2).
+// `read-event-by-id`) can retrieve historical events: the node buffers them
+// whether or not a subscription is live (Matter §7.14.2).
 //
 // `endpoint` is the Matter endpoint ID hosting the cluster
 // (assigned by the topology assembler). `cluster` is the cluster

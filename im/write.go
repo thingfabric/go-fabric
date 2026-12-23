@@ -544,9 +544,8 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// cluster exposes, AccessControl.ACL included. matter.js refuses
 	// such a path with a StatusResponse of INVALID_ACTION for the whole
 	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292,
-	// :318-319 at effbe2151); this
-	// side answers the path alone and goes on — an open finding
-	// (notes/parity/matter_behaviour_findings.md).
+	// :318-319 at effbe2151); this side answers the path alone and goes on — an
+	// open finding (notes/parity/matter_behaviour_findings.md).
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
 		return h.answer(w.Path, contract.StatusInvalidAction, pairsignal.OriginMessage)
 	}

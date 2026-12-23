@@ -21,8 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestWriteParity_Handler_TimedRequestMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1068 (TestWriteHandler).
+// TestWriteParity_Handler_TimedRequestMismatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1068 (TestWriteHandler).
 //
 // chip invariant: if the WriteRequestMessage's TimedRequest flag differs
 // from the handler's transactionIsTimed gate, the response must be
@@ -65,8 +65,8 @@ func TestWriteParity_Handler_TimedRequestMismatch(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_Success mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1551
+// TestWriteParity_Handler_Success mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1551
 // (TestWriteRoundtripWithClusterObjects) — the "success" path.
 //
 // Invariant: a well-formed WriteRequest with matching timed flags
@@ -96,8 +96,8 @@ func TestWriteParity_Handler_Success(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_VersionMatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1644
+// TestWriteParity_Handler_VersionMatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1644
 // (TestWriteRoundtripWithClusterObjectsVersionMatch).
 //
 // Invariant: a write that carries the cluster's own DataVersion succeeds
@@ -132,8 +132,8 @@ func TestWriteParity_Handler_VersionMatch(t *testing.T) {
 	}
 }
 
-// TestWriteParity_Handler_VersionMismatch mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:1689
+// TestWriteParity_Handler_VersionMismatch mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:1689
 // (TestWriteRoundtripWithClusterObjectsVersionMismatch).
 //
 // Invariant: a write that carries a DataVersion other than the cluster's
@@ -272,8 +272,8 @@ func TestWriteParity_InvalidMessage_EmptyWriteRequest(t *testing.T) {
 	}
 }
 
-// TestWriteParity_InvalidMessage_MalformedTLV mirrors
-// chip src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
+// TestWriteParity_InvalidMessage_MalformedTLV mirrors chip
+// src/app/tests/TestWriteInteraction.cpp:2129 (TestWriteInvalidMessage1).
 //
 // Invariant: a buffer that is not a valid IM WriteRequestMessage TLV
 // structure returns an error from the decoder; the caller must not

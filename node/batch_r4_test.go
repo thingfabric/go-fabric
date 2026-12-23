@@ -28,8 +28,8 @@ type valueEndpoint struct {
 func (v valueEndpoint) Spec() endpoint.Spec { return v.s }
 
 // ifaceEndpoint is a host Endpoint whose type is comparable (its Spec is
-// held by pointer) but whose
-// value is not when meta holds a slice: == on two of them panics.
+// held by pointer) but whose value is not when meta holds a slice: == on two of
+// them panics.
 type ifaceEndpoint struct {
 	s    *endpoint.Spec
 	meta any

@@ -105,8 +105,8 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 }
 
 // peerSchedule is the peer's MRP schedule the session lookup states for
-// sessionID; the zero schedule and ok false
-// when it states none, or one without its intervals.
+// sessionID; the zero schedule and ok false when it states none, or one without
+// its intervals.
 func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool) {
 	b.mu.RLock()
 	sessions := b.sessions

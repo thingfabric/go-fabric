@@ -28,14 +28,13 @@ import (
 
 // defaultHostName is the SRV target host name when none is configured: the MAC
 // address [hostNameChooser] settles on, as 12 uppercase hex digits, followed
-// by "0000" — matter.js
-// hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the MAC without
-// colons, upper case, and "0000"), which satisfies the Matter host-name
-// rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters derived
-// from the MAC). Without a hardware address the name is the same 16-digit
-// shape, derived from the OS host name so it is stable across restarts. It
-// is the same on every platform and asks no resolver: the Build* helpers
-// put it in and mark the Service ([Service] hostNameDefaulted).
+// by "0000" — matter.js hostnameForMac (MdnsServer.ts:620-622 at effbe2151: the
+// MAC without colons, upper case, and "0000"), which satisfies the Matter
+// host-name rule TC-SC-4.3 checks (12 or 16 uppercase hexadecimal characters
+// derived from the MAC). Without a hardware address the name is the same
+// 16-digit shape, derived from the OS host name so it is stable across
+// restarts. It is the same on every platform and asks no resolver: the Build*
+// helpers put it in and mark the Service ([Service] hostNameDefaulted).
 //
 // On macOS the [Responder] takes the verdict on the OS host name for a
 // Service so marked, at Publish and again on every interface change
@@ -527,9 +526,8 @@ func BuildOperationalService(cfg OperationalServiceConfig) Service {
 	}
 	// Matter §4.3.4: SII (SessionIdleInterval) and SAI
 	// (SessionActiveInterval) are the MRP retransmission tuning hints.
-	// The keys are
-	// written at their defaults too, where matter.js leaves them out
-	// (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
+	// The keys are written at their defaults too, where matter.js leaves them
+	// out (notes/parity/by_design.md BD-mDNS-SAT-AlwaysEmitted).
 	txt := intervalTXT(cfg.Logger, cfg.SessionIdleInterval, cfg.SessionActiveInterval, cfg.SessionActiveThreshold)
 	if cfg.OmitSessionIdleInterval {
 		txt = txt[1:]
@@ -603,16 +601,15 @@ type CommissionableServiceConfig struct {
 	// RotatingID is the optional Rotating Device Identifier (Matter
 	// §4.3.1.6 `RI` TXT key). When non-empty, emitted verbatim so
 	// controllers that use the rotating ID for "already added?"
-	// checks can correlate devices.
-	// chip Advertiser_ImplMinimalMdns.cpp:890-892 at 043d5633 emits RI only
-	// when the platform supplies it; go-fabric does the same. matter.js
-	// emits none (CommissionableMdnsAdvertisement.ts:85-97 at effbe2151); it
-	// has the field for a discovered device (Scanner.ts:47).
+	// checks can correlate devices. chip Advertiser_ImplMinimalMdns.cpp:890-892
+	// at 043d5633 emits RI only when the platform supplies it; go-fabric does
+	// the same. matter.js emits none (CommissionableMdnsAdvertisement.ts:85-97
+	// at effbe2151); it has the field for a discovered device (Scanner.ts:47).
 	RotatingID string
 	// ICD, when non-nil, emits the `ICD` TXT key with the given
-	// operating-mode value per Matter §4.3.1.6.
-	// matter.js MdnsAdvertisement.ts:217-219 at effbe2151; chip
-	// TxtFields.cpp:311-312 at 043d5633.
+	// operating-mode value per Matter §4.3.1.6. matter.js
+	// MdnsAdvertisement.ts:217-219 at effbe2151; chip TxtFields.cpp:311-312 at
+	// 043d5633.
 	ICD *uint8
 	// Port is the commissioning listener UDP port (typically 5540).
 	Port uint16
@@ -849,8 +846,7 @@ func BuildCommissionableService(cfg CommissionableServiceConfig) Service {
 	// RI (Rotating Device Identifier) per Matter §4.3.1.10 — emitted only
 	// when the platform supplies it, as chip does
 	// (Advertiser_ImplMinimalMdns.cpp:890-892 at 043d5633). Absent on a
-	// non-RI bridge; present once a rotating
-	// ID generator is wired.
+	// non-RI bridge; present once a rotating ID generator is wired.
 	if cfg.RotatingID != "" {
 		txt = append(txt, TXTRecord{Key: "RI", Value: cfg.RotatingID})
 	}

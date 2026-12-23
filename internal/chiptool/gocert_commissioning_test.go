@@ -234,8 +234,7 @@ type cadminWindow struct {
 // at effbe2151): the open window is found by its discriminator, under an
 // instance name the daemon logged. The window keeps the check, without which a
 // later absence proves nothing. matter.js scopes to the instances named from
-// the
-// mark on; the daemon's log is read from its start
+// the mark on; the daemon's log is read from its start
 // (commissionableInstances), which names the same device's instances only.
 func checkWindowAdvertised(th *goTH, w *cadminWindow, timeout time.Duration) error {
 	_, control, err := th.commissionablePresent(w.discriminator, th.dut.info.port, commissionableInstances(th, th.dut), timeout)

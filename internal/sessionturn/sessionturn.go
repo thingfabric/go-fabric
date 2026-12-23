@@ -4,10 +4,9 @@
 // Package sessionturn carries the turn of a session's message through the
 // context its handler runs under: of a session's messages the bridge handles
 // one after the other (bridge/session_order.go), and a handler that waits for
-// something other than the session's next
-// message — the peer's answer on the same session, a held WebRTC signal
-// — hands the turn on first, so the message it waits for is not queued behind
-// it.
+// something other than the session's next message — the peer's answer on the
+// same session, a held WebRTC signal — hands the turn on first, so the message
+// it waits for is not queued behind it.
 //
 // The package is a leaf both sides import: bridge puts the release into
 // the dispatch context ([With]), a server's handler releases it ([Leave]).

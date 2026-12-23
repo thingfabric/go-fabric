@@ -215,15 +215,13 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// to rebuild HAP services") (docs/matter-ecosystem-observations.md;
 	// notes/parity/by_design.md,
 	// BD-Matter-Bridge-IdentifyOnEveryBridgedEndpoint). This departs from the
-	// device types
-	// that do not mandate Identify — ElectricalSensor (0x0510),
-	// PowerSource (0x0011) — whose endpoint then serves a cluster the
-	// device type does not list; a part mounts it only where its device
-	// type mandates it (partClusterServers). The departure is deliberate
-	// and recorded in notes/parity/by_design.md. Mounting Identify here, in
-	// front of the source / measurement clusters, keeps it discoverable at the
-	// lowest cluster ID and ensures the ServerList builder picks it up
-	// automatically.
+	// device types that do not mandate Identify — ElectricalSensor (0x0510),
+	// PowerSource (0x0011) — whose endpoint then serves a cluster the device
+	// type does not list; a part mounts it only where its device type mandates
+	// it (partClusterServers). The departure is deliberate and recorded in
+	// notes/parity/by_design.md. Mounting Identify here, in front of the source
+	// / measurement clusters, keeps it discoverable at the lowest cluster ID
+	// and ensures the ServerList builder picks it up automatically.
 	//
 	// The instance comes from the endpoint, not from this call: Identify
 	// is the one bridged cluster server that owns mutable state

@@ -54,9 +54,8 @@ type exception struct {
 
 // exceptions are the probes outside the two idioms that may stay, keyed
 // "path: function", with their count and the reason they may. The list
-// may only shrink. Empty: each of the ten
-// probes the guard found when it was built (2026-12-09) became a named
-// capability or a method of its port.
+// may only shrink. Empty: each of the ten probes the guard found when it was
+// built (2026-12-09) became a named capability or a method of its port.
 var exceptions = map[string]exception{}
 
 // sites are probes keyed "path: function", counted.

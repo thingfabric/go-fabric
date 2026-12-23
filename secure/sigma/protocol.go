@@ -208,8 +208,7 @@ type Established struct {
 	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
-	// under; IdentityOK is false when the
-	// responder held none.
+	// under; IdentityOK is false when the responder held none.
 	FabricIndex datatype.FabricIndex
 	LocalNodeID datatype.NodeID
 	IdentityOK  bool
@@ -498,15 +497,14 @@ func (r *Responder) SessionParameters() *sessionparams.Parameters {
 // payload authentication failed`), and the public Matter.framework reports
 // `still not subscribed, marking the device as unreachable`
 // (src/darwin/Framework/CHIP/MTRDevice_Concrete.mm:2064 at 043d5633). The cache
-// holds while the handshake is in
-// progress ([Responder.processSigma1Locked]) and is this module's own:
-// matter.js's CASE server keeps no Sigma2 to send again
-// (packages/protocol/src/session/case/CaseServer.ts:104-143 at
+// holds while the handshake is in progress ([Responder.processSigma1Locked])
+// and is this module's own: matter.js's CASE server keeps no Sigma2 to send
+// again (packages/protocol/src/session/case/CaseServer.ts:104-143 at
 // effbe2151); its exchange layer acknowledges a duplicate
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
-// retransmission it sends in the acknowledgement's place is for BDX
-// alone, :593-596), and answers a message whose id the pending reply
-// acknowledges with that reply again (:525-533).
+// retransmission it sends in the acknowledgement's place is for BDX alone,
+// :593-596), and answers a message whose id the pending reply acknowledges with
+// that reply again (:525-533).
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts::#resume.
 func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, error) {
@@ -867,19 +865,18 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// Multi-fabric identity resolution. Two fabrics can be live at once — Apple
 	// adds a management fabric beside the user's (matter.js
 	// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-38 at
-	// effbe2151); Sigma1's DestinationID =
-	// HMAC(opIPK, random||rootPub||fabricID||nodeID) tells us which
-	// fabric the initiator is addressing. The daemon-side resolver
-	// iterates every persisted fabric, computes the candidate
-	// destinationID, and returns the matching identity. A miss is a
-	// refusal: the initiator addressed a fabric this node does not
-	// hold, so no Sigma2 it could decrypt exists, and answering one
-	// under the constructor-time identity costs a full ECDH/ECDSA/AES
-	// round per datagram for a reply the peer only ever fails to open.
-	// Mirrors matter.js CaseServer.ts:246 (findFabricFromDestinationId
-	// throws before any key generation) and :90-92 (StatusReport
-	// NoSharedTrustRoots). A responder without a resolver keeps its
-	// single constructor-time identity (single-fabric / test path).
+	// effbe2151); Sigma1's DestinationID = HMAC(opIPK,
+	// random||rootPub||fabricID||nodeID) tells us which fabric the initiator is
+	// addressing. The daemon-side resolver iterates every persisted fabric,
+	// computes the candidate destinationID, and returns the matching identity.
+	// A miss is a refusal: the initiator addressed a fabric this node does not
+	// hold, so no Sigma2 it could decrypt exists, and answering one under the
+	// constructor-time identity costs a full ECDH/ECDSA/AES round per datagram
+	// for a reply the peer only ever fails to open. Mirrors matter.js
+	// CaseServer.ts:246 (findFabricFromDestinationId throws before any key
+	// generation) and :90-92 (StatusReport NoSharedTrustRoots). A responder
+	// without a resolver keeps its single constructor-time identity
+	// (single-fabric / test path).
 	identity, verifier := r.identity, r.verifier
 	if r.cfg.Resolver != nil {
 		id, ver, ok := r.cfg.Resolver.ResolveSigma1Destination(sigma1.DestinationID, sigma1.InitiatorRandom)
@@ -1043,18 +1040,17 @@ func (r *Responder) establishedLocked() *Established {
 // acknowledgement of our Sigma3-Success StatusReport. A retransmit lands here
 // with `state == Finished`; refusing it ended the handshake the initiator had
 // completed, and the pairing timed out 9 s later with `HMMTRErrorDomain
-// Code=9`. A retransmit of the same
-// Sigma3 bytes is accepted and answered with [ErrSigma3Retransmitted]
-// and no session: the caller only acknowledges the message (MRP), sends
-// no reply — the StatusReport(Success) went out for the first Sigma3 and
-// is not sent again — and installs nothing. The convergence is this
-// module's own: matter.js's CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151),
-// and a retransmission meets its exchange layer, where a duplicate is
-// acknowledged (packages/protocol/src/protocol/MessageExchange.ts:514-524;
-// the retransmission sent in the acknowledgement's place is for BDX
-// alone, :593-596), and a message whose id the pending reply
-// acknowledges gets that reply again (:525-533).
+// Code=9`. A retransmit of the same Sigma3 bytes is accepted and answered with
+// [ErrSigma3Retransmitted] and no session: the caller only acknowledges the
+// message (MRP), sends no reply — the StatusReport(Success) went out for the
+// first Sigma3 and is not sent again — and installs nothing. The convergence is
+// this module's own: matter.js's CASE server reads Sigma3 once
+// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151), and a
+// retransmission meets its exchange layer, where a duplicate is acknowledged
+// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
+// retransmission sent in the acknowledgement's place is for BDX alone,
+// :593-596), and a message whose id the pending reply acknowledges gets that
+// reply again (:525-533).
 //
 // Once the handshake finished, only the bytes of the Sigma3 that finished
 // it are accepted again; any other Sigma3 — and every Sigma3 after a

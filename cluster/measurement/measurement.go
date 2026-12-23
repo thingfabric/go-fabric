@@ -177,15 +177,14 @@ const (
 // example has the same one-unit FixedMax over the safe integers of JavaScript
 // (examples/device-measuring-socket/src/MeasuredSocketDevice.ts:31-42 at
 // effbe2151). Its model constrains MinMeasuredValue / MaxMeasuredValue /
-// RangeMin / RangeMax to
-// rejected by a constraint-checking controller.
+// RangeMin / RangeMax to "-2^62 to 2^62"; math.MinInt64 / math.MaxInt64 sit
+// outside that and are rejected by a constraint-checking controller.
 const (
 	accuracyRangeMin int64 = -(1 << 62)
 	accuracyRangeMax int64 = 1 << 62
 	// accuracyFixedMax claims a one-unit (mV, mA, mW, mHz, mWh) absolute
-	// error. It is
-	// the smallest non-vacuous claim that satisfies the PercentMax/FixedMax
-	// choice group; matter.js uses the same placeholder.
+	// error. It is the smallest non-vacuous claim that satisfies the
+	// PercentMax/FixedMax choice group; matter.js uses the same placeholder.
 	accuracyFixedMax uint64 = 1
 )
 

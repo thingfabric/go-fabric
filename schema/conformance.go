@@ -102,10 +102,9 @@ type FeatureContext interface {
 // absent below — matter.js's runtime conformance compiler decides the
 // node when it compiles the schema, whose revision defaults to 1
 // (packages/node/src/behavior/state/validation/conformance-compiler.ts:251-255
-// at effbe2151). A context without a revision leaves
-// the condition conditional, as matter.js's model-level
-// computeApplicability does (packages/model/src/aspects/Conformance.ts:995-997,
-// :1005-1007 at effbe2151).
+// at effbe2151). A context without a revision leaves the condition conditional,
+// as matter.js's model-level computeApplicability does
+// (packages/model/src/aspects/Conformance.ts:995-997, :1005-1007 at effbe2151).
 type RevisionContext interface {
 	FeatureContext
 	Revision() uint16

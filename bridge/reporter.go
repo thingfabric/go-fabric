@@ -16,10 +16,9 @@ import (
 // they ride and the event-emit lock. What belongs to one subscription is its
 // [reportState]. Its fields are touched only in the files
 // TestBridgeComponentStateIsPrivate lists for it — this file and the
-// report path — and elsewhere
-// through its methods. Its locks are leaves: nothing of the Bridge and
-// no port is called while one is held, except the subscription fan-out
-// that emitMu serialises by design ([Bridge.EmitEvent]).
+// report path — and elsewhere through its methods. Its locks are leaves:
+// nothing of the Bridge and no port is called while one is held, except the
+// subscription fan-out that emitMu serialises by design ([Bridge.EmitEvent]).
 type reporter struct {
 	// exchanges finds a subscription by the exchange its last report rides.
 	exchanges reportExchanges

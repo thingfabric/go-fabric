@@ -12,12 +12,12 @@ import "fmt"
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-75
 // at effbe2151) or by a Supervision config of a command or a field
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1526 at
-// effbe2151); connectedhomeip's behaviour stands in for
-// a server matter.js does not implement. The generator writes each entry
-// into the cluster's definition (spec.Field.Relaxed, spec.Attribute.Relaxed,
-// spec.Command.Check) and drops the relaxed constraint from the generated
-// decoder; the definition keeps the model's constraint verbatim beside it.
-// An entry that names nothing of its cluster fails the generation.
+// effbe2151); connectedhomeip's behaviour stands in for a server matter.js does
+// not implement. The generator writes each entry into the cluster's definition
+// (spec.Field.Relaxed, spec.Attribute.Relaxed, spec.Command.Check) and drops
+// the relaxed constraint from the generated decoder; the definition keeps the
+// model's constraint verbatim beside it. An entry that names nothing of its
+// cluster fails the generation.
 
 // relaxKind is what an entry relaxes.
 type relaxKind uint8

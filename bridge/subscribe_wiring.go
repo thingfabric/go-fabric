@@ -28,8 +28,8 @@ import (
 // the source notifies — to the subscription manager's OnAttributeChanged
 // hook. On a value push
 // from the CCU the notifier fires, the bridge marks every
-// (endpoint, cluster, attribute) path advertised by the cluster
-// server's the description's Reportable() set dirty, and the manager's next tick
+// (endpoint, cluster, attribute) path in the Reportable set of the
+// cluster server's description dirty, and the manager's next tick
 // ships a fresh ReportData via [Bridge.reportSubscription]. Without this hop
 // the Subscribe pipeline emits only empty heartbeats and a controller keeps the
 // values of the initial ReportData.
@@ -667,10 +667,9 @@ func (b *Bridge) wireMeasurementNotifier(set *listenerSet, mgr *subscription.Man
 		// their clusters' DataVersions advance: matter.js Datasource
 		// compares the new state with the old one and broadcasts the
 		// changed properties alone (Datasource.ts:1692-1697, :1527,
-		// BehaviorBacking.ts:312 broadcastChanges). A
-		// source that notifies once per change of any of its values
-		// otherwise reported every attribute each time — FanMode on every
-		// SpeedSetting step (TC-FAN-3.2).
+		// BehaviorBacking.ts:312 broadcastChanges). A source that notifies once
+		// per change of any of its values otherwise reported every attribute
+		// each time — FanMode on every SpeedSetting step (TC-FAN-3.2).
 		changed := values.changed(direct)
 		if b.logger != nil {
 			b.logger.Debug("matter.bridge.measurement.notify",

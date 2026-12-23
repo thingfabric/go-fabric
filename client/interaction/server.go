@@ -84,14 +84,14 @@ type ServerConfig struct {
 // not serve, answered InvalidAction, the status matter.js gives a message
 // type it does not know (InteractionMessenger.ts:429-433).
 //
-// The controller role composes the
-// endpoints (a camera controller's WebRtcTransportRequestor, an OTA
-// provider), builds the server over its registry with [NewServer] and
-// installs it in place of the registry's report-only handler with
-// [Server.Register]; a camera then reaches the requestor over the
-// session the controller opened, as chip's camera-app attaches to the
-// live session its peer used last (OperationalSessionSetup.cpp:75-96
-// at 043d5633). It is safe for concurrent use.
+// The controller role composes the endpoints (a camera controller's
+// WebRtcTransportRequestor, an OTA provider), builds the server over its
+// registry with [NewServer] and installs it in place of the registry's
+// report-only handler with [Server.Register]; a camera then reaches the
+// requestor over the session the controller opened, as chip's camera-app
+// attaches to the live session its peer used last
+// (OperationalSessionSetup.cpp:75-96 at 043d5633). It is safe for concurrent
+// use.
 type Server struct {
 	cfg     ServerConfig
 	reports *Subscriptions
@@ -374,8 +374,7 @@ func requestSubject(x *exchange.Exchange) contract.Subject {
 }
 
 // requestContext is the context a served request runs under: with the role's
-// facts of the session
-// ([ServerConfig].RequestContext).
+// facts of the session ([ServerConfig].RequestContext).
 func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) context.Context {
 	if s.cfg.RequestContext != nil {
 		ctx = s.cfg.RequestContext(ctx, x.Session())

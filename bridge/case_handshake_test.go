@@ -4,11 +4,10 @@
 package bridge
 
 // End-to-end CASE handshake harness for CaseAdapter.ProcessSigma1 /
-// ProcessSigma3. Drives a real sigma.Initiator
-// against a real sigma.Responder wrapped in a CaseAdapter, asserting
-// the wire opcodes, the StatusReport success reply on Sigma3, and the
-// onEstablished-fires-exactly-once invariant against Apple-Home-style
-// Sigma3 retransmits.
+// ProcessSigma3. Drives a real sigma.Initiator against a real sigma.Responder
+// wrapped in a CaseAdapter, asserting the wire opcodes, the StatusReport
+// success reply on Sigma3, and the onEstablished-fires-exactly-once invariant
+// against Apple-Home-style Sigma3 retransmits.
 
 import (
 	"bytes"

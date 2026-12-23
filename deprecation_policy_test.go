@@ -279,8 +279,7 @@ func walkGoFiles(t *testing.T, root string, fn func(path string, src []byte)) {
 // hiddenBelow reports whether the directory path, named name, is a hidden
 // one below the walk's root: .git, .github, and .claude, whose worktrees
 // are other checkouts of the repository — read as this module's files they
-// answer for another branch. The repository's
-// walked.
+// answer for another branch. The repository's walked.
 func hiddenBelow(root, path, name string) bool {
 	return filepath.Clean(path) != filepath.Clean(root) && strings.HasPrefix(name, ".")
 }

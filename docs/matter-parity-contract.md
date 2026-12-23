@@ -7,6 +7,7 @@ first change here and treat it as binding.
 `go-fabric` implements the Matter specification (currently 1.6.1) in Go. It
 follows [matter.js](https://github.com/matter-js/matter.js) HEAD as its
 reference implementation: the behaviour is mirrored, the data model
+extracted, the tests ported, and some packages are ports of named matter.js
 files ([why go-fabric](why-go-fabric.md)). The reason is that matter.js is
 tested with Apple Home, Google Home, Alexa and other ecosystems (its
 [README](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/README.md#compatibility-with-popular-ecosystems)), and what it learned there is what this

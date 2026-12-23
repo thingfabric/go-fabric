@@ -522,10 +522,10 @@ func (c *Commissioner) giveUpPASE(ctx context.Context) func(*exchange.Session, e
 // closePASE closes the PASE session and the channel it ran over, as
 // closing a BLE session's MessageChannel closes its BLE channel
 // (matter.js packages/protocol/src/protocol/MessageChannel.ts:191-206, the
-// channel's close MessageChannel.ts:199-201). The
-// session is given up without a CloseSession on the wire, as matter.js's
-// initiateForceClose does (NodeSession.ts:450-453), so a close that fails
-// never masks the error that ended the commissioning.
+// channel's close MessageChannel.ts:199-201). The session is given up without a
+// CloseSession on the wire, as matter.js's initiateForceClose does
+// (NodeSession.ts:450-453), so a close that fails never masks the error that
+// ended the commissioning.
 // The channel is released even when ctx is done; ctx bounds only the
 // wait for its goroutines, which end with the channel's life.
 func (c *Commissioner) closePASE(ctx context.Context, s *exchange.Session, ch Channel, cause error) {

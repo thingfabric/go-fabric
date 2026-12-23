@@ -105,9 +105,9 @@ func (b *Bridge) outboundEvicted(m outboundMessage) {
 // schedule ([Bridge.peerSchedule]); without one it returns 0 and the tracker
 // falls back to the spec idle default. A responder's handshake reply on session
 // 0 does not come here: it carries the initiator's own timing
-// ([outboundMessage]); the bridge's own handshakes
-// as initiator stay on the idle default, as matter.js assumes an idle
-// peer for them (UnsecuredSession.ts:36 at effbe2151).
+// ([outboundMessage]); the bridge's own handshakes as initiator stay on the
+// idle default, as matter.js assumes an idle peer for them
+// (UnsecuredSession.ts:36 at effbe2151).
 func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID) time.Duration {
 	s, _ := b.peerSchedule(sessionID)
 	return s.BaseInterval()
@@ -309,8 +309,8 @@ func (b *Bridge) refreshAckCounter(requestHdr *message.Header, key mrp.ExchangeK
 }
 
 // takeOwedAck returns the ack counter the bridge owes on the exchange
-// key and discharges the obligation, for a message
-// that is about to piggyback it ([mrp.AckTracker.Discharge]).
+// key and discharges the obligation, for a message that is about to piggyback
+// it ([mrp.AckTracker.Discharge]).
 // The exchange's reply route goes with the obligation — it exists for
 // the pump's standalone ack and nothing is owed any more — unless a
 // newer obligation arrived in between, or an older one this one displaced

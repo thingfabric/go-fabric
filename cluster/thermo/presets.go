@@ -34,8 +34,7 @@ import (
 // #validatePresetWriteRequest (:1834-1960), #normalizePresets (:1985-2009)
 // and #validatePresetCommit (:2016-2064), handleSetActivePresetRequest /
 // setActivePresetRequest with #applyPresetSetpoints (:512-556) and the
-// Presets accessor over
-// persistedPresets (:3169-3213).
+// Presets accessor over persistedPresets (:3169-3213).
 
 // ErrPresets reports a ThermostatConfig whose presets the server refuses:
 // a NumberOfPresets or PresetTypes outside their constraints, configured
@@ -254,10 +253,10 @@ func nameJSON(n *string) string {
 // normalizePresetCommit is matter.js #normalizePresets and
 // #validatePresetCommit (ThermostatServer.ts:1985-2009, :2016-2064 at
 // effbe2151), which the stored write runs one after the other (:1774-1775):
-// it issues a handle to every preset lacking one,
-// resolves a null BuiltIn — false for a seed or a new preset, the stored
-// preset's value otherwise — and refuses the removal of a built-in preset
-// and of the active preset. presets is normalised in place.
+// it issues a handle to every preset lacking one, resolves a null BuiltIn —
+// false for a seed or a new preset, the stored preset's value otherwise — and
+// refuses the removal of a built-in preset and of the active preset. presets is
+// normalised in place.
 func normalizePresetCommit(presets, old []tdef.PresetStruct, seeding bool, active []byte) error {
 	handles := map[string]bool{}
 	for i := range presets {

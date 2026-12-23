@@ -58,9 +58,8 @@ import (
 //
 // The measurement is sufficient, not necessary: it sees no text of a file
 // left out, no shorter or reworded run, and nothing of another commit or
-// part of a source. The record names its
-// measure, so another one (names a file has in common with its source file,
-// say) stands beside it as a second key.
+// part of a source. The record names its measure, so another one (names a file
+// has in common with its source file, say) stands beside it as a second key.
 
 // runWords is the shortest carried run of a comment, shortWords the shortest
 // one counted apart, literalWords that of a string literal. A size tells the

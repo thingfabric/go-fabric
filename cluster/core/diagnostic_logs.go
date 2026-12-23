@@ -34,10 +34,9 @@ import (
 // what matter.js does not model (ADR 0021). The server is a port of
 // connectedhomeip src/app/clusters/diagnostic-logs-server/
 // DiagnosticLogsCluster.cpp and BDXDiagnosticLogsProvider.cpp at the
-// harness pin 043d5633, its statuses and limits line
-// by line. The log content comes from a [LogCollector] — chip's
-// DiagnosticLogsProviderDelegate — or from a [LogProvider], which hands
-// the whole log over as one byte slice.
+// harness pin 043d5633, its statuses and limits line by line. The log content
+// comes from a [LogCollector] — chip's DiagnosticLogsProviderDelegate — or from
+// a [LogProvider], which hands the whole log over as one byte slice.
 type DiagnosticLogs struct {
 	// collector, bdx, bootEpoch, clock, utcClock and logger are
 	// [DiagnosticLogsConfig]'s, fixed at construction; utcClock nil
