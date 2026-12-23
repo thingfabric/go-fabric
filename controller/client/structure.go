@@ -743,8 +743,8 @@ func (s *structure) visitBelowOnce(ep *Endpoint, f func(*Endpoint), seen map[*En
 	}
 }
 
-// endpointFor is the endpoint of that number, made when there is none
-// (ClientStructure.ts:1122-1148 at effbe2151).
+// endpointFor is the endpoint of that number, made when there is none.
+// #endpointFor, ClientStructure.ts:1122-1148 at effbe2151.
 func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	if ep := s.endpoints[number]; ep != nil {
 		return ep
@@ -755,8 +755,8 @@ func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	return ep
 }
 
-// clusterFor is the endpoint's cluster, made when there is none
-// (ClientStructure.ts:1150-1168 at effbe2151).
+// clusterFor is the endpoint's cluster, made when there is none. #clusterFor,
+// ClientStructure.ts:1150-1168 at effbe2151.
 func (s *structure) clusterFor(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	if c := ep.clusters[id]; c != nil {
 		return c

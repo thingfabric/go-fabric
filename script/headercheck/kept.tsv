@@ -1,4 +1,5 @@
 # path	source	source file
+controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/cluster.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/config.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts
 controller/client/conformance.go	matter.js	packages/node/src
@@ -6,6 +7,7 @@ controller/client/doc.go	matter.js	packages/node/src
 controller/client/endpoint.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/entries.go	matter.js	packages/node/src
 controller/client/event_history.go	matter.js	packages/node/src
+controller/client/export_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/fabriclist.go	matter.js	packages/node/src
 controller/client/icd.go	matter.js	packages/node/src/behavior/system/icd/IcdClient.ts
 controller/client/image_bounds.go	matter.js	packages/node/src

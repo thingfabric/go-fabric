@@ -229,9 +229,9 @@ func (r *Registry) reserveID(id string) {
 	}
 }
 
-// allocateIDLocked is the counter's next "peerN" (ClientNodeStores.ts:77-81
-// at effbe2151), past any id a node already holds or is being created with
-// (review II, R2-P1-ctl-01). The caller holds mu.
+// allocateIDLocked is the counter's next id, past any a node already holds or
+// is being created with (review II, R2-P1-ctl-01); allocateId,
+// ClientNodeStores.ts:77-81 at effbe2151. The caller holds mu.
 func (r *Registry) allocateIDLocked() string {
 	for {
 		id := idPrefix + strconv.Itoa(r.nextID)

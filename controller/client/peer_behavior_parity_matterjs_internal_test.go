@@ -140,7 +140,7 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// PeerBehaviorTest.ts:288-299: "[HoldTime & US], D" without the
+	// PeerBehaviorTest.ts:288-299. The conformance is "[HoldTime & US], D" without the
 	// Ultrasonic feature.
 	t.Run("omits an attribute the peer reports whose conformance before a trailing deprecation excludes it", func(t *testing.T) {
 		t.Parallel()
@@ -153,7 +153,7 @@ func TestPeerBehaviorDiscoveredParity(t *testing.T) {
 		}
 	})
 
-	// PeerBehaviorTest.ts:301-315: RemainingTime is "LT", mandatory with the
+	// PeerBehaviorTest.ts:301-315. RemainingTime is "LT", mandatory with the
 	// Lighting feature.
 	t.Run("keeps the conformance of a reported attribute that the peer's features make mandatory", func(t *testing.T) {
 		t.Parallel()

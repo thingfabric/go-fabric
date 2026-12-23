@@ -633,7 +633,7 @@ func TestParityMatterJS_ClientEventNotificationDelayed(t *testing.T) {
 		}
 	})
 
-	// ClientEventNotificationTest.ts:1122-1167: event 10 is of a cluster the
+	// ClientEventNotificationTest.ts:1122-1167. Event 10 is of a cluster the
 	// endpoint does not hold, event 11 of BasicInformation.
 	t.Run("emits the events of a read in the order the device sent them when an earlier one is delayed", func(t *testing.T) {
 		t.Parallel()

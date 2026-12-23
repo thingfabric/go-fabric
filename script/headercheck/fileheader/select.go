@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -172,7 +173,10 @@ func Read(root string, names []string) (*Tree, error) {
 		return nil, err
 	}
 	t := newTree(root, tests, carried)
-	if t.kept, err = ReadList(filepath.Join(root, filepath.FromSlash(KeptFile))); err != nil {
+	switch kept, err := ReadList(filepath.Join(root, filepath.FromSlash(KeptFile))); {
+	case err == nil:
+		t.kept = kept
+	case !errors.Is(err, fs.ErrNotExist): // a module without the list keeps none
 		return nil, err
 	}
 	if t.chip, err = ReadCHIPSources(root); err != nil {

@@ -548,7 +548,7 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	n.mu.Unlock()
 	n.persist.restart() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	if n.icd != nil {
-		// A start that got here reached the peer (IcdClient.ts:156-158).
+		// A started node counts as heard from (IcdClient.ts:156-158).
 		n.icd.noteActive()
 	}
 	stop := n.observePeer() //nolint:contextcheck // the observation outlives Start's ctx; Stop ends it
