@@ -12,10 +12,12 @@ import (
 	"strconv"
 	"time"
 
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	tdirdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread/otbr"
@@ -26,7 +28,10 @@ import (
 // REST API — ThreadBorderRouterManagement with PanChange and
 // ThreadNetworkDiagnostics with the packet, error, MLE and MAC counts,
 // both on the border router thread/otbr reaches, and a
-// ThreadNetworkDirectory of the networks controllers store on it. The daemon joins no Thread mesh.
+// ThreadNetworkDirectory of the networks controllers store on it. The endpoint
+// is a secondary network interface as well, with NetworkCommissioning's Thread
+// feature over the same border router (ADR 0027 decision 3). The daemon joins
+// no Thread mesh.
 // Without the flag nothing moves, so the default composition and the
 // chip-tool guard runs are unchanged.
 
@@ -42,8 +47,9 @@ const otbrRefreshInterval = 30 * time.Second
 
 // demoBorderRouter is the --otbr endpoint.
 type demoBorderRouter struct {
-	device *device.ThreadBorderRouter
-	logger *slog.Logger
+	device  *device.ThreadBorderRouter
+	netcomm *mattercore.ThreadNetworkCommissioning
+	logger  *slog.Logger
 }
 
 // parseOTBRURL is the flag's border router: an http URL, the port 8081
@@ -81,7 +87,14 @@ func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Polic
 	if err != nil {
 		return nil, err
 	}
-	d, err := device.NewThreadBorderRouter(ctx, device.Options{StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies},
+	netcomm, err := mattercore.NewThreadNetworkCommissioning(ctx, mattercore.ThreadNetworkCommissioningConfig{BorderRouter: br})
+	if err != nil {
+		return nil, fmt.Errorf("--otbr: %w", err)
+	}
+	d, err := device.NewThreadBorderRouter(ctx, device.Options{
+		StableKey: device.StringKey("otbr"), Name: "Thread Border Router", Surface: policies,
+		DeviceTypes: []datatype.DeviceTypeID{device.SecondaryNetworkInterfaceID},
+	},
 		tbrmdef.Declare{BorderRouter: br, Features: tbrmdef.FeaturePanChange},
 		tnddef.Declare{Features: threadbr.DiagnosticsFeatures},
 		// ThreadNetworkDirectory (optional on the device type) over the
@@ -89,15 +102,17 @@ func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Polic
 		// runs it against its network-manager app, whose endpoint 1 serves
 		// it beside ThreadBorderRouterManagement
 		// (network-manager-app.matter:2008, :2027 at 043d5633).
-		tdirdef.Declare{})
+		tdirdef.Declare{},
+		device.HostServer(netcomm))
 	if err != nil {
 		return nil, fmt.Errorf("--otbr: %w", err)
 	}
-	return &demoBorderRouter{device: d, logger: logger}, nil
+	return &demoBorderRouter{device: d, netcomm: netcomm, logger: logger}, nil
 }
 
 // refresh reads the border router again.
 func (b *demoBorderRouter) refresh(ctx context.Context) {
+	b.netcomm.Refresh(ctx)
 	type refresher interface{ Refresh(context.Context) error }
 	for _, srv := range []any{b.device.ThreadBorderRouterManagement().Underlying(), b.device.ThreadNetworkDiagnostics().Underlying()} {
 		r, ok := srv.(refresher)

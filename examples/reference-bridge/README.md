@@ -131,6 +131,11 @@ come out of an empty store; nothing reads them back as constants.
 Two flags let a test make the devices do what a controller cannot ask for —
 the same two mechanisms CHIP's own example apps take (`control.go`):
 
+- `--th-observe <file>` appends the commands GeneralCommissioning and
+  OperationalCredentials serve, with their fields as TLV, one JSON object per
+  line: what a certification case reads to prove the controller that
+  commissioned the daemon. The fields include the fabric's identity protection
+  key, so the file is readable by its owner only.
 - `--app-pipe <path>` creates a named pipe that takes one JSON command per
   line, in CHIP's shape: `{"Name": "SimulateLongPress", ...}`,
   `SetBooleanState`, `SetOccupancy`, `OperationalStateChange`,
