@@ -512,7 +512,9 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	noted := rec.leaving
 	kept := func(err error) error {
 		// Also when ctx is what ended the attempt.
-		if perr := n.updateRecord(context.WithoutCancel(ctx), func(rec *Record) { rec.leaving = noted }); perr != nil {
+		bound, cancel := n.storeBound(ctx)
+		defer cancel()
+		if perr := n.updateRecord(bound, func(rec *Record) { rec.leaving = noted }); perr != nil {
 			return errors.Join(err, perr)
 		}
 		return err

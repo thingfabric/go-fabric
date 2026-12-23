@@ -598,19 +598,13 @@ func (r *Registry) deleteNode(ctx context.Context, n *Node, addr *PeerAddress) (
 	return r.drop(n), nil
 }
 
-// deletePeer deletes the protocol peer of addr, which n had, unless a node
-// created for the address since ([Registry.ForAddress]) has taken it over.
+// deletePeer deletes the protocol peer of addr, which n had, unless another
+// node has the address now, or one is being created for it.
 func (r *Registry) deletePeer(ctx context.Context, n *Node, addr PeerAddress) {
-	r.mu.Lock()
-	taken := slices.ContainsFunc(r.creating, func(c *creation) bool { return c.addr != nil && *c.addr == addr }) ||
-		slices.ContainsFunc(r.held, func(h *held) bool { return h.node != n && h.addr != nil && *h.addr == addr })
-	if taken || r.peersGoing[addr] != nil {
-		r.mu.Unlock()
+	gone := r.claimPeer(n, addr)
+	if gone == nil {
 		return
 	}
-	gone := make(chan struct{})
-	r.peersGoing[addr] = gone
-	r.mu.Unlock()
 	if p := r.cfg.Peers.Get(addr); p != nil {
 		p.Delete(ctx)
 	}
@@ -618,6 +612,35 @@ func (r *Registry) deletePeer(ctx context.Context, n *Node, addr PeerAddress) {
 	delete(r.peersGoing, addr)
 	r.mu.Unlock()
 	close(gone)
+}
+
+// claimPeer enters the delete of addr's protocol peer, nil when the peer is
+// in use by another node than n, or is being deleted. A node's address is
+// its record's, read without mu: the table is asked again until no node
+// joined meanwhile.
+func (r *Registry) claimPeer(n *Node, addr PeerAddress) chan struct{} {
+	for {
+		r.mu.Lock()
+		joined := r.joined
+		r.mu.Unlock()
+		if slices.ContainsFunc(r.Nodes(), func(x *Node) bool { a, ok := x.PeerAddress(); return x != n && ok && a == addr }) {
+			return nil
+		}
+		r.mu.Lock()
+		if r.joined != joined {
+			r.mu.Unlock()
+			continue
+		}
+		creating := slices.ContainsFunc(r.creating, func(c *creation) bool { return c.addr != nil && *c.addr == addr })
+		if creating || r.peersGoing[addr] != nil {
+			r.mu.Unlock()
+			return nil
+		}
+		gone := make(chan struct{})
+		r.peersGoing[addr] = gone
+		r.mu.Unlock()
+		return gone
+	}
 }
 
 // holds reports n in the registry and the registry open.
@@ -648,7 +671,12 @@ func (r *Registry) Start(ctx context.Context) error {
 	}
 	if r.cfg.AutoStart {
 		for _, n := range r.Nodes() {
-			if !n.IsCommissioned() || n.Disabled() || n.DecommissionUnfinished() {
+			if !n.IsCommissioned() || n.Disabled() {
+				continue
+			}
+			if n.DecommissionUnfinished() {
+				r.log.WarnContext(ctx, "matter.controller.client.registry.not_started", slog.String("node", n.ID()),
+					slog.String("reason", "its decommission is unfinished: decommission it again, forget it or keep it commissioned"))
 				continue
 			}
 			if err := n.Start(ctx); err != nil {
@@ -872,7 +900,6 @@ func (r *Registry) ForAddress(ctx context.Context, addr PeerAddress, id string) 
 		a := addr
 		rec.PeerAddress = &a
 	})
-	h.addr = &addr
 	r.bindPeer(h, p) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	r.add(h)
 	return h.node, perr

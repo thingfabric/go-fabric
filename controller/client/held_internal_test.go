@@ -351,3 +351,121 @@ func TestWhoDropsANodeClosesItsICDClient(t *testing.T) {
 		t.Fatal("the dropped node's client is open")
 	}
 }
+
+// hang makes st hang from the first write of op on, until release.
+func hang(st *faultStore, op string) (hung <-chan struct{}, release func()) {
+	in, out := make(chan struct{}), make(chan struct{})
+	var first atomic.Bool
+	st.on(func(got string) error {
+		if got == op && first.CompareAndSwap(false, true) {
+			close(in)
+		}
+		if first.Load() {
+			<-out
+		}
+		return nil
+	})
+	return in, sync.OnceFunc(func() { close(out) })
+}
+
+// TestWaitsForAHungStoreEnd: a call that puts a change back, and one without
+// a context, waits storeWait for a store that hangs, not for ever; what no
+// caller waits for returns at once.
+func TestWaitsForAHungStoreEnd(t *testing.T) {
+	t.Parallel()
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, c := range map[string]struct {
+		op string
+		do func(r *Registry, n *Node) error
+	}{
+		"the decommission's note": {"save record", func(r *Registry, n *Node) error {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			PatchRemoveFabric(r, func(datatype.FabricIndex, func(datatype.FabricIndex) (Result, error)) (Result, error) {
+				return Result{}, errors.New("not reached")
+			})
+			time.AfterFunc(20*time.Millisecond, cancel)
+			return r.Decommission(ctx, n)
+		}},
+		"the default subscription": {"save settings", func(_ *Registry, n *Node) error {
+			return n.SetDefaultSubscription(ended, &SubscribeOptions{KeepSubscriptions: true})
+		}},
+		"the fabric filter": {"save settings", func(_ *Registry, n *Node) error {
+			_, err := n.adoptFabricFilter(ended, false)
+			return err
+		}},
+		"the onboarding code": {"save onboarding", func(_ *Registry, n *Node) error {
+			return n.storeOnboarding(OnboardingCode{Code: newSecretCode("34970112332"), Source: OnboardingAttached})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newRegHarness(t)
+			r, n, st := h.leaving(t)
+			_, release := hang(st, c.op)
+			defer release()
+			done := make(chan error, 1)
+			go func() { done <- c.do(r, n) }()
+			for end := time.After(10 * time.Second); ; {
+				select {
+				case err := <-done:
+					if err == nil {
+						t.Fatal("no error of a store that hangs")
+					}
+					return
+				case <-end:
+					t.Fatal("the call does not return")
+				case <-time.After(10 * time.Millisecond):
+					h.clock.Advance(storeWait)
+				}
+			}
+		})
+	}
+	t.Run("an event's number", func(t *testing.T) {
+		t.Parallel()
+		h := newRegHarness(t)
+		_, n, st := h.leaving(t)
+		_, release := hang(st, "save settings")
+		defer release()
+		within(t, "the event's delivery", func() {
+			DeliverEvent(n, EventData{Number: 7})
+		})
+	})
+}
+
+// TestErasedNodeHasNoRecord: what still follows an erased node changes
+// nothing, so its address stays free.
+func TestErasedNodeHasNoRecord(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	r, n, st := h.leaving(t)
+	st.on(failing("erase"))
+	if err := r.Forget(t.Context(), n); err == nil {
+		t.Fatal("the delete did not fail")
+	}
+	if err := n.updateRecord(t.Context(), func(rec *Record) { rec.PeerAddress = &leaver }); err != nil {
+		t.Fatal(err)
+	}
+	if n.IsCommissioned() || r.GetByAddress(leaver) != nil {
+		t.Fatal("the erased node has an address")
+	}
+}
+
+// TestPeerOfAnotherNodeStays: the protocol peer stays with a node that has
+// the address, however it came to it.
+func TestPeerOfAnotherNodeStays(t *testing.T) {
+	t.Parallel()
+	h := newRegHarness(t)
+	h.seed(t, "other", Record{}, settings{})
+	r, n, _ := h.leaving(t)
+	if err := r.Get("other").updateRecord(t.Context(), func(rec *Record) { rec.PeerAddress = &leaver }); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Forget(t.Context(), n); err != nil {
+		t.Fatal(err)
+	}
+	if h.set.Get(leaver) == nil {
+		t.Fatal("the peer went with the node that had its address before")
+	}
+}

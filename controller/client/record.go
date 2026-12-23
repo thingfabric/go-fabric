@@ -798,14 +798,27 @@ func (n *Node) commissionedAddress() (PeerAddress, bool) {
 	return *n.record.PeerAddress, true
 }
 
-// updateRecord changes the record under the lock and saves it; the
-// address-change lines of CommissioningClient.#operationalAddressesChanged
-// (CommissioningClient.ts:725-760) are logged at Info. The change stays in
-// effect also when its save fails, or its end was not seen within ctx:
+// updateRecord is changeRecord with the wait for its save, within ctx. The
+// change stays in effect also when the save fails, or its end was not seen:
 // then the error is [ErrNotPersisted]. The write itself goes on when ctx
 // ends.
 func (n *Node) updateRecord(ctx context.Context, f func(r *Record)) error {
+	if err := n.changeRecord(f).wait(ctx); err != nil {
+		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
+	}
+	return nil
+}
+
+// changeRecord changes the record under the lock and adds its save; the
+// address-change lines of CommissioningClient.#operationalAddressesChanged
+// (CommissioningClient.ts:725-760) are logged at Info. An erased node has no
+// record: nothing changes.
+func (n *Node) changeRecord(f func(r *Record)) *storeWrite {
 	n.mu.Lock()
+	if n.erased {
+		n.mu.Unlock()
+		return nil
+	}
 	before := n.record.Addresses
 	f(&n.record)
 	after := n.record.Addresses
@@ -824,18 +837,12 @@ func (n *Node) updateRecord(ctx context.Context, f func(r *Record)) error {
 		n.log.Info("matter.controller.client.operational_address_changed", slog.String("peer", addr),
 			slog.String("from", addressList(before)), slog.String("to", addressList(after)))
 	}
-	if err := w.wait(ctx); err != nil {
-		return fmt.Errorf("%w: record of node %q: %w", ErrNotPersisted, n.cfg.ID, err)
-	}
-	return nil
+	return w
 }
 
 // saveRecordLocked adds the write of the record. The caller holds n.mu (or
 // owns n exclusively).
 func (n *Node) saveRecordLocked() *storeWrite {
-	if n.erased {
-		return nil
-	}
 	values, err := n.record.encode()
 	if err != nil {
 		return notStored(err)

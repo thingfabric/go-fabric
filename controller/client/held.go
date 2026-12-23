@@ -82,8 +82,6 @@ type held struct {
 	leave *leaveLatch
 	// unfollow ends the record's following of the node's peer.
 	unfollow func()
-	// addr is the address [Registry.ForAddress] created the node for.
-	addr *PeerAddress
 	// deleting counts the deletes of the node under way; dropped: the
 	// registry holds the node no longer.
 	deleting int

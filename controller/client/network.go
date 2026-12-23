@@ -240,7 +240,9 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 		w := n.saveSettingsLocked()
 		n.mu.Unlock()
 		n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
-		return errors.Join(err, n.settingsSaved(context.WithoutCancel(ctx), w))
+		bound, cancel := n.storeBound(ctx)
+		defer cancel()
+		return errors.Join(err, n.settingsSaved(bound, w))
 	}
 	if err := n.settingsSaved(ctx, w); err != nil {
 		return notReplaced(err)
@@ -344,12 +346,15 @@ func (n *Node) adoptFabricFilter(ctx context.Context, filtered bool) (begun bool
 	if err := n.jobs.waitContext(ctx); err != nil {
 		return false, err
 	}
-	return true, n.adoptFabricFilterDrained(filtered) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+	bound, cancel := n.storeBound(ctx)
+	defer cancel()
+	return true, n.adoptFabricFilterDrained(bound, filtered)
 }
 
 // adoptFabricFilterDrained is adoptFabricFilter past its drain. The
-// caller holds adoptMu.
-func (n *Node) adoptFabricFilterDrained(filtered bool) error {
+// caller holds adoptMu. What a store that did not answer within ctx still
+// takes is in effect from then on.
+func (n *Node) adoptFabricFilterDrained(ctx context.Context, filtered bool) error {
 	n.mu.Lock()
 	s := n.s
 	recorded := s.recordedFabricFiltered
@@ -376,38 +381,44 @@ func (n *Node) adoptFabricFilterDrained(filtered bool) error {
 	}
 	w := n.recordCacheFabricFilteredLocked(filtered, forgets)
 	n.mu.Unlock()
-	err := w.wait(context.Background())
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if err == nil {
-		s.recordedFabricFiltered = &filtered
-	}
-	if recorded != nil {
-		s.epoch = &epoch{trusted: true}
-	}
-	return err
+	return w.wait(ctx)
 }
 
 // recordCacheFabricFilteredLocked adds the write that records the cache's
 // fabric filter — ClientNodeStore.recordCacheFabricFiltered
 // (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at effbe2151),
 // in the settings' entry — unless one of the forgets added before it
-// failed. The caller holds n.mu.
+// failed. Once it ended the filter is the cache's, or stays the old one, and
+// a new epoch begins. The caller holds n.mu.
 func (n *Node) recordCacheFabricFilteredLocked(filtered bool, forgets []*storeWrite) *storeWrite {
+	s := n.s
+	return n.persist.writes.add(func(io context.Context) error {
+		err := n.writeCacheFabricFiltered(io, filtered, forgets)
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if err == nil {
+			s.recordedFabricFiltered = &filtered
+		}
+		if !s.epoch.trusted {
+			s.epoch = &epoch{trusted: true}
+		}
+		return err
+	})
+}
+
+func (n *Node) writeCacheFabricFiltered(io context.Context, filtered bool, forgets []*storeWrite) error {
+	for _, f := range forgets {
+		if f != nil && f.err != nil {
+			return f.err
+		}
+	}
 	e := tlv.NewEncoder()
 	e.PutBool(tlv.AnonymousTag(), filtered)
 	b, err := e.Bytes()
 	if err != nil {
-		return notStored(err)
+		return err
 	}
-	return n.persist.writes.add(func(io context.Context) error {
-		for _, f := range forgets {
-			if f != nil && f.err != nil {
-				return f.err
-			}
-		}
-		return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
-	})
+	return n.store.SaveEntries(io, n.cfg.ID, map[store.SettingKey]entryFields{entrySettings: {settingCacheFabricFiltered: b}})
 }
 
 // establishDefaultSubscription establishes the default subscription of
@@ -789,7 +800,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 		w = n.saveSettingsLocked()
 	}
 	n.mu.Unlock()
-	n.warnUnsaved(n.settingsSaved(context.WithoutCancel(ctx), w))
+	n.persist.writes.then(w, n.warnUnsaved)
 }
 
 // maxUnknownWarned bounds the unknown clusters and events a node logs:

@@ -9,7 +9,6 @@ package client
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 
@@ -83,11 +82,12 @@ func (n *Node) backfillFabricIndexOnPeer() {
 	if idx == 0 {
 		return
 	}
-	n.warnUnsaved(n.updateRecord(context.Background(), func(r *Record) {
+	w := n.changeRecord(func(r *Record) {
 		if r.PeerAddress != nil && r.FabricIndexOnPeer == 0 {
 			r.FabricIndexOnPeer = idx
 		}
-	}))
+	})
+	n.persist.writes.then(w, n.warnUnsaved)
 }
 
 // currentFabricIndex is the image's CurrentFabricIndex, 0 when absent.
