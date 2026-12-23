@@ -365,6 +365,8 @@ var harnessAppPaths = map[string]string{
 	"${FABRIC_ADMIN_APP}":              "/bin/fabric-admin",
 	"${FABRIC_BRIDGE_APP}":             "/bin/fabric-bridge-app",
 	"${LIGHTING_APP_NO_UNIQUE_ID}":     "/bin/chip-lighting-data-model-no-unique-id-app",
+	// Named by its path in the CHIP tree (TC_MCORE_FS_1_4.py's run1).
+	"examples/fabric-admin/scripts/fabric-sync-app.py": "/examples/fabric-admin/scripts/fabric-sync-app.py",
 }
 
 // expandAppPaths replaces the TH app names of a case's arguments by the

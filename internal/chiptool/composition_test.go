@@ -89,6 +89,7 @@ var daemonVariants = map[string][]string{
 	// camera-app serves both on its root (camera-app.matter endpoint 0).
 	variantCamera:       {"--camera-sim", "--tls-sim"},
 	variantJointFabric:  {"--jointfabric-sim"},
+	variantFabricSync:   {"--fabric-sync-sim"},
 	variantThread:       {"--otbr", otbrURL},
 	variantTC:           {"--tc-required"},
 	variantTimeSyncFull: {"--timesync-full"},
@@ -111,6 +112,8 @@ const otbrURL = "http://127.0.0.1:8081"
 // their composition, with what is needed to regenerate them. A row whose
 // variant matches fails: it is to be removed.
 var staleSlices = map[string]string{
+	variantFabricSync: "no run has written pics-fabric-sync-sim/ yet: its Aggregator serves CommissionerControl, which the default " +
+		"composition's slice has not (chiptool.yml with update_fixtures)",
 	variantThread: "pics-thread/ep47.txt is the border router's slice of 2026-11-05; the endpoints added since put it at 52, " +
 		"and it serves NetworkCommissioning too. " +
 		"Only an update run against the virtual OTBR agent writes it (otbr-virtual.yml with update_fixtures)",

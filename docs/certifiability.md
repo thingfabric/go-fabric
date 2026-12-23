@@ -857,10 +857,19 @@ whose family is not in that list is "not yet run", not "not supported".
 | SC_TC (PASE over Thread MeshCoP, `TC_SC_TC_*.py`), the Thread cases of DD and SC | the device side has no Thread radio | (d) out of scope |
 | commissioning the node over BLE in the certification cases: the BLE discovery cases of DD and SC | the node is commissioned over BLE onto Wi-Fi since milestone 7 (ADR 0031): `make chiptool-ble-wifi` has chip-tool commission `examples/ble-wifi-light` over BLE onto Wi-Fi under chip's BlueZ and wpa_supplicant mocks, with chip's all-clusters app as the control, and `make chiptool-ble-cases` runs the Python cases whose TH commissions over BLE in the test (below, "Cases that commission over BLE"). The DD and SC cases that discover the node over BLE are manual YAML cases at the harness pin (the rows above); no automated case of either family commissions over BLE | (c) harness |
 | CNET Thread cases | the device side has no Thread radio; the Thread NetworkCommissioning variant over a border router (`core.ThreadNetworkCommissioning`, ADR 0027) is not on the reference daemon | (c) not yet run |
-| CCTRL | the module serves CommissionerControl (`node.Config.CommissionerControl`, ADR 0020 stage 6), but the reference daemon mounts none, and chip runs the cases against its fabric-sync bridge (`TC_CCTRL_2_1.py` CI arguments: `app: examples/fabric-admin/scripts/fabric-sync-app.py`) | (c) not yet run |
 | AVANALY, ESALM, EPALM, TSTATM, ASU, AUDIOCONTROL, MEDIAFILEMANAGEMENT, NETIM, PROXR, HSTAT, COMPRO | the cluster is not in the matter.js snapshot at `effbe2151` (re-measured 2026-12-21: no element of any of the eleven names in `parity/schema.json`): AvAnalysis, ElectricalAlarm, ElectricalProtectionAlarm, ThermostatMode, AmbientSensingUnion, AudioControl, MediaFileManagement, NetworkIdentityManagement, ProximityRanging, Humidistat, CommissioningProxy. chip has them at the harness pin; a server waits for a snapshot that carries the cluster (schema values come from matter.js) | (b) not supported |
 | WEBRTC | `TC_WEBRTC_1_1` to `1_8` establish a WebRTC media session with the camera (`TC_WEBRTC_1_1.py`:77, "Verify the WebRTC session has been successfully established"); the module carries no media stack (`cluster/camera`: the host runs the peer connection), and the harness image's descriptor lists none of the cases | (c) harness |
 | WEBRTCR | controller role: the cases drive a camera controller (the image's descriptor: app `camera-controller`) through chip's prompt-driven Python runner with chip-camera-app as TH_SERVER; since phase 37 the controller serves the requestor (`controller.Config.Camera`) and `controller/camera` streams from a camera — the `CAMERA-GO/1.1` leg carries one session end to end against chip-camera-app (above) — so the cases wait only for the prompt-driven runner in the harness | (c) harness |
+
+ECOINFO, CCTRL and MCORE_FS ask an operator to act on the DUT, a
+fabric-synchronizing administrator. chip's CI runs them against its own apps
+and types into their console; here they take the path of a test lab
+(`PICS_SDK_CI_ONLY=0`), and the harness carries out each prompt through the
+daemon's app pipe and answers it from what the daemon reports
+(`internal/chiptool/fabricsync_test.go`). A pass says that the module's servers
+and its controller are enough to build such an administrator; the logic between
+them is the reference daemon's (`examples/reference-bridge/fabric_sync.go`),
+the module implements no Fabric Synchronization.
 
 CNET runs twice. The `CNET` row is the default composition, whose
 NetworkCommissioning is Ethernet-only; its Wi-Fi cases are not applicable or
@@ -933,7 +942,8 @@ TLSCERT and TLSCLIENT; `--camera-sim` with `--tls-sim` (a Camera and a Chime
 after chip's camera-app) for WEBRTCP, AVSM, AVSUM, ZONEMGMT, PAVST, PAVSTI
 and CHIME, a case whose CI starts the camera-app with
 `--camera-deferred-offer` or `--camera-test-videosrc` starting the daemon
-with the same switch; `--jointfabric-sim` for JFADMIN and JFDS; and `--otbr`
+with the same switch; `--jointfabric-sim` for JFADMIN and JFDS;
+`--fabric-sync-sim` for ECOINFO, CCTRL and MCORE_FS; and `--otbr`
 against a virtual OTBR agent for TBRM, DGTHREAD and THNETDIR, which run on
 dispatch and weekly in `.github/workflows/otbr-virtual.yml`, never on a pull
 request. The PAVST cases start chip's Push AV server and the JF cases chip's

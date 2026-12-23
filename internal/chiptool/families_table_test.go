@@ -212,6 +212,10 @@ const (
 	// JointFabricAdministrator endpoint
 	// (examples/reference-bridge/jointfabric.go).
 	variantJointFabric = "jointfabric-sim"
+	// variantFabricSync is the daemon with --fabric-sync-sim: a
+	// fabric-synchronizing administrator with CommissionerControl on the
+	// Aggregator (examples/reference-bridge/fabric_sync.go).
+	variantFabricSync = "fabric-sync-sim"
 	// variantThread is the daemon with --otbr against the virtual OTBR
 	// agent (script/otbr-virtual-test.sh): the ThreadBorderRouter endpoint
 	// with ThreadNetworkDirectory and the root's ThreadNetworkDiagnostics
@@ -234,6 +238,9 @@ const (
 	// dtJointFabricAdministrator is the --jointfabric-sim administrator:
 	// JointFabricAdministrator and JointFabricDatastore.
 	dtJointFabricAdministrator = 0x0130
+	// dtAggregator is the node's Aggregator, which serves
+	// CommissionerControl with --fabric-sync-sim only.
+	dtAggregator = 0x000E
 	// dtThreadBorderRouter is the --otbr border router:
 	// ThreadBorderRouterManagement, ThreadNetworkDiagnostics and
 	// ThreadNetworkDirectory.
@@ -246,6 +253,7 @@ const (
 var variantDeviceTypes = map[string][]uint32{
 	variantCamera:      {dtCamera, dtChime},
 	variantJointFabric: {dtJointFabricAdministrator},
+	variantFabricSync:  {dtAggregator},
 	variantThread:      {dtThreadBorderRouter},
 }
 
@@ -866,17 +874,19 @@ var chipFamilies = []family{
 	// Test_TC_PSCFG_2_1.yaml reads Sources (config endpoint: 0).
 	{name: "ACT"},
 	{name: "PSCFG"},
+	// ECOINFO, CCTRL and MCORE_FS: chip's CI runs them against its own
+	// fabric-sync apps, whose console it writes to. Here they take the path of
+	// a test lab: the DUT is the daemon as a fabric-synchronizing
+	// administrator, and the operator's part of each prompt is carried out
+	// through its app pipe (fabricsync_test.go casePrompts).
+	{name: "ECOINFO", variant: variantFabricSync, labPath: map[string]bool{"2.1": true, "2.2": true}},
 	{
-		// EcosystemInformation is on the air quality sensor, but both CHIP
-		// cases bring their own DUT: a fabric-sync admin and bridge pair the
-		// runner starts itself (fabric-sync-app.py, in the CI arguments of
-		// TC_ECOINFO_2_1.py and TC_ECOINFO_2_2.py, header lines 24-27 at
-		// 043d5633).
-		name: "ECOINFO",
-		exclude: map[string]gap{
-			"2.1": {classHarness, "TC_ECOINFO_2_1.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
-			"2.2": {classHarness, "TC_ECOINFO_2_2.py runs against the fabric-sync app it starts itself (CI arguments, header lines 24-27: app: examples/fabric-admin/scripts/fabric-sync-app.py), not against a commissioned DUT", false},
-		},
+		name: "CCTRL", deviceType: dtAggregator, variant: variantFabricSync,
+		labPath: map[string]bool{"2.1": true, "2.2": true, "2.3": true},
+	},
+	{
+		name: "MCORE_FS", variant: variantFabricSync,
+		labPath: map[string]bool{"1.1": true, "1.2": true, "1.3": true, "1.4": true, "1.5": true},
 	},
 	// --- application clusters ----------------------------------------------
 	{name: "ACFREMON", deviceType: dtAirPurifier},

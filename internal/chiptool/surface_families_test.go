@@ -46,7 +46,7 @@ var clusterFamilies = map[uint32]string{
 	0x042A: "PMICONC", 0x042B: "FLDCONC", 0x042C: "PMHCONC", 0x042D: "PMKCONC",
 	0x042E: "TVOCCONC", 0x042F: "RNCONC", 0x0430: "SOIL", 0x0431: "ACS",
 	0x0451: "WIFINM", 0x0452: "TBRM", 0x0453: "THNETDIR", 0x0700: "SETRF",
-	0x0750: "ECOINFO", 0x0B06: "MTRID", 0x0B07: "COMMTR",
+	0x0750: "ECOINFO", 0x0751: "CCTRL", 0x0B06: "MTRID", 0x0B07: "COMMTR",
 }
 
 // surfaceSnapshot is the part of script/surfacecheck/surface.json this test
