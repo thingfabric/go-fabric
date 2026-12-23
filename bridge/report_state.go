@@ -108,16 +108,19 @@ func (s *reportState) live() (target subTarget, ok bool) {
 	return s.target, !s.ended
 }
 
-// follow re-points the reports at the session the subscription reports on now,
-// when it differs, and starts the count of failed updates again; it reports
-// whether it did. Failures on the former session say nothing about the new one
+// follow re-points the reports at the session sub reports on now, when it
+// differs, and starts the count of failed updates again; it reports whether it
+// did. The session is read under the state's lock: of two supersessions at once
+// the one that follows last finds the last session, not the one it moved sub
+// onto. Failures on the former session say nothing about the new one
 // (matter.js ServerSubscription.ts:830-831 at effbe2151).
-func (s *reportState) follow(sessionID datatype.SessionID) bool {
+func (s *reportState) follow(sub *subscription.Subscription) bool {
 	if s == nil {
 		return false
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	sessionID := sub.CurrentSessionID()
 	if s.ended || s.target.sessionID == sessionID {
 		return false
 	}

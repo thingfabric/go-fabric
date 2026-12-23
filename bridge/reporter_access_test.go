@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"slices"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -31,7 +32,14 @@ func (b *Bridge) subscriptionByID(id uint32) *subscription.Subscription {
 // the manager does not hold is admitted under that id, priming, on a manager
 // attached for it when there is none; one a test admitted without the bridge is
 // given its state here, before anything reports on it.
+//
+// The session a test does not describe is described as the target's subscriber's,
+// a PASE one where the test names none.
 func (b *Bridge) plantTarget(id uint32, target subTarget) *subscription.Subscription {
+	if target.subject.AuthMode == 0 {
+		target.subject.AuthMode = datatype.AuthModePASE
+	}
+	b.describePlanted(target)
 	m := b.subscriptionManagerLocked()
 	if m == nil {
 		m = subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 100}, nil)
@@ -59,6 +67,46 @@ func (b *Bridge) plantTarget(id uint32, target subTarget) *subscription.Subscrip
 	defer st.mu.Unlock()
 	st.target = target
 	return sub
+}
+
+// plantedSessions describes the sessions of planted targets beside a lookup that
+// does not.
+type plantedSessions struct {
+	SessionLookup
+	planted *sync.Map // datatype.SessionID → SessionDescriptor
+}
+
+func (p plantedSessions) DescriptorFor(id datatype.SessionID) (SessionDescriptor, bool) {
+	if d, ok := describeSessionWith(p.SessionLookup, id); ok {
+		return d, true
+	}
+	d, _ := p.planted.Load(id)
+	described, ok := d.(SessionDescriptor)
+	return described, ok
+}
+
+// describePlanted describes target's session as its subscriber's when the bridge
+// does not know it.
+func (b *Bridge) describePlanted(target subTarget) {
+	if _, ok := b.describeSession(target.sessionID); ok {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	sessions, ok := b.sessions.(plantedSessions)
+	if !ok {
+		sessions = plantedSessions{b.sessions, &sync.Map{}}
+		b.sessions = sessions
+	}
+	s := target.subject
+	sessions.planted.Store(target.sessionID, SessionDescriptor{AuthMode: s.AuthMode, Fabric: s.Fabric, PeerNodeID: s.NodeID, PeerCATs: s.CATs})
+}
+
+// undescribe takes back what [Bridge.describePlanted] said of session id.
+func (b *Bridge) undescribe(id datatype.SessionID) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	b.sessions.(plantedSessions).planted.Delete(id)
 }
 
 // plantedTarget is the target the reports of subscription id go to; ok is false

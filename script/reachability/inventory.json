@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12703,
+  "entry_points": 12706,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,9 +343,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29904,
+    "total_exported": 29907,
     "reachable": 22839,
-    "whitelisted": 7047,
+    "whitelisted": 7050,
     "unreachable": 18
   },
   "by_package": [
@@ -901,7 +901,7 @@
       "identifier": "TestAPASESubscriptionKeepsItsSubject",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/report_subject_moved_test.go",
-      "line": 122
+      "line": 131
     },
     {
       "package": "bridge",
@@ -926,10 +926,17 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAReportFollowsASupersessionUnderWay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/report_subject_moved_test.go",
+      "line": 246
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAReportReadsAsItsSessionsSubject",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/report_subject_moved_test.go",
-      "line": 92
+      "line": 98
     },
     {
       "package": "bridge",
@@ -1153,7 +1160,7 @@
       "identifier": "TestActiveSubscriptionSubjectsSkipsPASEAndDuplicates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/icd_test.go",
-      "line": 233
+      "line": 234
     },
     {
       "package": "bridge",
@@ -5035,6 +5042,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestFollowReadsTheSessionUnderTheStatesLock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/report_subject_moved_test.go",
+      "line": 224
+    },
+    {
+      "package": "bridge",
       "identifier": "TestForeignSessionEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
@@ -7089,7 +7103,7 @@
       "identifier": "TestPeerSessionAddressIsPerFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/icd_test.go",
-      "line": 179
+      "line": 180
     },
     {
       "package": "bridge",
@@ -8314,7 +8328,7 @@
       "identifier": "TestResolveOperationalAddressEmptyAnswer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/icd_test.go",
-      "line": 218
+      "line": 219
     },
     {
       "package": "bridge",
@@ -9973,7 +9987,7 @@
       "identifier": "TestSupersessionOntoOtherCATsMovesNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/report_subject_moved_test.go",
-      "line": 140
+      "line": 153
     },
     {
       "package": "bridge",
@@ -10212,6 +10226,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/pase_claim_test.go",
       "line": 170
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestTwoSupersessionsAtOnceLeaveNoReportBehind",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/report_subject_moved_test.go",
+      "line": 193
     },
     {
       "package": "bridge",

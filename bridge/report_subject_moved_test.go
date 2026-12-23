@@ -6,6 +6,8 @@ package bridge
 import (
 	"context"
 	"reflect"
+	"runtime"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -74,11 +76,14 @@ func taggedSubscription(t *testing.T) (*Bridge, *subscription.Subscription, tagg
 	return b, sub, sessions
 }
 
+// ended is what [reportedAttributes] says of a subscription without a next report.
+const ended = -1
+
 // reportedAttributes counts what a report of sub's attribute carries now.
 func reportedAttributes(b *Bridge, sub *subscription.Subscription) int {
-	target, ok := b.reportTarget(reportStateOf(sub))
+	target, ok := b.reportTarget(sub)
 	if !ok {
-		return -1
+		return ended
 	}
 	return len(b.subscriptionAttributeReports(context.Background(), b.Dispatcher(), target, sub, sub.AttributePaths))
 }
@@ -88,7 +93,8 @@ func reportedAttributes(b *Bridge, sub *subscription.Subscription) int {
 // the Subscribe. matter.js reads an update as the actor of the exchange it opens
 // on the subscription's session
 // (packages/node/src/node/server/ServerSubscription.ts:890-895 at effbe2151).
-// What the session's id names has to be the subscriber still.
+// What the session's id names has to be the subscriber still, or the
+// subscription ends.
 func TestAReportReadsAsItsSessionsSubject(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -99,10 +105,10 @@ func TestAReportReadsAsItsSessionsSubject(t *testing.T) {
 		{"nothing changed", func(taggedSessions) {}, 1},
 		{"the session lost the tag", func(s taggedSessions) { s.cats[taggedFormer] = nil }, 0},
 		{"the session has another version of the tag", func(s taggedSessions) { s.cats[taggedFormer] = []uint32{readingTag - 1} }, 0},
-		{"the id names another node", func(s taggedSessions) { s.subjects[uint16(taggedFormer)] = 0xCCCC }, 0},
-		{"the id names another fabric's session", func(s taggedSessions) { s.fabrics = map[datatype.SessionID]uint8{taggedFormer: 2} }, 0},
-		{"the id names a PASE session", func(s taggedSessions) { s.pase[uint16(taggedFormer)] = true }, 0},
-		{"the session is gone", func(s taggedSessions) { s.live[uint16(taggedFormer)] = false }, 0},
+		{"the id names another node", func(s taggedSessions) { s.subjects[uint16(taggedFormer)] = 0xCCCC }, ended},
+		{"the id names another fabric's session", func(s taggedSessions) { s.fabrics = map[datatype.SessionID]uint8{taggedFormer: 2} }, ended},
+		{"the id names a PASE session", func(s taggedSessions) { s.pase[uint16(taggedFormer)] = true }, ended},
+		{"the session is gone", func(s taggedSessions) { s.live[uint16(taggedFormer)] = false }, ended},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -111,6 +117,9 @@ func TestAReportReadsAsItsSessionsSubject(t *testing.T) {
 				c.change(sessions)
 				if n := reportedAttributes(b, sub); n != c.want {
 					t.Errorf("%d attributes reported, want %d", n, c.want)
+				}
+				if sub.IsClosed() != (c.want == ended) {
+					t.Errorf("closed %v, want %v", sub.IsClosed(), c.want == ended)
 				}
 			})
 		})
@@ -126,8 +135,12 @@ func TestAPASESubscriptionKeepsItsSubject(t *testing.T) {
 		sessions.pase[uint16(taggedFormer)] = true
 		captured := contract.Subject{AuthMode: datatype.AuthModePASE}
 		sub := b.plantTarget(77, subTarget{src: loopbackSrc(), sessionID: taggedFormer, subject: captured})
-		if target, ok := b.reportTarget(reportStateOf(sub)); !ok || !reflect.DeepEqual(target.subject, captured) {
+		if target, ok := b.reportTarget(sub); !ok || !reflect.DeepEqual(target.subject, captured) {
 			t.Errorf("routed %v, reads as %+v; want %+v", ok, target.subject, captured)
+		}
+		sessions.pase[uint16(taggedFormer)] = false // the id names a CASE session now
+		if target, ok := b.reportTarget(sub); ok {
+			t.Errorf("on a session that is not PASE it reads as %+v, want no report", target.subject)
 		}
 	})
 }
@@ -172,4 +185,72 @@ func TestSupersessionOntoOtherCATsMovesNothing(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestTwoSupersessionsAtOnceLeaveNoReportBehind: of two supersessions that run
+// into each other, the reports follow the last. The middle session's close then
+// leaves the subscription, which goes on reporting on the last one.
+func TestTwoSupersessionsAtOnceLeaveNoReportBehind(t *testing.T) {
+	t.Parallel()
+	const last = datatype.SessionID(52)
+	for range 200 {
+		b, sub, sessions := taggedSubscription(t)
+		sessions.mu.Lock()
+		sessions.live[uint16(last)], sessions.subjects[uint16(last)] = true, datatype.NodeID(readsNothingSubject)
+		sessions.cats[last] = []uint32{readingTag}
+		sessions.mu.Unlock()
+		var both sync.WaitGroup
+		both.Go(func() { b.SessionSuperseded(taggedFormer, taggedNewer) })
+		both.Go(func() {
+			for sub.CurrentSessionID() != taggedNewer {
+				runtime.Gosched()
+			}
+			b.SessionSuperseded(taggedNewer, last)
+		})
+		both.Wait()
+		sessions.mu.Lock()
+		sessions.live[uint16(taggedNewer)] = false
+		sessions.mu.Unlock()
+		b.SessionClosed(taggedNewer)
+		if target, ok := reportStateOf(sub).current(); !ok || target.sessionID != last || sub.IsClosed() || reportedAttributes(b, sub) != 1 {
+			t.Fatalf("closed %v, routed %v, reports on %d; want the attribute on %d", sub.IsClosed(), ok, target.sessionID, last)
+		}
+	}
+}
+
+// TestFollowReadsTheSessionUnderTheStatesLock is the interleaving the test above
+// may miss: a follow that waits for the state's lock while a later supersession
+// re-points the reports must find the later session.
+func TestFollowReadsTheSessionUnderTheStatesLock(t *testing.T) {
+	t.Parallel()
+	const last = datatype.SessionID(52)
+	b, sub, _ := taggedSubscription(t)
+	st := reportStateOf(sub)
+	st.m.MoveSession(taggedFormer, taggedNewer)
+	st.mu.Lock()
+	followed := make(chan bool)
+	go func() { followed <- st.follow(sub) }()
+	for range 10_000 {
+		runtime.Gosched() // follow is at the lock by then
+	}
+	st.m.MoveSession(taggedNewer, last)
+	st.target = b.supersededTarget(st.target, last)
+	st.mu.Unlock()
+	if <-followed || st.target.sessionID != last {
+		t.Errorf("the reports go to %d, want %d", st.target.sessionID, last)
+	}
+}
+
+// TestAReportFollowsASupersessionUnderWay: a report that finds its session gone
+// before the reports were re-pointed goes on with the newer session.
+func TestAReportFollowsASupersessionUnderWay(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b, sub, sessions := taggedSubscription(t)
+		reportStateOf(sub).m.MoveSession(taggedFormer, taggedNewer)
+		sessions.live[uint16(taggedFormer)] = false
+		if n := reportedAttributes(b, sub); n != 1 || sub.IsClosed() {
+			t.Errorf("%d attributes reported, closed %v; want the attribute on the newer session", n, sub.IsClosed())
+		}
+	})
 }

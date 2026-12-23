@@ -257,13 +257,9 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		// (as [Bridge.supersedingSubjectMatches] refuses it).
 		return errors.New("bridge: re-establishment session not described")
 	}
-	subjectNodeID, subjectCATs := d.PeerNodeID, d.PeerCATs
-	if subjectNodeID == 0 {
-		subjectNodeID = rec.PeerNodeID
-	}
-	fabricIndex := d.Fabric
-	if fabricIndex == 0 {
-		fabricIndex = rec.FabricIndex
+	if d.AuthMode != datatype.AuthModeCASE || d.Fabric != rec.FabricIndex || d.PeerNodeID != rec.PeerNodeID {
+		// A session of another subject than the record's.
+		return errors.New("bridge: re-establishment session is not the subscriber's")
 	}
 
 	// A record written before a subscription's paths were cleared of
@@ -272,7 +268,6 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 	// II, R2-P6-store-0506, N4-im2-2; as handleSubscribeRequest,
 	// R2-P2-alloc-07, R2-P4-imread-07). The priming report reads the
 	// same paths.
-	d.Fabric = fabricIndex
 	localNodeID := d.localNodeID()
 	rec.AttributeRequests = pathsForThisNode(rec.AttributeRequests, localNodeID)
 	rec.EventRequests = im.EventPathsForNode(rec.EventRequests, localNodeID)
@@ -283,9 +278,9 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		// ([Bridge.persistSubscription] keeps no PASE one).
 		subject: contract.Subject{
 			AuthMode:       datatype.AuthModeCASE,
-			Fabric:         fabricIndex,
-			NodeID:         subjectNodeID,
-			CATs:           subjectCATs,
+			Fabric:         d.Fabric,
+			NodeID:         d.PeerNodeID,
+			CATs:           d.PeerCATs,
 			LocalNodeID:    localNodeID,
 			FabricFiltered: rec.IsFabricFiltered,
 		},
@@ -299,7 +294,12 @@ func (b *Bridge) establishFormerSubscription(ctx context.Context, rec subscripti
 		return fmt.Errorf("bridge: former subscription %d closed while it was re-established", sub.ID)
 	}
 
-	readCtx := withReadAuthority(contract.WithSubject(ctx, b.reportSubject(target)), dispatcher)
+	subject, ok := b.reportSubject(target)
+	if !ok {
+		_ = m.Release(sub.ID)
+		return fmt.Errorf("bridge: the session of former subscription %d ended while it was re-established", sub.ID)
+	}
+	readCtx := withReadAuthority(contract.WithSubject(ctx, subject), dispatcher)
 	primingReq := im.SubscribeRequest{
 		MinIntervalFloor:   rec.MinIntervalFloor,
 		MaxIntervalCeiling: rec.MaxIntervalCeiling,
