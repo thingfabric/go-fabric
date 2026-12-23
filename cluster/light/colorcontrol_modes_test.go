@@ -127,12 +127,14 @@ func TestColorAttributeBorders(t *testing.T) {
 	}
 	for v, want := range map[float64]uint16{-inf: 100, 99.9: 100, 100: 100, 250.9: 250, 500: 500, 501: 500, inf: 500} {
 		st := colorState{mireds: 222}
-		if s.setMireds(&st, v); st.mireds != want {
+		s.setMireds(&st, v)
+		if st.mireds != want {
 			t.Errorf("%v mireds: %d, want %d", v, st.mireds, want)
 		}
 	}
 	st := colorState{mireds: 222}
-	if s.setMireds(&st, nan); st.mireds != 222 {
+	s.setMireds(&st, nan)
+	if st.mireds != 222 {
 		t.Errorf("a colour temperature that is no number: %d, want it left at 222", st.mireds)
 	}
 }
