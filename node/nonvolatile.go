@@ -14,7 +14,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -56,9 +55,52 @@ import (
 )
 
 // nonVolatileKeyRoot prefixes the settings key a nonvolatile attribute's
-// value is kept under: "nonvolatile.", the endpoint's stable key (or "@"
-// and its number, as bindingKey), the cluster and the attribute id in hex.
+// value is kept under ([nvID.setting]).
 const nonVolatileKeyRoot = "nonvolatile."
+
+// nvSlot is a cluster's place on an endpoint: one server holds it at a
+// time. at is the endpoint's stable key, or "@" and its number when it has
+// none (as bindingKey).
+type nvSlot struct {
+	at      string
+	cluster datatype.ClusterID
+}
+
+// nvSlotOf is clusterID's place on ep.
+func nvSlotOf(ep *endpoint.Endpoint, clusterID datatype.ClusterID) nvSlot {
+	at, ok := keyString(ep.SourceKey)
+	if !ok {
+		at = "@" + strconv.FormatUint(uint64(ep.ID), 10)
+	}
+	return nvSlot{at: at, cluster: clusterID}
+}
+
+// nvID names one value the persister keeps: an attribute of the server in a
+// slot.
+type nvID struct {
+	slot      nvSlot
+	attribute datatype.AttributeID
+}
+
+// bridgedLabelID names the UserLabel list of the bridged endpoint with the
+// stable key at.
+func bridgedLabelID(at string) nvID {
+	return nvID{nvSlot{at, userlabeldef.ClusterID}, userlabeldef.AttrLabelList}
+}
+
+// label reports a bridged endpoint's UserLabel list, which is stored in
+// persistUserLabels' form under a root of its own.
+func (id nvID) label() bool {
+	return id.slot.cluster == userlabeldef.ClusterID && id.attribute == userlabeldef.AttrLabelList
+}
+
+// setting is the settings key the value is stored under.
+func (id nvID) setting() string {
+	if id.label() {
+		return bridgedUserLabelKeyRoot + id.slot.at
+	}
+	return fmt.Sprintf("%s%s.%04x.%04x", nonVolatileKeyRoot, id.slot.at, id.slot.cluster, id.attribute)
+}
 
 // clusterAttribute names an attribute of a cluster.
 type clusterAttribute struct {
@@ -163,20 +205,23 @@ type nonVolatile struct {
 	// mu guards the maps and stopped; it is never held across a store
 	// call or a server's code.
 	mu sync.Mutex
-	// keys are the state of each settings key the persister wrote or
-	// restored; an entry is never removed, so a hook keeps its pointer.
-	keys map[string]*nvKey
+	// keys are the state of each value the persister wrote or restored; an
+	// entry is never removed, so a hook keeps its pointer.
+	keys map[nvID]*nvKey
 	// servers are the servers met, each restored once: one met again
 	// after it left the topology keeps its state and its subscription.
 	servers map[contract.ClusterServer]*nvServer
-	// slots are the server met last for each endpoint key and cluster
-	// (nonVolatileSlot): another server in its place releases it.
-	slots   map[string]contract.ClusterServer
+	// slots are the server met last in each slot: another server in its
+	// place releases it.
+	slots   map[nvSlot]contract.ClusterServer
 	stopped bool
 }
 
-// nvKey is the persister's state of one settings key.
+// nvKey is the persister's state of one value it keeps.
 type nvKey struct {
+	// id names the value and setting is its settings key; neither changes.
+	id      nvID
+	setting string
 	// write serialises a controller's writes of the attribute: the store
 	// write, the server's write (the host's veto included) and the
 	// settlement ([endpoint.WritePersister]); a write of another
@@ -196,16 +241,12 @@ type nvKey struct {
 	// and when the node stops.
 	stored      string
 	known, owed bool
-	// srv and attrID are where the held value is read: the server restore
-	// met last in the key's place, nil once forgotten; only restore and
-	// forget set them.
-	srv    contract.ClusterServer
-	attrID datatype.AttributeID
-	// label: a bridged LabelList, kept in persistUserLabels' form;
-	// labelSrv: the UserLabel server whose list an owed label key is
+	// srv is where the held value is read: the server restore met last in
+	// the slot, nil once forgotten; only restore and forget set it.
+	srv contract.ClusterServer
+	// labelSrv is the UserLabel server whose list an owed label key is
 	// written from when the node stops (a change or a rollback the store
 	// refused).
-	label    bool
 	labelSrv contract.ClusterServer
 }
 
@@ -214,52 +255,46 @@ type nvServer struct {
 	unsubscribe func()
 }
 
-// keyState is key's state, made on first use.
-func (v *nonVolatile) keyState(key string) *nvKey {
+// keyState is id's state, made on first use.
+func (v *nonVolatile) keyState(id nvID) *nvKey {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	k := v.keys[key]
+	k := v.keys[id]
 	if k == nil {
 		if v.keys == nil {
-			v.keys = map[string]*nvKey{}
+			v.keys = map[nvID]*nvKey{}
 		}
-		k = &nvKey{label: strings.HasPrefix(key, bridgedUserLabelKeyRoot)}
-		v.keys[key] = k
+		k = &nvKey{id: id, setting: id.setting()}
+		v.keys[id] = k
 	}
 	return k
 }
 
 var _ endpoint.WritePersister = (*nonVolatile)(nil)
 
-// key is the settings key of attrID of srv on ep, false for an attribute
-// the persister does not keep.
-func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) (string, bool) {
+// keeps reports whether the persister keeps attrID of srv on ep.
+func (v *nonVolatile) keeps(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
 	clusterID := srv.MatterDescribe().ID
 	if !nonVolatileKept(clusterID, attrID) || !comparableServer(srv) {
-		return "", false
+		return false
 	}
 	// Nothing could restore a value the server takes neither a restore
 	// nor a setter for.
 	if !restorable(srv) {
-		return "", false
+		return false
 	}
 	switch {
 	case ep.IsRoot():
 		// The node's own: a server the host mounts there is the host's.
-		if !slices.Contains(v.n.root.servers, srv) || slices.Contains(v.n.cfg.RootServers, srv) {
-			return "", false
-		}
+		return slices.Contains(v.n.root.servers, srv) && !slices.Contains(v.n.cfg.RootServers, srv)
 	case ep.IsAggregator():
 		// The Aggregator's own servers hold no such attribute but its
 		// UserLabel (buildLabels); the rest are the host's.
-		return "", false
+		return false
 	default:
 		h, ok := ep.Source.(attributeHolder)
-		if !ok || !h.HoldsAttribute(clusterID, attrID) {
-			return "", false
-		}
+		return ok && h.HoldsAttribute(clusterID, attrID)
 	}
-	return nonVolatileKey(ep, clusterID, attrID), true
 }
 
 // comparableServer reports whether srv is a value that can be compared:
@@ -296,27 +331,6 @@ func nonVolatileKept(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 	return !keptElsewhere[clusterAttribute{clusterID, attrID}] && !keptElsewhereClusters[clusterID]
 }
 
-// nonVolatileKey is the settings key of clusterID's attrID on ep.
-func nonVolatileKey(ep *endpoint.Endpoint, clusterID datatype.ClusterID, attrID datatype.AttributeID) string {
-	return fmt.Sprintf("%s.%04x", nonVolatileSlot(ep, clusterID), attrID)
-}
-
-// nonVolatileSlot is the part of clusterID's keys on ep before the
-// attribute: one server holds it at a time.
-func nonVolatileSlot(ep *endpoint.Endpoint, clusterID datatype.ClusterID) string {
-	at, ok := keyString(ep.SourceKey)
-	if !ok {
-		at = "@" + strconv.FormatUint(uint64(ep.ID), 10)
-	}
-	return nonVolatileSlotAt(at, clusterID)
-}
-
-// nonVolatileSlotAt is clusterID's slot at at, an endpoint's stable key
-// (or "@" and its number).
-func nonVolatileSlotAt(at string, clusterID datatype.ClusterID) string {
-	return fmt.Sprintf("%s%s.%04x", nonVolatileKeyRoot, at, clusterID)
-}
-
 // PersistWrite implements [endpoint.WritePersister]: the value as TLV,
 // hex-encoded, under the attribute's key; for a bridged endpoint's
 // UserLabel list the JSON persistUserLabels restores. Only the writes of
@@ -326,13 +340,14 @@ func nonVolatileSlotAt(at string, clusterID datatype.ClusterID) string {
 // under MaintenanceMode), or one a change reported meanwhile. A write
 // that reaches a server no longer in the key's place is not stored.
 func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (func(applied bool), error) {
-	key, stored, ok := v.storedForm(ep, srv, attrID, value)
+	id, stored, ok := v.storedForm(ep, srv, attrID, value)
 	if !ok {
 		return nil, nil
 	}
 	st := v.n.persisted.st
 	ctx = context.WithoutCancel(ctx)
-	k := v.keyState(key)
+	k := v.keyState(id)
+	label := id.label()
 	k.write.Lock()
 	k.store.Lock()
 	// The key is the server's that restore met last in its place (k.srv,
@@ -341,12 +356,12 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	// write was resolved on — is not stored, and the key stays with the
 	// server that holds it (R2-P2-rr-ctl-01). A label key is the server's
 	// whose list persistUserLabels keeps.
-	if k.label && !v.n.userLabels.tracks(srv) || !k.label && k.srv != srv {
+	if label && !v.n.userLabels.tracks(srv) || !label && k.srv != srv {
 		k.store.Unlock()
 		k.write.Unlock()
 		return nil, nil
 	}
-	prev, had, err := st.GetSetting(ctx, store.Setting(key))
+	prev, had, err := st.GetSetting(ctx, store.Setting(k.setting))
 	// A value the store holds already is not written again: the write
 	// changes nothing stored (review II, R2-P5-write-04). Nor is one the
 	// server holds under a key never stored: a write of the held value
@@ -356,19 +371,19 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 	// is not skipped: the server holds a change the store refused, which
 	// a restart would not serve (review II, R2-C2-store-2402).
 	wrote := !had || prev != stored
-	if err == nil && !had && !k.label && !k.owed {
+	if err == nil && !had && !label && !k.owed {
 		if held, ok := v.heldForm(k); ok && held == stored {
 			wrote = false
 		}
 	}
 	if err == nil && wrote {
-		err = st.SetSetting(ctx, store.Setting(key), stored)
+		err = st.SetSetting(ctx, store.Setting(k.setting), stored)
 	}
 	if err != nil {
 		k.store.Unlock()
 		k.write.Unlock()
-		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
-		return nil, fmt.Errorf("node: persist %s: %w", key, err)
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
+		return nil, fmt.Errorf("node: persist %s: %w", k.setting, err)
 	}
 	k.stored, k.known, k.owed = stored, true, false
 	k.writing, k.dirty = true, false
@@ -379,14 +394,14 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		defer k.store.Unlock()
 		dirty := k.dirty
 		k.writing, k.dirty = false, false
-		if !k.label && (applied || dirty) {
+		if !label && (applied || dirty) {
 			if k.restoring {
 				// A server restore sets in the key's place since: it
 				// stores the held value once all of its are set.
 				k.moved = true
 				return
 			}
-			v.storeHeld(ctx, k, key)
+			v.storeHeld(ctx, k)
 			return
 		}
 		if applied {
@@ -402,10 +417,10 @@ func (v *nonVolatile) PersistWrite(ctx context.Context, ep *endpoint.Endpoint, s
 		if !had {
 			prev = ""
 		}
-		if err := st.SetSetting(ctx, store.Setting(key), prev); err != nil {
-			v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+		if err := st.SetSetting(ctx, store.Setting(k.setting), prev); err != nil {
+			v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 			k.owed = true
-			if k.label {
+			if label {
 				k.labelSrv = srv
 			}
 			return
@@ -423,26 +438,26 @@ func (v *nonVolatile) heldForm(k *nvKey) (string, bool) {
 	if k.srv == nil {
 		return "", false
 	}
-	val, ok := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), k.attrID)
+	val, ok := k.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), k.id.attribute)
 	if !ok {
 		return "", false
 	}
 	b, err := bridge.AttributeValueTLV(val)
 	if err != nil {
-		v.n.logger.Debug("nonvolatile.persist", slog.Uint64("attribute", uint64(k.attrID)), slog.Any("err", err))
+		v.n.logger.Debug("nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		return "", false
 	}
 	return hex.EncodeToString(b), true
 }
 
-// storeHeld stores the value k's server holds under key when the store
-// does not hold it already; a store that refuses it is logged and the key
-// owed (written again at the next change and when the node stops). The
-// caller holds k.store. A crash before it ran leaves the value stored
-// before the change. A label key is [nonVolatile.storeLabel]'s.
-func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
-	if k.label {
-		v.storeLabel(ctx, k, key)
+// storeHeld stores the value k's server holds when the store does not hold
+// it already; a store that refuses it is logged and the key owed (written
+// again at the next change and when the node stops). The caller holds
+// k.store. A crash before it ran leaves the value stored before the change.
+// A label key is [nonVolatile.storeLabel]'s.
+func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey) {
+	if k.id.label() {
+		v.storeLabel(ctx, k)
 		return
 	}
 	held, ok := v.heldForm(k)
@@ -452,8 +467,8 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
 	if k.known && !k.owed && held == k.stored {
 		return
 	}
-	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(key), held); err != nil {
-		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+	if err := v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), held); err != nil {
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		k.owed = true
 		return
 	}
@@ -461,20 +476,20 @@ func (v *nonVolatile) storeHeld(ctx context.Context, k *nvKey, key string) {
 }
 
 // labelChanged stores the list a bridged UserLabel server holds after a
-// change of it (persistUserLabels' subscription) under key, under the
-// key's store lock as every other nonvolatile key's change: a host's
+// change of it (persistUserLabels' subscription), id its [bridgedLabelID],
+// under the key's store lock as every other nonvolatile key's change: a host's
 // change and a controller's write of the list are stored one after the
 // other, each as the list the server holds then, so the older list is
 // never stored last; a refused store owes the key, written again at the
 // next change and when the node stops (review II, R2-P6-store-2416). A
 // server the node let go of meanwhile (a forgotten or replaced endpoint)
 // stores nothing.
-func (v *nonVolatile) labelChanged(ctx context.Context, key string, srv contract.ClusterServer) {
-	k := v.keyState(key)
+func (v *nonVolatile) labelChanged(ctx context.Context, id nvID, srv contract.ClusterServer) {
+	k := v.keyState(id)
 	k.store.Lock()
 	defer k.store.Unlock()
 	k.labelSrv = srv
-	v.storeLabel(ctx, k, key)
+	v.storeLabel(ctx, k)
 }
 
 // storeLabel writes a label key from the list its UserLabel server holds
@@ -483,7 +498,7 @@ func (v *nonVolatile) labelChanged(ctx context.Context, key string, srv contract
 // in its place stores its own list. A refused store owes the key: a
 // change ([nonVolatile.labelChanged]) or a refused rollback. The caller
 // holds k.store.
-func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
+func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey) {
 	srv := k.labelSrv
 	if srv == nil {
 		return
@@ -494,10 +509,10 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 	}
 	b, err := json.Marshal(specserver.StateOf[userlabeldef.State](ctx, srv).LabelList)
 	if err == nil {
-		err = v.n.persisted.st.SetSetting(ctx, store.Setting(key), string(b))
+		err = v.n.persisted.st.SetSetting(ctx, store.Setting(k.setting), string(b))
 	}
 	if err != nil {
-		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
+		v.n.logger.WarnContext(ctx, "nonvolatile.persist", slog.String("key", k.setting), slog.Any("err", err))
 		k.owed = true
 		return
 	}
@@ -507,40 +522,35 @@ func (v *nonVolatile) storeLabel(ctx context.Context, k *nvKey, key string) {
 // changed stores each attribute of keys that c reports, from the server's
 // change notification: a controller's write in progress of the attribute
 // stores it in its done.
-func (v *nonVolatile) changed(ctx context.Context, keys map[datatype.AttributeID]nvAttr, c contract.Change) {
-	for _, id := range c.Attributes {
-		a, ok := keys[id]
+func (v *nonVolatile) changed(ctx context.Context, keys map[datatype.AttributeID]*nvKey, c contract.Change) {
+	for _, attrID := range c.Attributes {
+		k, ok := keys[attrID]
 		if !ok {
 			continue
 		}
-		a.k.store.Lock()
+		k.store.Lock()
 		switch {
-		case a.k.restoring:
-			a.k.moved = true
-		case a.k.writing:
-			a.k.dirty = true
+		case k.restoring:
+			k.moved = true
+		case k.writing:
+			k.dirty = true
 		default:
-			v.storeHeld(ctx, a.k, a.key)
+			v.storeHeld(ctx, k)
 		}
-		a.k.store.Unlock()
+		k.store.Unlock()
 	}
 }
 
-// nvAttr is one attribute of a server met: its key and the key's state.
-type nvAttr struct {
-	key string
-	k   *nvKey
-}
-
-// storedForm is the key and the settings value of a write the persister
+// storedForm is the name and the settings value of a write the persister
 // keeps; false for one it does not.
-func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (key, stored string, ok bool) {
-	if srv.MatterDescribe().ID == userlabeldef.ClusterID && attrID == userlabeldef.AttrLabelList && !ep.IsRoot() && !ep.IsAggregator() {
-		return v.bridgedUserLabel(ep, value)
+func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) (id nvID, stored string, ok bool) {
+	id = nvID{nvSlotOf(ep, srv.MatterDescribe().ID), attrID}
+	if id.label() && !ep.IsRoot() && !ep.IsAggregator() {
+		stored, ok = bridgedUserLabel(ep, value)
+		return id, stored, ok
 	}
-	key, ok = v.key(ep, srv, attrID)
-	if !ok {
-		return "", "", false
+	if !v.keeps(ep, srv, attrID) {
+		return nvID{}, "", false
 	}
 	var val any
 	if !value.IsNull {
@@ -548,26 +558,26 @@ func (v *nonVolatile) storedForm(ep *endpoint.Endpoint, srv contract.ClusterServ
 	}
 	b, err := bridge.AttributeValueTLV(val)
 	if err != nil {
-		v.n.logger.Warn("nonvolatile.persist", slog.String("key", key), slog.Any("err", err))
-		return "", "", false
+		v.n.logger.Warn("nonvolatile.persist", slog.String("key", id.setting()), slog.Any("err", err))
+		return nvID{}, "", false
 	}
-	return key, hex.EncodeToString(b), true
+	return id, hex.EncodeToString(b), true
 }
 
-// bridgedUserLabel is the key and value of a write of a bridged
-// endpoint's LabelList, in the form persistUserLabels restores: stored
-// before the write answers, as the root's list is (buildLabels).
-func (v *nonVolatile) bridgedUserLabel(ep *endpoint.Endpoint, value im.AttributeValue) (key, stored string, ok bool) {
-	k, keyed := keyString(ep.SourceKey)
-	if !keyed {
-		return "", "", false
+// bridgedUserLabel is the settings value of a write of a bridged endpoint's
+// LabelList, in the form persistUserLabels restores: stored before the
+// write answers, as the root's list is (buildLabels). False for an endpoint
+// without a stable key, whose list the store does not keep.
+func bridgedUserLabel(ep *endpoint.Endpoint, value im.AttributeValue) (stored string, ok bool) {
+	if _, keyed := keyString(ep.SourceKey); !keyed {
+		return "", false
 	}
 	b, err := json.Marshal(value.Value)
 	if err != nil {
 		// Not a list the server takes either; it refuses the write.
-		return "", "", false
+		return "", false
 	}
-	return bridgedUserLabelKeyRoot + k, string(b), true
+	return string(b), true
 }
 
 // restore sets every attribute of srv on ep the persister keeps to the
@@ -580,16 +590,16 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	if def == nil {
 		return
 	}
-	keys := map[datatype.AttributeID]nvAttr{}
+	slot := nvSlotOf(ep, def.ID)
+	keys := map[datatype.AttributeID]*nvKey{}
 	for i := range def.Attributes {
-		if key, kept := v.key(ep, srv, def.Attributes[i].ID); kept {
-			keys[def.Attributes[i].ID] = nvAttr{key: key, k: v.keyState(key)}
+		if attrID := def.Attributes[i].ID; v.keeps(ep, srv, attrID) {
+			keys[attrID] = v.keyState(nvID{slot, attrID})
 		}
 	}
 	if len(keys) == 0 {
 		return
 	}
-	slot := nonVolatileSlot(ep, srv.MatterDescribe().ID)
 	v.mu.Lock()
 	if _, met := v.servers[srv]; met || v.stopped {
 		v.mu.Unlock()
@@ -602,7 +612,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	}
 	rec := &nvServer{unsubscribe: func() {}}
 	if v.servers == nil {
-		v.servers, v.slots = map[contract.ClusterServer]*nvServer{}, map[string]contract.ClusterServer{}
+		v.servers, v.slots = map[contract.ClusterServer]*nvServer{}, map[nvSlot]contract.ClusterServer{}
 	}
 	v.servers[srv], v.slots[slot] = rec, srv
 	v.mu.Unlock()
@@ -610,36 +620,35 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 		release()
 	}
 	restored := map[datatype.AttributeID]any{}
-	for _, id := range slices.Sorted(maps.Keys(keys)) {
-		a := keys[id]
-		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(a.key))
-		a.k.store.Lock()
-		a.k.srv, a.k.attrID = srv, id
-		a.k.restoring = true
+	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
+		k := keys[attrID]
+		raw, found, err := v.n.persisted.st.GetSetting(ctx, store.Setting(k.setting))
+		k.store.Lock()
+		k.srv, k.restoring = srv, true
 		if err == nil {
-			a.k.stored, a.k.known = raw, true
+			k.stored, k.known = raw, true
 		}
-		a.k.store.Unlock()
+		k.store.Unlock()
 		if err != nil {
-			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 			continue
 		}
 		if !found || raw == "" {
 			continue
 		}
-		val, cut, err := decodeNonVolatile(def.Attribute(id), raw)
+		val, cut, err := decodeNonVolatile(def.Attribute(attrID), raw)
 		if cut > 0 {
 			// The value is not logged: the generated model does not carry
 			// matter.js's isSecret, so a secret container cannot be told
 			// apart and redacted as matter.js redacts it (Datasource.ts:156-163).
-			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key),
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting),
 				slog.String("what", "stored strings shortened to their bound in UTF-8 bytes"), slog.Int("count", cut))
 		}
 		if err != nil {
-			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", a.key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", k.setting), slog.Any("err", err))
 			continue
 		}
-		restored[id] = typedLike(srv, id, val)
+		restored[attrID] = typedLike(srv, attrID, val)
 	}
 	// Subscribed before the values are set, so a companion the restore
 	// moves is stored as well — once every value is set: a value set on
@@ -668,7 +677,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 // state source, a sink) is the port's: the server serves what the port
 // says, and the refusal is logged at Debug only. ctx is the restore's;
 // specserver enters it as a host call's (RestorePatch, SetPatch).
-func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServer, keys map[datatype.AttributeID]nvAttr, restored map[datatype.AttributeID]any) {
+func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServer, keys map[datatype.AttributeID]*nvKey, restored map[datatype.AttributeID]any) {
 	if len(restored) == 0 {
 		return
 	}
@@ -693,9 +702,9 @@ func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServe
 		switch {
 		case err == nil:
 		case errors.Is(err, specserver.ErrNotHeld):
-			v.n.logger.DebugContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
+			v.n.logger.DebugContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].setting), slog.Any("err", err))
 		default:
-			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].key), slog.Any("err", err))
+			v.n.logger.WarnContext(ctx, "nonvolatile.restore", slog.String("key", keys[id].setting), slog.Any("err", err))
 		}
 	}
 }
@@ -703,16 +712,16 @@ func (v *nonVolatile) setRestored(ctx context.Context, srv contract.ClusterServe
 // restored ends restore's setting of keys: each one a change was reported
 // for meanwhile stores the value its server now holds, unless the node
 // stopped.
-func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeID]nvAttr, stopped bool) {
-	for _, id := range slices.Sorted(maps.Keys(keys)) {
-		a := keys[id]
-		a.k.store.Lock()
-		moved := a.k.moved
-		a.k.restoring, a.k.moved = false, false
+func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeID]*nvKey, stopped bool) {
+	for _, attrID := range slices.Sorted(maps.Keys(keys)) {
+		k := keys[attrID]
+		k.store.Lock()
+		moved := k.moved
+		k.restoring, k.moved = false, false
 		if moved && !stopped {
-			v.storeHeld(ctx, a.k, a.key)
+			v.storeHeld(ctx, k)
 		}
-		a.k.store.Unlock()
+		k.store.Unlock()
 	}
 }
 
@@ -733,17 +742,13 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // error is the store's; a refused erasure leaves every value stored.
 func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 	ctx = context.WithoutCancel(ctx)
-	labelKeys := make([]string, 0, len(endpointKeys))
-	for _, key := range endpointKeys {
-		labelKeys = append(labelKeys, bridgedUserLabelKeyRoot+key)
-	}
 	// Released before the keys are read: a label write that finds its
 	// key's state only after this is not stored (PersistWrite).
-	v.n.userLabels.release(labelKeys)
+	v.n.userLabels.release(endpointKeys)
 	v.mu.Lock()
 	var unsubscribes []func()
 	for slot, srv := range v.slots {
-		if !slotOfAny(slot, endpointKeys) {
+		if !slices.Contains(endpointKeys, slot.at) {
 			continue
 		}
 		if rec := v.servers[srv]; rec != nil {
@@ -753,9 +758,9 @@ func (v *nonVolatile) forget(ctx context.Context, endpointKeys []string) error {
 		delete(v.slots, slot)
 	}
 	known := map[string]*nvKey{}
-	for key, k := range v.keys {
-		if k.label && slices.Contains(labelKeys, key) || !k.label && keyOfAny(key, endpointKeys) {
-			known[key] = k
+	for id, k := range v.keys {
+		if slices.Contains(endpointKeys, id.slot.at) {
+			known[k.setting] = k
 		}
 	}
 	v.mu.Unlock()
@@ -796,8 +801,8 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 // under at endpointKeys: every attribute it keeps of every cluster this
 // build defines (schema.ClusterNames with a registered definition): the
 // keys an erasure deletes. A prefix delete would take the keys of a stable
-// key that extends a forgotten one by a dot and a hex segment
-// ([slotOfAny]), so the erasure names its keys.
+// key that extends a forgotten one by a dot and a hex segment, so the
+// erasure names its keys.
 func nonVolatileCandidates(endpointKeys []string) []string {
 	var keys []string
 	for clusterID := range schema.Clusters() {
@@ -810,34 +815,11 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 				continue
 			}
 			for _, at := range endpointKeys {
-				keys = append(keys, fmt.Sprintf("%s.%04x", nonVolatileSlotAt(at, clusterID), def.Attributes[i].ID))
+				keys = append(keys, nvID{nvSlot{at, clusterID}, def.Attributes[i].ID}.setting())
 			}
 		}
 	}
 	return keys
-}
-
-// keyOfAny reports whether key ([nonVolatileKey]) is an attribute's key
-// in a cluster's slot at one of endpointKeys ([slotOfAny]).
-func keyOfAny(key string, endpointKeys []string) bool {
-	i := strings.LastIndexByte(key, '.')
-	return i > 0 && slotOfAny(key[:i], endpointKeys)
-}
-
-// slotOfAny reports whether slot ([nonVolatileSlot]) is a cluster's slot
-// at one of endpointKeys: the key, a dot and the cluster id in hex, so a
-// key that extends another by a dot is not taken for it.
-func slotOfAny(slot string, endpointKeys []string) bool {
-	for _, key := range endpointKeys {
-		rest, ok := strings.CutPrefix(slot, nonVolatileKeyRoot+key+".")
-		if !ok || rest == "" || strings.Contains(rest, ".") {
-			continue
-		}
-		if _, err := strconv.ParseUint(rest, 16, 32); err == nil {
-			return true
-		}
-	}
-	return false
 }
 
 // stop ends the persister: no change is stored from here on, and every
@@ -850,15 +832,15 @@ func (v *nonVolatile) stop(ctx context.Context) {
 	for _, rec := range v.servers {
 		unsubscribes = append(unsubscribes, rec.unsubscribe)
 	}
-	keys := maps.Clone(v.keys)
+	keys := slices.Collect(maps.Values(v.keys))
 	v.mu.Unlock()
 	for _, unsubscribe := range unsubscribes {
 		unsubscribe()
 	}
-	for key, k := range keys {
+	for _, k := range keys {
 		k.store.Lock()
 		if k.owed {
-			v.storeHeld(ctx, k, key)
+			v.storeHeld(ctx, k)
 		}
 		k.store.Unlock()
 	}

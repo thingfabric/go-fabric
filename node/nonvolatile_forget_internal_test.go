@@ -3,24 +3,28 @@
 
 package node
 
-import "testing"
+import (
+	"testing"
 
-// TestSlotOfAny: a forgotten key names its own clusters' slots, a
-// manufacturer-specific cluster's included, and not those of a key that
-// extends it by a dot.
-func TestSlotOfAny(t *testing.T) {
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
+)
+
+// TestNonVolatileSettingKeys holds the settings key of each kind of value to
+// what earlier releases wrote: a database of theirs reads back.
+func TestNonVolatileSettingKeys(t *testing.T) {
 	t.Parallel()
-	for slot, want := range map[string]bool{
-		"nonvolatile.x.0201":       true,
-		"nonvolatile.x.fff1fc00":   true,
-		"nonvolatile.x.ab.0201":    false,
-		"nonvolatile.xy.0201":      false,
-		"nonvolatile.x.":           false,
-		"nonvolatile.x.0201.0012":  false,
-		"bridged.userlabel.x.0041": false,
+	keyed := nvSlotOf(&endpoint.Endpoint{ID: 7, SourceKey: endpoint.StringKey("lamp.ab")}, onoffdef.ClusterID)
+	numbered := nvSlotOf(&endpoint.Endpoint{ID: 7}, onoffdef.ClusterID)
+	for want, id := range map[string]nvID{
+		"nonvolatile.lamp.ab.0006.4003":   {keyed, onoffdef.AttrStartUpOnOff},
+		"nonvolatile.@7.0006.4003":        {numbered, onoffdef.AttrStartUpOnOff},
+		"nonvolatile.x.fff1fc00.fff10001": {nvSlot{"x", 0xFFF1FC00}, datatype.AttributeID(0xFFF10001)},
+		"bridged_user_label.x":            bridgedLabelID("x"),
 	} {
-		if got := slotOfAny(slot, []string{"x"}); got != want {
-			t.Errorf("slotOfAny(%q, [x]) = %v, want %v", slot, got, want)
+		if got := id.setting(); got != want {
+			t.Errorf("%+v is kept under %q, want %q", id, got, want)
 		}
 	}
 }
