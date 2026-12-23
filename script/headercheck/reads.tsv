@@ -178,7 +178,7 @@ bridge/occupancy_unobserved_event_test.go	90069d7bdc92	mirrors behaviour	matter.
 bridge/operational_by_fabric_test.go	043d9bbd4264	mirrors behaviour	matter.js	packages/protocol/src/advertisement/Advertiser.ts	passages	-
 bridge/operational_port_parity_matterjs_test.go	5c7c63082db5	ported test	matter.js	packages/node/test/node/ServerNodeTest.ts	passages	-
 bridge/ota_provider_link.go	890dfea42a7a	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
-bridge/outbound_reliable.go	92fbf1b1c870	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
+bridge/outbound_reliable.go	ad75a14ca5e8	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	whole	-
 bridge/outbound_reliable_test.go	78b58be6e27f	mirrors behaviour	matter.js	packages/protocol/src/session/SessionIntervals.ts	passages	-
 bridge/outbound_track_exchange_test.go	f8f76ef0e6e0	own	-	-	whole	-
 bridge/pairsignal.go	83589a7dea0b	own	-	-	whole	-
@@ -849,7 +849,7 @@ cluster/sensing/sourcefeed.go	7fdcb8de9b00	own	-	-	whole	-
 cluster/servicearea/held.go	ad8161df80b6	own	-	-	whole	-
 cluster/servicearea/origin_test.go	cca1e2f63a6b	own	-	-	whole	-
 cluster/servicearea/servicearea.go	5f5476c469f4	mirrors behaviour	matter.js	packages/node/src/behaviors/service-area/ServiceAreaServer.ts	whole	-
-cluster/servicearea/typed.go	258efb520b17	mirrors behaviour	matter.js	packages/node/src/behaviors/service-area/ServiceAreaServer.ts	whole	-
+cluster/servicearea/typed.go	27b2c5a23e06	mirrors behaviour	matter.js	packages/node/src/behaviors/service-area/ServiceAreaServer.ts	whole	-
 cluster/spec/access_internal_test.go	40f1de03c4ec	own	-	-	whole	-
 cluster/spec/aspects_parity_matterjs_test.go	4d3811a03707	ported test	matter.js	packages/model/test/aspects/ConformanceTest.ts	passages	-
 cluster/spec/bounds.go	6d507deeba4f	mirrors behaviour	matter.js	packages/general/src/util/Bytes.ts	whole	-
@@ -1062,7 +1062,7 @@ controller/ca/ca.go	cc07b4560995	mirrors behaviour	matter.js	packages/protocol/s
 controller/ca/cats_parity_matterjs_test.go	41f16db4d2f8	mirrors behaviour	matter.js	packages/types/src/datatype/CaseAuthenticatedTag.ts	whole	-
 controller/ca/crypto_parity_matterjs_test.go	55b7f910ce14	ported test	matter.js	packages/general/test/crypto/StandardCryptoTest.ts	passages	-
 controller/ca/doc.go	0e6aebf7a471	own	-	-	whole	-
-controller/ca/encode.go	785fde8e7b9e	mirrors behaviour	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	passages	-
+controller/ca/encode.go	3746cef8e85f	mirrors behaviour	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	passages	-
 controller/ca/keyfile/keyfile.go	048b32b23d8b	own	-	-	whole	-
 controller/ca/keyfile/keyfile_test.go	4d5623bcbf57	own	-	-	whole	-
 controller/ca/persist.go	011e0cfa5d8b	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	whole	-
@@ -1204,7 +1204,7 @@ controller/commissioner/errors.go	55dca41969ca	mirrors behaviour	matter.js	packa
 controller/commissioner/export_test.go	8e081f04e9bb	mirrors behaviour	matter.js	packages/node/test/node/OperationalCertificateUpdateTest.ts	whole	-
 controller/commissioner/fabric.go	c6c974645d0d	mirrors behaviour	matter.js	packages/protocol/src/fabric/Fabric.ts	whole	-
 controller/commissioner/fabric_record_test.go	00fd2f688a49	own	-	-	whole	-
-controller/commissioner/fabricauthority.go	8a8b5d779d34	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	whole	-
+controller/commissioner/fabricauthority.go	3d6788c9565b	mirrors behaviour	matter.js	packages/protocol/src/fabric/FabricAuthority.ts	whole	-
 controller/commissioner/flow.go	e4e1069f7e16	parallel structure	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
 controller/commissioner/give_up_test.go	a8030fdd6766	mirrors behaviour	matter.js	packages/protocol/src/session/pase/PaseServer.ts	passages	-
 controller/commissioner/jcm.go	d9aa163c9c47	parallel structure	connectedhomeip	src/controller/jcm/DeviceCommissioner.cpp	passages	-
@@ -1213,12 +1213,12 @@ controller/commissioner/network_test.go	cc96c29f053a	mirrors behaviour	matter.js
 controller/commissioner/noc_update.go	429d1da674a4	parallel structure	matter.js	packages/protocol/src/peer/OperationalCertificateUpdate.ts	whole	-
 controller/commissioner/noc_update_fabric_changed_test.go	fde7269f95e2	mirrors behaviour	matter.js	packages/protocol/src/peer/PeerCommunicationError.ts	passages	-
 controller/commissioner/node_test.go	f460dc302551	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts	whole	-
-controller/commissioner/progress.go	16eb680bdd62	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
+controller/commissioner/progress.go	9e7ab2f29e1f	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
 controller/commissioner/progress_test.go	f54fad54c26a	mirrors behaviour	matter.js	packages/protocol/src/peer/ControllerCommissioningFlow.ts	whole	-
-controller/commissioner/reconnect_probe.go	3e020d7f78ab	own	-	-	whole	-
+controller/commissioner/reconnect_probe.go	7d4c370730f0	own	-	-	whole	-
 controller/commissioner/reported.go	ef789ac9964f	mirrors behaviour	matter.js	packages/protocol/src/action/client/InputChunk.ts	whole	-
 controller/commissioner/scan_networks_rejection_parity_matterjs_test.go	fef9b50d2be7	ported test	matter.js	packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts	passages	-
-controller/commissioner/tracing.go	a32ab192906a	own	-	-	whole	-
+controller/commissioner/tracing.go	ddb62743e6e7	own	-	-	whole	-
 controller/commissioner/wire.go	736114e1d8fc	mirrors behaviour	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts	whole	-
 controller/controller.go	96be8f862ce5	mirrors behaviour	matter.js	packages/matter.js/src/CommissioningController.ts	whole	-
 controller/controller_test.go	37fbbe109a89	mirrors behaviour	matter.js	packages/matter.js/src/MatterController.ts	passages	-
@@ -1261,7 +1261,7 @@ controller/internal/updates/announcements.go	4e55f1c98eb7	parallel structure	mat
 controller/internal/updates/available.go	81e7f4b6455c	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/check_error.go	e6e45d21c050	own	-	-	whole	-
 controller/internal/updates/consents.go	3a9392fbda9a	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
-controller/internal/updates/deps.go	df2e85552862	mirrors behaviour	-	-	whole	-
+controller/internal/updates/deps.go	0221d71410e4	mirrors behaviour	-	-	whole	-
 controller/internal/updates/diag.go	66398d50d2a4	own	-	-	whole	-
 controller/internal/updates/doc.go	78c61df8f9bf	own	-	-	whole	-
 controller/internal/updates/images_checksum_test.go	2fbf51d387b3	own	-	-	whole	-
@@ -2114,13 +2114,13 @@ script/clustergen/declare.go	a80add01fffc	mirrors behaviour	matter.js	packages/n
 script/clustergen/default_value_parity_matterjs_test.go	11481dd52e03	ported test	matter.js	packages/model/test/logic/DefaultValueTest.ts	passages	-
 script/clustergen/format.go	b515f9f09424	own	-	-	whole	-
 script/clustergen/gen.go	bce6359c0728	mirrors behaviour	matter.js	packages/model/src/logic/EncodedConstraint.ts	whole	-
-script/clustergen/hosts.go	a072f0ac6729	mirrors behaviour	connectedhomeip	examples/evse-app/evse-common/include/EnergyEvseDelegateImpl.h	whole	-
+script/clustergen/hosts.go	b0d36a885c7b	mirrors behaviour	connectedhomeip	examples/evse-app/evse-common/include/EnergyEvseDelegateImpl.h	whole	-
 script/clustergen/hosts_jointfabric.go	f634d5f18efa	parallel structure	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/hull.go	829846cd267a	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
 script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
-script/clustergen/ports_camera.go	38b6b4733272	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
-script/clustergen/ports_device.go	afaed8bf373f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
+script/clustergen/ports_camera.go	3d664afdbd1d	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
+script/clustergen/ports_device.go	68ab4b51c33d	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
 script/clustergen/ports_jointfabric.go	8e4ec0e274b0	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	1a3b75798075	mirrors behaviour	-	-	whole	-

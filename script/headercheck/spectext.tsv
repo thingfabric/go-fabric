@@ -26,14 +26,14 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	59c2c03832ed	0
+CHANGELOG.md	3e15fcccccce	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
 Makefile	ce698ee36fea	0
 NOTICE	074a380a718f	0
 README.md	ce189e12a78d	0
-THIRD-PARTY-NOTICES.md	3ee2229214c2	0
+THIRD-PARTY-NOTICES.md	737ddea81204	0
 bdx/bdx_parity_matterjs_test.go	c4e404952daf	0
 bdx/body_sealed_internal_test.go	88f0785c1824	0
 bdx/designator.go	34a71e5a3f31	0
@@ -3892,7 +3892,7 @@ docs/guides/limits.md	c5a88ba1b15f	0
 docs/guides/linking.md	eb746bb1726a	0
 docs/guides/migrating-to-the-facade.md	343544ae3daa	0
 docs/guides/network-infrastructure.md	fd6571c96f27	0
-docs/guides/observability.md	7b26b971694d	0
+docs/guides/observability.md	f331675faf2b	0
 docs/guides/operations.md	1f5c4f32a1a5	0
 docs/guides/persistence.md	2a9225a64397	0
 docs/guides/ports.md	3b4a721f8afa	0
@@ -4635,7 +4635,7 @@ internal/chiptool/gocert_mdns_test.go	6136029def63	0
 internal/chiptool/gocert_media_test.go	dce3a4f2a665	0
 internal/chiptool/gocert_opcreds_test.go	f14a7c156d7b	0
 internal/chiptool/gocert_payload_test.go	bfc538a79607	0
-internal/chiptool/gocert_prompt_test.go	8539ca1bedf0	0
+internal/chiptool/gocert_prompt_test.go	2ec39233f3c7	0
 internal/chiptool/gocert_sc_test.go	4d1c72a6709f	0
 internal/chiptool/gocert_select_test.go	072973821ea9	0
 internal/chiptool/gocert_su_test.go	0a3e412a80cf	0
@@ -5037,7 +5037,7 @@ node/fabric_before_start_parity_matterjs_test.go	8b5a6ce36edb	0
 node/fabric_count.go	713ff67c6c21	0
 node/fabric_count_internal_test.go	c8ea39ffdb43	0
 node/fabric_removal_wire_r4_test.go	a154168621f8	0
-node/fabric_reuse_events_test.go	fc60bc7951e5	0
+node/fabric_reuse_events_test.go	3548efa55225	0
 node/fabric_sensitive_parity_matterjs_test.go	9961cd8045c3	0
 node/fabric_state.go	d0b6862c48aa	0
 node/fabric_state_reconcile_internal_test.go	b6ec77fe2233	0
@@ -6021,7 +6021,7 @@ script/fixtures/merge.go	0034c56e8e93	0
 script/generate-level.sh	2cb3f71d8e09	0
 script/generate_matter_schema.go	718351cefd44	0
 script/headercheck/carried.tsv	b6d9b8512037	0
-script/headercheck/chip.tsv	2ace116b5786	0
+script/headercheck/chip.tsv	7327e327ecb6	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	2a6b10cf35dd	0
@@ -6052,7 +6052,7 @@ script/headercheck/overlap.go	4b3fe92c696b	0
 script/headercheck/pairs.go	4fc87936d740	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	ca6518a09e9d	0
-script/headercheck/reads.tsv	c758c75b49e9	0
+script/headercheck/reads.tsv	3cfb7cfaaaf9	0
 script/headercheck/snapshot.go	27df694a0ff9	0
 script/headercheck/sources.go	c8991de92916	0
 script/headercheck/spectext.go	321842d16653	0
@@ -6097,7 +6097,7 @@ script/nested-release-check.sh	5100df145736	0
 script/otbr-virtual-test.sh	e00903edde40	0
 script/profilegen/main.go	4dec46e07044	0
 script/profilegen/main_test.go	b87604505842	0
-script/quiescecheck/quiescecheck_test.go	74a6ce461d07	0
+script/quiescecheck/quiescecheck_test.go	04bfab1aa5e9	0
 script/quiescecheck/testdata/gaps/embedded/embedded.go	382786e9f67b	0
 script/quiescecheck/testdata/gaps/helper/helper.go	ba784b8e08cb	0
 script/quiescecheck/testdata/gaps/holder/holder.go	92e3821cdca3	0
