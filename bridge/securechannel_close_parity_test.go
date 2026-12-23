@@ -688,7 +688,7 @@ func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 
-		outbound := newOutboundReliableTracker(nil, nil)
+		outbound := newTestTracker(nil, nil)
 		now := time.Now()
 		for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
 			outbound.Track(datatype.MessageCounter(100+i), datatype.SessionID(sid), datatype.ExchangeID(i+1), []byte{0x00}, peerAddr, now)

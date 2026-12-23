@@ -138,9 +138,12 @@ func trackedBase(t *testing.T, r *unsecuredRig, exchangeID datatype.ExchangeID) 
 	tr := r.b.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for key, e := range tr.pending {
-		if key.sessionID == 0 && e.exchangeID == exchangeID {
-			return tr.entryBase(0, e.peer, time.Now())
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == exchangeID {
+			if e.peer == nil {
+				return mrp.SessionIdleIntervalDefault
+			}
+			return e.peer.base(time.Now())
 		}
 	}
 	t.Fatalf("no message of exchange %#x tracked", exchangeID)

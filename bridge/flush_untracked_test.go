@@ -45,7 +45,7 @@ func TestFlushedReportSentOnceUntracked(t *testing.T) {
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			return bridgeSess, datatype.SessionID(id) == sessionID
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
 		target := reportSend{subTarget: subTarget{src: routeOf(peerConn.LocalAddr()), sessionID: sessionID}, exchangeID: 7, flush: true}
 		report := im.ReportData{

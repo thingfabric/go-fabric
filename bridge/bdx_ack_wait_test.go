@@ -89,14 +89,14 @@ func dispatchBDXFrom(ctx context.Context, t *testing.T, dev *resumeDevice, peer 
 }
 
 // pendingOnBDXExchange is the counter of the device's message on exchange
-// x, in role, that waits for its acknowledgement, if one does.
-func pendingOnBDXExchange(dev *resumeDevice, x uint16, role exchangeRole) (uint32, bool) {
+// x, which it opened (initiator) or the peer, that waits for its acknowledgement, if one does.
+func pendingOnBDXExchange(dev *resumeDevice, x uint16, initiator bool) (uint32, bool) {
 	tr := dev.br.outboundReliable
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
-	for key, e := range tr.pending {
-		if key.sessionID != 0 && e.exchangeID == datatype.ExchangeID(x) && e.role == role {
-			return uint32(key.counter), true
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID != 0 && e.exchange.ExchangeID == datatype.ExchangeID(x) && e.exchange.Initiator == initiator {
+			return uint32(e.counter), true
 		}
 	}
 	return 0, false
@@ -194,7 +194,7 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 		// is not sent.
 		held := func(what string) {
 			t.Helper()
-			if c, ok := pendingOnBDXExchange(dev, x, exchangeResponder); !ok || datatype.MessageCounter(c) != block0.counter {
+			if c, ok := pendingOnBDXExchange(dev, x, false); !ok || datatype.MessageCounter(c) != block0.counter {
 				t.Fatalf("after %s the exchange's outstanding message is %d (held %t), want Block 0's %d", what, c, ok, block0.counter)
 			}
 		}
@@ -262,9 +262,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 		tr := dev.br.outboundReliable
 		// The second Send waits once the tracker holds its wake channel.
 		settle(t, "the second Send's wait on the SendInit", func() bool {
-			tr.mu.Lock()
-			defer tr.mu.Unlock()
-			return len(tr.freed) == 1
+			return tr.awaited()
 		})
 		select {
 		case err := <-second:
@@ -317,7 +315,7 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 		out := make(chan error, 1)
 		blocked := make(chan struct{})
 		go func() {
-			out <- tr.waitExchangeFree(context.Background(), 7, 0x10, exchangeResponder, done, func() { close(blocked) })
+			out <- tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done, func() { close(blocked) })
 		}()
 		select {
 		case <-blocked:
@@ -339,13 +337,13 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 		}
 	}
 
-	tr := newOutboundReliableTracker(nil, clock.System{})
+	tr := newTestTracker(nil, clock.System{})
 	if err := tr.trackKickable(1, 7, 0x10, false, []byte{1}, dest, now, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	out := wait(tr, make(chan struct{}))
 	tr.mu.Lock()
-	for _, e := range tr.pending {
+	for _, e := range tr.entriesLocked() {
 		e.retries = mrp.MaxRetransmissions
 	}
 	tr.mu.Unlock()
@@ -354,7 +352,7 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 		t.Fatalf("a wait whose message was given up: %v, want ErrMaxRetransmissionsReached", err)
 	}
 
-	tr = newOutboundReliableTracker(nil, clock.System{})
+	tr = newTestTracker(nil, clock.System{})
 	if err := tr.trackKickable(2, 7, 0x10, false, []byte{2}, dest, now, 0, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -367,14 +365,14 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 
 	// The slot freed and the exchange ended together — a session drop
 	// that ends its exchanges: the end wins.
-	tr = newOutboundReliableTracker(nil, clock.System{})
+	tr = newTestTracker(nil, clock.System{})
 	if err := tr.trackKickable(3, 7, 0x10, false, []byte{3}, dest, now, 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	done = make(chan struct{})
 	close(done)
 	tr.DropSession(7)
-	if err := tr.waitExchangeFree(context.Background(), 7, 0x10, exchangeResponder, done, nil); !errors.Is(err, errExchangeEnded) {
+	if err := tr.waitExchangeFree(context.Background(), mrp.ExchangeKey{SessionID: 7, ExchangeID: 0x10}, done, nil); !errors.Is(err, errExchangeEnded) {
 		t.Fatalf("a wait on a free slot of an ended exchange: %v, want errExchangeEnded", err)
 	}
 }
@@ -408,12 +406,10 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 		tr := dev.br.outboundReliable
 		// The second Send waits once the tracker holds its wake channel.
 		settle(t, "the second Send's wait on the SendInit", func() bool {
-			tr.mu.Lock()
-			defer tr.mu.Unlock()
-			return len(tr.freed) == 1
+			return tr.awaited()
 		})
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 			e.nextSendAt = time.Time{}
 		}
@@ -429,7 +425,7 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 		}
 		// Every reliable message is tracked before it is sent: none tracked
 		// is none sent.
-		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), exchangeInitiator); ok {
+		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), true); ok {
 			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
 		}
 	})
@@ -473,7 +469,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 		tr := dev.br.outboundReliable
 		due := time.Now().Add(time.Hour)
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 			e.nextSendAt = due
 		}
@@ -487,7 +483,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 		}
 		// Every reliable message is tracked before it is sent: none tracked
 		// is none sent.
-		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), exchangeInitiator); ok {
+		if c, ok := pendingOnBDXExchange(dev, uint16(ex.(*initiatedSecureExchange).exchangeID), true); ok {
 			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
 		}
 	})

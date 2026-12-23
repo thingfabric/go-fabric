@@ -85,6 +85,6 @@ func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 // holdsExchange reports whether the bridge's message on the PASE test
 // session's exchange x, as its responder, waits for its acknowledgement.
 func holdsExchange(b *Bridge, x uint16) bool {
-	_, ok := b.outboundReliable.pendingOnExchange(paseTestSessionID, datatype.ExchangeID(x), exchangeResponder)
+	_, ok := b.outboundReliable.pendingOnExchange(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: datatype.ExchangeID(x)})
 	return ok
 }

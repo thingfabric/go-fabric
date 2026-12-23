@@ -210,7 +210,7 @@ func (b *Bridge) sendReplyOpts(
 // responder's reply on the unsecured session: peer carries the
 // initiator's stated intervals and activity, which the retransmit
 // schedule uses instead of the idle default
-// ([outboundReliableTracker.trackUnsecured]). The reply is always sent: the
+// ([outboundMessage]). The reply is always sent: the
 // unsecured session's table never refuses one ([unsecuredEntryLimit]).
 func (b *Bridge) sendHandshakeReplyReliable(
 	rx inbound,
@@ -226,7 +226,7 @@ func (b *Bridge) sendHandshakeReplyReliable(
 // a session-0 reply's retransmissions follow; nil keeps the idle default.
 // installed is the secure session a session-0 reply's handshake installed
 // before the peer acknowledged the reply, zero for none
-// ([outboundReliableTracker.trackUnsecuredInstalled]).
+// ([outboundMessage]).
 func (b *Bridge) sendReplyTimed(
 	rx inbound,
 	responseOpcode uint8,
@@ -299,10 +299,12 @@ func (b *Bridge) sendReplyTimed(
 		// handled on another goroutine) before Send returns, and an ack
 		// for an untracked message is lost — the message then goes out
 		// again as a spurious retransmission.
-		// Always: a full table gives up its oldest entry, never this reply
-		// ([unsecuredEntryLimit]).
+		// Never refused: a full table gives up its oldest entry, not this
+		// reply ([unsecuredEntryLimit]).
 		if needsAck {
-			tracker.trackUnsecuredInstalled(counter, handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), datagram, rx.src, b.clk().Now(), peer, installed)
+			message := handshakeMessage(handshakeKeyOf(rx.hdr, rx.proto.ExchangeID), counter, datagram, rx.src, peer)
+			message.installed = installed
+			_ = tracker.track(message, b.clk().Now())
 		}
 		if err := b.sendRouted(listener, rx.src, 0, datagram); err != nil {
 			if needsAck {
@@ -343,9 +345,9 @@ func (b *Bridge) sendReplyTimed(
 	}
 	// Tracked before it is sent, for the reason above — and not sent at
 	// all while an earlier message of the exchange waits for its
-	// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
+	// acknowledgement ([outboundReliableTracker.track]; hs 4b).
 	if needsAck {
-		if err := tracker.TrackOnExchange(counter, rx.hdr.SessionID, rx.proto.ExchangeID, !rx.proto.Initiator, datagram, rx.src, b.clk().Now()); err != nil {
+		if err := tracker.track(outboundMessage{exchange: rx.exchange(), counter: counter, datagram: datagram, dest: rx.src}, b.clk().Now()); err != nil {
 			return fmt.Errorf("%w: %w", ErrReplySend, err)
 		}
 	}

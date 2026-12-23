@@ -22,7 +22,7 @@ import (
 // counter, Ack it, Pending drops to zero.
 func TestOutboundReliable_TrackAck(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4242}}
 	tr.Track(101, 0, 0, []byte{0xDE, 0xAD}, dest, time.Now())
 	if tr.Pending() != 1 {
@@ -52,7 +52,7 @@ func TestOutboundReliable_TrackAck(t *testing.T) {
 // (500ms × 1.1 × 1.25 = 687.5ms), not the old flat 300 ms.
 func TestOutboundReliable_TickRetransmits(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 5151}}
 	now := time.Unix(0, 0)
 	tr.Track(7, 0, 0, []byte{0xAA}, dest, now)
@@ -97,7 +97,7 @@ func TestOutboundReliable_TickRetransmits(t *testing.T) {
 // associated subscription.
 func TestOutboundReliable_TickGivesUp(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	tr.Track(3, 0, 0, []byte{0x01}, routeOf(&net.UDPAddr{}), time.Unix(0, 0))
 
 	// Drive past every retry: keep advancing time and ticking.
@@ -133,7 +133,7 @@ func TestOutboundReliable_TickGivesUp(t *testing.T) {
 func TestOutboundReliable_AbandonExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		tr := newOutboundReliableTracker(nil, nil)
+		tr := newTestTracker(nil, nil)
 		dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 3), Port: 5353}}
 		const targetExchange = uint16(0xABCD)
 		const otherExchange = uint16(0x1234)
@@ -149,7 +149,7 @@ func TestOutboundReliable_AbandonExchange(t *testing.T) {
 			t.Fatalf("Pending before abandon: got %d, want 5", tr.Pending())
 		}
 
-		cleared := tr.AbandonUnsecuredExchange(onExchange(datatype.ExchangeID(targetExchange)))
+		cleared, _ := tr.abandonUnsecuredExchange(onExchange(datatype.ExchangeID(targetExchange)))
 		if cleared != 3 {
 			t.Errorf("AbandonUnsecuredExchange: cleared %d, want 3", cleared)
 		}
@@ -168,7 +168,7 @@ func TestOutboundReliable_AbandonExchange(t *testing.T) {
 		}
 
 		// Abandoning an unknown exchange is a no-op.
-		if got := tr.AbandonUnsecuredExchange(onExchange(0xBEEF)); got != 0 {
+		if got, _ := tr.abandonUnsecuredExchange(onExchange(0xBEEF)); got != 0 {
 			t.Errorf("AbandonUnsecuredExchange on unknown exchange: cleared %d, want 0", got)
 		}
 	})
@@ -193,7 +193,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 		}
 		return 0 // unresolved → tracker falls back to the spec idle default (500ms)
 	}
-	tr := newOutboundReliableTracker(baseFor, nil)
+	tr := newTestTracker(baseFor, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4040}}
 	t0 := time.Unix(0, 0)
 
@@ -221,7 +221,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 	// Past session7's maximum bound: session7 MUST be due, session9
 	// (min bound 550ms) must NOT.
 	got := tr.Tick(t0.Add(maxFast+time.Millisecond), send)
-	if len(got) != 1 || got[0].Counter != 701 {
+	if len(got) != 1 || got[0].counter != 701 {
 		t.Fatalf("Tick past session7 max bound: got %+v, want exactly counter=701", got)
 	}
 	if len(fired) != 1 || fired[0] != 0x01 {
@@ -238,7 +238,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 
 	// Past session9's maximum bound: session9 MUST be due.
 	got = tr.Tick(t0.Add(maxSlow+time.Millisecond), send)
-	if len(got) != 1 || got[0].Counter != 702 {
+	if len(got) != 1 || got[0].counter != 702 {
 		t.Fatalf("Tick past session9 max bound: got %+v, want exactly counter=702", got)
 	}
 }
@@ -254,7 +254,7 @@ func TestOutboundReliable_PerSessionBaseInterval(t *testing.T) {
 // seeded MRP counters (Matter §4.6.1.1) happened to coincide.
 func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4141}}
 	const sessionA = uint16(11)
 	const sessionB = uint16(22)
@@ -390,7 +390,7 @@ func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 // (it is retried at its backoff).
 func TestOutboundReliable_TickSendError(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5353}}
 	now := time.Unix(0, 0)
 	tr.Track(42, 0, 0, []byte{0xAA}, dest, now)

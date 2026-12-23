@@ -77,7 +77,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
 		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: 7}
 

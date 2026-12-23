@@ -804,7 +804,7 @@ const maxUnsecuredWindows = 256
 // abandonHandshakeReplies drops the replies of the handshake key names
 // that still wait for their acknowledgement on the unsecured session: the
 // handshake ended, or moved past them
-// ([outboundReliableTracker.AbandonUnsecuredExchange]). A handshake that
+// ([outboundReliableTracker.abandonUnsecuredExchange]). A handshake that
 // fails on a message does not call it: what it sent goes on being
 // retransmitted until it is acknowledged or its retransmissions are spent
 // ([Bridge.sendHandshakeFailureReport], owner decision 173). The replies

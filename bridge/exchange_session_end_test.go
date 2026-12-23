@@ -293,10 +293,10 @@ func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		now := time.Now()
-		tr := newOutboundReliableTracker(nil, nil)
+		tr := newTestTracker(nil, nil)
 		tr.Track(7, r.sid, r.peerXID, []byte{0x00}, routeOf(r.peer.addr), now)
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 		}
 		tr.mu.Unlock()
@@ -313,10 +313,10 @@ func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newExchangeSessionRig(t)
 		now := time.Now()
-		tr := newOutboundReliableTracker(nil, nil)
+		tr := newTestTracker(nil, nil)
 		_ = tr.trackKickable(7, r.sid, r.peerXID, true, []byte{0x00}, routeOf(r.peer.addr), now, 0, nil)
 		tr.mu.Lock()
-		for _, e := range tr.pending {
+		for _, e := range tr.entriesLocked() {
 			e.retries = mrp.MaxRetransmissions
 		}
 		tr.mu.Unlock()

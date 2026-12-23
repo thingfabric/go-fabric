@@ -55,9 +55,9 @@ func (r *unsecuredRig) wantUnreportedRetransmitting(t *testing.T, key HandshakeK
 	tr := r.b.outboundReliable
 	tr.mu.Lock()
 	var counters []uint32
-	for k, e := range tr.pending {
-		if k.sessionID == 0 && e.exchangeID == key.ExchangeID {
-			counters = append(counters, uint32(k.counter))
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID == 0 && e.exchange.ExchangeID == key.ExchangeID {
+			counters = append(counters, uint32(e.counter))
 		}
 	}
 	tr.mu.Unlock()

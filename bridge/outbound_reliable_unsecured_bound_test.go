@@ -101,8 +101,8 @@ func (r *unsecuredRig) tracked(t *testing.T, exchangeID datatype.ExchangeID) []m
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	var opcodes []mrp.SCOpcode
-	for key, e := range tr.pending {
-		if key.sessionID != 0 || e.exchangeID != exchangeID {
+	for _, e := range tr.entriesLocked() {
+		if e.exchange.SessionID != 0 || e.exchange.ExchangeID != exchangeID {
 			continue
 		}
 		_, hl, err := message.UnmarshalHeader(e.datagram)
@@ -299,7 +299,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			if unsecuredEntryLifetime != pasePairingTimeout {
 				t.Fatalf("unsecuredEntryLifetime = %v, pasePairingTimeout = %v: a handshake reply's lifetime is the pairing timeout", unsecuredEntryLifetime, pasePairingTimeout)
 			}
-			tr := newOutboundReliableTracker(nil, nil)
+			tr := newTestTracker(nil, nil)
 			t0 := time.Unix(1_000_000, 0)
 			dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 			tr.trackUnsecured(7, onExchange(9), []byte{1}, dest, t0, newHandshakePeerTiming(parkedPeer.params, t0))
@@ -312,7 +312,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 			if tr.Pending() != 0 || sent != 0 {
 				t.Fatalf("after the timeout: %d pending, %d sent — want the entry gone and nothing sent", tr.Pending(), sent)
 			}
-			if len(out) != 1 || !errors.Is(out[0].Err, errUnsecuredEntryExpired) || out[0].ExchangeID != 9 {
+			if len(out) != 1 || !errors.Is(out[0].Err, errUnsecuredEntryExpired) || out[0].exchange.ExchangeID != 9 {
 				t.Errorf("after the timeout: %+v, want the one entry reported expired", out)
 			}
 		})
@@ -344,7 +344,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 // and cleared by the peer's acknowledgement, inside the lifetime.
 func TestUnsecuredRetransmitEntryKeepsItsSchedule(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	t0 := time.Unix(1_000_000, 0)
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	tr.trackUnsecured(7, onExchange(9), []byte{1}, dest, t0, newHandshakePeerTiming(nil, t0))
@@ -398,8 +398,8 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 			counter    datatype.MessageCounter
 		}
 		var evicted []eviction
-		r.b.outboundReliable.evicted = func(exchangeID datatype.ExchangeID, counter datatype.MessageCounter) {
-			evicted = append(evicted, eviction{exchangeID, counter})
+		r.b.outboundReliable.cfg.evicted = func(m outboundMessage) {
+			evicted = append(evicted, eviction{m.exchange.ExchangeID, m.counter})
 		}
 		// A secure session's message, tracked before everything else.
 		r.b.outboundReliable.Track(1, 5, 0x6000, []byte{1}, routeOf(r.peer.LocalAddr()), time.Now())
@@ -444,14 +444,14 @@ func TestUnsecuredRetransmitTableEvictsItsOldestEntry(t *testing.T) {
 		}
 		// The secure session's entry, older than all of them, is still there,
 		// and is no unsecured exchange's.
-		if cleared := r.b.outboundReliable.AbandonUnsecuredExchange(onExchange(0x6000)); cleared != 0 {
+		if cleared, _ := r.b.outboundReliable.abandonUnsecuredExchange(onExchange(0x6000)); cleared != 0 {
 			t.Errorf("AbandonUnsecuredExchange cleared %d entries of a secure session", cleared)
 		}
 		if !r.b.outboundReliable.Ack(5, 1) {
 			t.Error("the secure session's entry was evicted by the unsecured session's")
 		}
 		// A handshake that ends makes room: the next reply evicts nothing.
-		if cleared := r.b.outboundReliable.AbandonUnsecuredExchange(scKey(0x6001)); cleared != 1 {
+		if cleared, _ := r.b.outboundReliable.abandonUnsecuredExchange(scKey(0x6001)); cleared != 1 {
 			t.Fatalf("AbandonUnsecuredExchange cleared %d entries, want 1", cleared)
 		}
 		hdr, proto = r.request(mrp.SCOpcodeSigma1, 0x6101)

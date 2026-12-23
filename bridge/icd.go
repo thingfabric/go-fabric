@@ -42,12 +42,6 @@ type icdPorts struct {
 // (fixedBackoff). Zero, the default, pads nothing.
 func (b *Bridge) SetLocalFixedMRPBackoff(d time.Duration) {
 	b.icd.fixedBackoff.Store(int64(d))
-	b.mu.RLock()
-	t := b.outboundReliable
-	b.mu.RUnlock()
-	if t != nil {
-		t.fixedBackoff.Store(int64(d))
-	}
 }
 
 // LocalFixedMRPBackoff is the pad SetLocalFixedMRPBackoff set.

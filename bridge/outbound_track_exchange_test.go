@@ -20,7 +20,7 @@ import (
 // II, phase 7, R2-P7-req-03).
 func TestTrackOnExchangeRefusesWhileAMessageAwaitsItsAck(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, clock.System{})
+	tr := newTestTracker(nil, clock.System{})
 	dest := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}
 	now := time.Now()
 	if err := tr.TrackOnExchange(1, 7, 0x10, false, []byte{1}, dest, now); err != nil {

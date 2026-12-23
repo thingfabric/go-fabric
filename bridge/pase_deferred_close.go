@@ -352,6 +352,6 @@ func (b *Bridge) peerExchangeHeld(sessionID datatype.SessionID, exchangeID datat
 	b.mu.RLock()
 	outbound := b.outboundReliable
 	b.mu.RUnlock()
-	_, pending := outbound.pendingOnExchange(sessionID, exchangeID, exchangeResponder)
+	_, pending := outbound.pendingOnExchange(key)
 	return pending
 }

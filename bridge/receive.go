@@ -301,7 +301,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 			if outbound.AckUnsecured(hk, proto.AckCounter) {
 				b.unsecuredReplyAcknowledged(hk)
 			}
-		case outbound.AckOnExchange(hdr.SessionID, proto.ExchangeID, roleOf(!proto.Initiator), proto.AckCounter):
+		case outbound.AckOnExchange(exchangeOf(&hdr, proto), proto.AckCounter):
 			b.releaseReportCounter(hdr.SessionID, proto.ExchangeID, proto.AckCounter)
 		}
 	}
@@ -1315,7 +1315,7 @@ func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error 
 // Called before [Bridge.owedInboundAck] and before the acknowledgement is
 // applied, so a refused message's acknowledgement clears nothing.
 func (b *Bridge) refuseUnacknowledging(rx inbound) error {
-	expected := b.outstandingOn(rx.hdr, rx.proto)
+	expected := b.outstandingOn(rx)
 	if len(expected) == 0 {
 		return nil
 	}

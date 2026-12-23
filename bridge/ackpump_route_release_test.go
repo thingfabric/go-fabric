@@ -183,9 +183,9 @@ func pendingCounterOfExchange(b *Bridge, sessionID datatype.SessionID, exchangeI
 	b.mu.RUnlock()
 	tracker.mu.Lock()
 	defer tracker.mu.Unlock()
-	for key, e := range tracker.pending {
-		if key.sessionID == sessionID && e.exchangeID == exchangeID {
-			return uint32(key.counter), true
+	for _, e := range tracker.entriesLocked() {
+		if e.exchange.SessionID == sessionID && e.exchange.ExchangeID == exchangeID {
+			return uint32(e.counter), true
 		}
 	}
 	return 0, false

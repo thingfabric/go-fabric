@@ -73,7 +73,7 @@ const (
 // ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
 // one base interval it resolves now (the spec idle default when it
 // resolves none). Not in either term: the per-transmission margin a
-// tracked send may carry (outboundReliableTracker.TrackWithMargin, the
+// tracked send may carry (outboundMessage.margin, the
 // OTA provider link's), which the backoff amplifies.
 //
 // Over a reliable connection (TCP, BLE) no retransmission runs: the bound

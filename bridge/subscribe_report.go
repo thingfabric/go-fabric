@@ -1367,12 +1367,12 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// sendDataReportMessage sets for a closed subscription's report
 	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
 	// The peer's ack then finds no
-	// entry, a no-op ([outboundReliableTracker.Ack]).
+	// entry, a no-op ([outboundReliableTracker.AckOnExchange]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush
 	if track {
 		// Not sent while an earlier message of the exchange waits for its
-		// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
-		if err := tracker.TrackOnExchange(counter, target.sessionID, target.exchangeID, true, datagram, dest, b.clk().Now()); err != nil {
+		// acknowledgement ([outboundReliableTracker.track]; hs 4b).
+		if err := tracker.track(outboundMessage{exchange: reportExchangeKey(target.sessionID, target.exchangeID), counter: counter, datagram: datagram, dest: dest}, b.clk().Now()); err != nil {
 			return 0, err
 		}
 	}

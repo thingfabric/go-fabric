@@ -18,8 +18,8 @@ import (
 // outbound reliable entries, timed deadlines and exchange reply routes.
 func sessionStateCounts(b *Bridge, sessionID datatype.SessionID) (outbound, timed, routes int) {
 	b.outboundReliable.mu.Lock()
-	for key := range b.outboundReliable.pending {
-		if key.sessionID == sessionID {
+	for _, e := range b.outboundReliable.entriesLocked() {
+		if e.exchange.SessionID == sessionID {
 			outbound++
 		}
 	}

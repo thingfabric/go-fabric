@@ -102,7 +102,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 		// sent, whatever route it would take.
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		b.mu.Lock()
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 		b.mu.Unlock()
 		proto.ExchangeID = 0x5202
 		if err := b.sendHandshakeReplyReliable(inbound{src: peerAddr, hdr: hdr, proto: proto}, mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil, 0); err != nil {
