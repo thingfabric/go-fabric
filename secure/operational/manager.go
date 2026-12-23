@@ -677,13 +677,10 @@ func NewManager() *Manager {
 // slot rather than always at 1 reduces the chance that, after a daemon
 // restart, the bridge re-issues a low session id that a peer still has
 // cached from a prior session — which would otherwise let the peer's
-// new traffic land on a session-table slot it misidentifies. Falls
-// back to 1 if the entropy source is unavailable.
+// new traffic land on a session-table slot it misidentifies.
 func randomInitialSessionID() datatype.SessionID {
 	var b [2]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return 1
-	}
+	_, _ = rand.Read(b[:]) // never an error: crypto/rand ends the program without entropy
 	v := uint16(b[0])<<8 | uint16(b[1])
 	// Map onto the allocator's valid range [1, 0xFFFE]; id 0 is
 	// reserved by Matter for unsecured traffic and 0xFFFF is out of
@@ -1771,10 +1768,8 @@ func idleSince(e *Entry, cutoff time.Duration) bool {
 // ResumptionID field.
 func GenerateResumptionID() ([]byte, error) {
 	out := make([]byte, 16)
-	if _, err := rand.Read(out); err != nil {
-		return nil, fmt.Errorf("operational: generate resumption id: %w", err)
-	}
-	return out, nil
+	_, err := rand.Read(out)
+	return out, err
 }
 
 // allocateIDLocked walks 1..0xFFFE for the next free session id. The
@@ -1893,8 +1888,6 @@ func (m *Manager) Occupancy() SessionTableOccupancy {
 	occ := SessionTableOccupancy{Capacity: SessionIDSpace}
 	for _, e := range m.sessions {
 		switch {
-		case e == nil:
-			continue
 		case e.held != nil:
 			occ.Held++
 		case e.session == nil:

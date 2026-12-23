@@ -33,17 +33,20 @@ import (
 // The commits followed before, newest first: parity/schema.json's
 // matter.sourceCommit and the Makefile's CHIP_TEST_IMAGE_COMMIT of the
 // lifts. A lift puts the commit it leaves in front.
-var (
-	earlierMatter = []string{
+var earlier = earlierCommits{
+	matter: []string{
 		"db91886cbe742f28d2d6ae513dfc33988436bf02",
 		"b25ed9604f2825857b8de28a3c29cae8124a7e49",
 		"db021da06bafe6766cd1a05d505cea03b9ec5081",
 		"862ad75f4d3c7ab528b8a3954168146082cad8a6",
 		"0ceb202d28edc82f1ce131afde06e18a87c58a11",
 		"85cf66472b02763fe3b9c736ebab443b999a95a1",
-	}
-	earlierChip = []string{"6170af8461b10b1766044122ac83332c6d00ab20"}
-)
+	},
+	chip: []string{"6170af8461b10b1766044122ac83332c6d00ab20"},
+}
+
+// earlierCommits are the commits of the two sources followed before.
+type earlierCommits struct{ matter, chip []string }
 
 // staleEntry is one row of stale.json.
 type staleEntry struct {
@@ -58,7 +61,7 @@ type staleEntry struct {
 
 // writeStale compares every citation at the commits followed with the
 // earlier ones and writes stale.json to dir.
-func writeStale(root, matterDir, chipDir, dir string) error {
+func writeStale(root, matterDir, chipDir, dir string, before earlierCommits) error {
 	pin, err := readPin(root)
 	if err != nil {
 		return err
@@ -72,7 +75,7 @@ func writeStale(root, matterDir, chipDir, dir string) error {
 		return err
 	}
 	defer matter.close()
-	rows, err := staleMatter(matter, pin, cites)
+	rows, err := staleMatter(matter, pin, before.matter, cites)
 	if err != nil {
 		return err
 	}
@@ -83,7 +86,7 @@ func writeStale(root, matterDir, chipDir, dir string) error {
 		}
 		defer chip.close()
 		chip.whole = true
-		more, err := staleChip(chip, harness, ments, matterCommits(matter))
+		more, err := staleChip(chip, harness, before.chip, ments, matterCommits(matter))
 		if err != nil {
 			return err
 		}
@@ -109,12 +112,12 @@ func writeStale(root, matterDir, chipDir, dir string) error {
 }
 
 // staleMatter reads the matter.js citations checked at the pin.
-func staleMatter(repo *gitRepo, pin string, cites []citation) ([]staleEntry, error) {
+func staleMatter(repo *gitRepo, pin string, before []string, cites []citation) ([]staleEntry, error) {
 	now, err := repo.at(pin)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the pin %s: %w", errEnv, pin, err)
 	}
-	old, err := earlierTrees(repo, earlierMatter)
+	old, err := earlierTrees(repo, before)
 	if err != nil {
 		return nil, err
 	}
@@ -144,12 +147,12 @@ func staleMatter(repo *gitRepo, pin string, cites []citation) ([]staleEntry, err
 }
 
 // staleChip reads the chip citations checked at the harness commit.
-func staleChip(repo *gitRepo, harness string, ments []mention, matterCommit func(string) string) ([]staleEntry, error) {
+func staleChip(repo *gitRepo, harness string, before []string, ments []mention, matterCommit func(string) string) ([]staleEntry, error) {
 	now, err := repo.at(harness)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the harness commit %s: %w", errEnv, harness, err)
 	}
-	old, err := earlierTrees(repo, earlierChip)
+	old, err := earlierTrees(repo, before)
 	if err != nil {
 		return nil, err
 	}
