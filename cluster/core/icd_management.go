@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -253,7 +252,8 @@ type icdClient struct {
 // [ICDManagementConfig.Validate], #online is [ICDManagement.Start], the
 // goingOffline reaction [ICDManagement.Stop]; the behavior's persistent
 // state (registeredClients, icdCounter, icdKeys) is the store.ICD area,
-// FabricIcd's device role (fabric.icd) one icd.Registrations per fabric.
+// FabricIcd's device role is the list's entries of one fabric
+// ([ICDManagement.Registrations]).
 type ICDManagement struct {
 	cfg     ICDManagementConfig
 	inst    *specserver.Elements
@@ -275,8 +275,7 @@ type ICDManagement struct {
 	// a Check-In counter at most that far past it is never handed out
 	// again (coverCounter).
 	counterSaved  uint32
-	clients       []icdClient                                 // registeredClients with icdKeys, in registration order
-	fabrics       map[datatype.FabricIndex]*icd.Registrations // fabric.icd, the operational view
+	clients       []icdClient // the registrations of every fabric with their keys, in registration order
 	forced        *icddef.OperatingModeEnum
 	operatingMode icddef.OperatingModeEnum
 	started       bool
@@ -286,12 +285,6 @@ type ICDManagement struct {
 	modeObservers observe.Listeners[modeEvent]
 	life          context.Context
 	cancel        context.CancelFunc
-
-	// registrationHook is the test seam of internal/coreseam
-	// ObserveICDRegistrations: called at the start of RegisterClient
-	// (true) and UnregisterClient (false); its error fails the command.
-	// Nil in every node the module builds.
-	registrationHook func(register bool) error
 
 	// cmdMu serialises the commands, the fabric removal and Start's load
 	// of the registrations, each a read-check-persist (or load-swap)
@@ -344,7 +337,6 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 		inst:    inst,
 		clock:   clock.Or(cfg.Clock),
 		logger:  cmp.Or(cfg.Logger, slog.Default()),
-		fabrics: map[datatype.FabricIndex]*icd.Registrations{},
 		backOff: icd.NewDoublingBackOff(time.Duration(cfg.IdleModeDuration)*time.Second, time.Duration(cfg.MaximumCheckInBackoff)*time.Second),
 	}
 	if cfg.OperatingMode != nil {
@@ -460,10 +452,6 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	s.mu.Lock()
 	s.counter = counter
 	s.clients = clients
-	s.fabrics = map[datatype.FabricIndex]*icd.Registrations{}
-	for _, c := range clients {
-		s.fabricLocked(c.fabricIndex).Set(c.registration())
-	}
 	s.life, s.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	s.started = true
 	changed := s.updateOperatingModeLocked()
@@ -612,16 +600,16 @@ func (s *ICDManagement) Counter() *icd.Counter {
 	return s.counter
 }
 
-// Registrations is fabric.icd of fabricIndex: the registered clients with
-// their keys, in registration order (FabricIcd.ts:45-47).
+// Registrations are the registered clients of fabricIndex with their keys, in
+// registration order; the caller may write to what it gets.
 func (s *ICDManagement) Registrations(fabricIndex datatype.FabricIndex) []icd.Registration {
-	s.mu.Lock()
-	r := s.fabrics[fabricIndex]
-	s.mu.Unlock()
-	if r == nil {
-		return nil
+	var out []icd.Registration
+	for _, c := range s.heldClients() {
+		if c.fabricIndex == fabricIndex {
+			out = append(out, c.registration())
+		}
 	}
-	return r.All()
+	return out
 }
 
 // NoteActivity records inbound activity: it extends the active window, or
@@ -770,17 +758,15 @@ func (s *ICDManagement) operatingModeChanged(ctx context.Context, changed bool) 
 	}
 }
 
-func (s *ICDManagement) fabricLocked(fabricIndex datatype.FabricIndex) *icd.Registrations {
-	r := s.fabrics[fabricIndex]
-	if r == nil {
-		r = &icd.Registrations{}
-		s.fabrics[fabricIndex] = r
-	}
-	return r
+// registration is the entry as a caller of the package gets it, the key its
+// own copy.
+func (c icdClient) registration() icd.Registration {
+	return icd.Registration{CheckInNodeID: c.checkInNodeID, MonitoredSubject: c.monitoredSubject, Key: slices.Clone(c.key), ClientType: icd.ClientType(c.clientType)}
 }
 
-func (c icdClient) registration() icd.Registration {
-	return icd.Registration{CheckInNodeID: c.checkInNodeID, MonitoredSubject: c.monitoredSubject, Key: c.key, ClientType: icd.ClientType(c.clientType)}
+// backOffKey names the client to the back-off.
+func (c icdClient) backOffKey() icd.ClientKey {
+	return icd.ClientKey{FabricIndex: c.fabricIndex, CheckInNodeID: c.checkInNodeID}
 }
 
 // activeEntered is a wake: the Check-Ins take their steps of the counter, the
@@ -850,34 +836,28 @@ func (s *ICDManagement) takeCheckIns() (sendAll func()) {
 
 // dueCheckIns is the Check-Ins of a wake: one for each Permanent registration
 // whose monitored subject has no active subscription and whose back-off lets
-// it.
+// it, by fabric and within one in registration order.
 func (s *ICDManagement) dueCheckIns() []icd.CheckInRequest {
 	s.mu.Lock()
-	subjects := s.subjects
-	fabrics := slices.Sorted(maps.Keys(s.fabrics))
-	views := make([]*icd.Registrations, len(fabrics))
-	for i, f := range fabrics {
-		views[i] = s.fabrics[f]
-	}
+	subjects, clients := s.subjects, slices.Clone(s.clients)
 	s.mu.Unlock()
 	var due []icd.CheckInRequest
-	for i, fabricIndex := range fabrics {
+	for _, fabric := range fabricsOf(clients, icdClient.fabric) {
 		var subs []icd.SubscriptionSubject
 		if subjects != nil {
-			subs = subjects(fabricIndex)
+			subs = subjects(fabric)
 		}
-		for _, reg := range views[i].All() {
-			if reg.ClientType != icd.ClientPermanent {
+		for _, c := range clients {
+			if c.fabricIndex != fabric || c.clientType != icddef.ClientTypePermanent {
 				continue
 			}
-			key := icd.ClientKey{FabricIndex: fabricIndex, CheckInNodeID: reg.CheckInNodeID}
-			switch {
-			case icd.MonitoredSubjectCovered(reg.MonitoredSubject, subs):
+			switch key := c.backOffKey(); {
+			case icd.MonitoredSubjectCovered(c.monitoredSubject, subs):
 				s.backOff.RecordAnswered(key)
 			case s.backOff.ShouldSend(key):
 				s.backOff.RecordSent(key)
 				due = append(due, icd.CheckInRequest{
-					FabricIndex: fabricIndex, PeerNodeID: reg.CheckInNodeID, Key: reg.Key, ActiveModeThreshold: s.cfg.ActiveModeThreshold,
+					FabricIndex: fabric, PeerNodeID: c.checkInNodeID, Key: slices.Clone(c.key), ActiveModeThreshold: s.cfg.ActiveModeThreshold,
 				})
 			}
 		}
@@ -951,7 +931,6 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 	defer s.cmdMu.Unlock()
 	s.mu.Lock()
 	report := s.setClientsLocked(fabricIndex, slices.DeleteFunc(slices.Clone(s.clients), func(c icdClient) bool { return c.fabricIndex == fabricIndex }))
-	delete(s.fabrics, fabricIndex)
 	s.mu.Unlock()
 	var err error
 	if st := s.cfg.Store; st != nil {
@@ -965,8 +944,7 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 
 // setClientsLocked makes next the registrations, of which only fabric's may
 // differ from the held ones, and brings along what follows from them: the
-// Check-In's view of the fabric, the back-off of a client that is gone, the
-// operating mode. report, called without s.mu, tells what moved: an entry is
+// back-off of a client that is gone and the operating mode. report, called without s.mu, tells what moved: an entry is
 // a change of RegisteredClients; a key alone advances the DataVersion, for it
 // is state of the server and no part of the attribute (matter.js
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590,
@@ -974,16 +952,9 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 func (s *ICDManagement) setClientsLocked(fabric datatype.FabricIndex, next []icdClient) (report func(ctx context.Context)) {
 	held := s.clients
 	s.clients = next
-	view := s.fabricLocked(fabric)
 	for _, c := range held {
 		if c.fabricIndex == fabric && !slices.ContainsFunc(next, c.sameClient) {
-			view.Delete(c.checkInNodeID)
-			s.backOff.Forget(icd.ClientKey{FabricIndex: fabric, CheckInNodeID: c.checkInNodeID})
-		}
-	}
-	for _, c := range next {
-		if c.fabricIndex == fabric {
-			view.Set(c.registration())
+			s.backOff.Forget(c.backOffKey())
 		}
 	}
 	entries := !slices.EqualFunc(held, next, func(a, b icdClient) bool { return a.wire() == b.wire() })
@@ -1005,19 +976,15 @@ func (c icdClient) sameClient(o icdClient) bool {
 	return c.fabricIndex == o.fabricIndex && c.checkInNodeID == o.checkInNodeID
 }
 
+// fabric is the fabric the client is registered on.
+func (c icdClient) fabric() datatype.FabricIndex { return c.fabricIndex }
+
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
-// with a registration or an operational registration view.
+// with a registration.
 func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := fabricsOf(s.clients, func(c icdClient) datatype.FabricIndex { return c.fabricIndex })
-	for f := range s.fabrics {
-		if !slices.Contains(out, f) {
-			out = append(out, f)
-		}
-	}
-	slices.Sort(out)
-	return out
+	return fabricsOf(s.clients, icdClient.fabric)
 }
 
 // readPlain is MatterRead's read with no request behind it, which sees
@@ -1170,9 +1137,6 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	if err != nil {
 		return none, err
 	}
-	if err := s.callRegistrationHook(true); err != nil {
-		return none, err
-	}
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
 	next := s.heldClients()
@@ -1216,8 +1180,8 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	return resp, nil
 }
 
-// heldClients is a copy of the registrations. Caller holds s.cmdMu, so they
-// stay as they are until it stores others.
+// heldClients is a copy of the registrations. For a caller that holds s.cmdMu
+// they stay as they are until it stores others.
 func (s *ICDManagement) heldClients() []icdClient {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1256,30 +1220,12 @@ func (s *ICDManagement) fabricStillThere(ctx context.Context, fabric datatype.Fa
 	return nil
 }
 
-// callRegistrationHook runs the coreseam hook of a registration command;
-// its error is the command's FAILURE.
-func (s *ICDManagement) callRegistrationHook(register bool) error {
-	s.mu.Lock()
-	hook := s.registrationHook
-	s.mu.Unlock()
-	if hook == nil {
-		return nil
-	}
-	if err := hook(register); err != nil {
-		return spec.Errorf(contract.StatusFailure, "core: %w", err)
-	}
-	return nil
-}
-
 // unregisterClient removes the client's registration from the accessing
 // fabric's: NOT_FOUND without one, and the caller needs the right to change it
 // ([assertMayModify]).
 func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.UnregisterClientRequest) error {
 	fabric, err := accessingFabric(ctx)
 	if err != nil {
-		return err
-	}
-	if err := s.callRegistrationHook(false); err != nil {
 		return err
 	}
 	s.cmdMu.Lock()

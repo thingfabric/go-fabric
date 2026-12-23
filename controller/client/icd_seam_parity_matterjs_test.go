@@ -7,57 +7,105 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/core"
+	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
-	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/store/memstore"
 )
 
-// observeICDRegistrations is cluster/core's hook (internal/coreseam, form
-// V), asserted once at the test package's initialisation.
-//
-//nolint:errcheck,forcetypeassert // a hook of the wrong type is a build defect: it panics at initialisation, by design
-var observeICDRegistrations = coreseam.ObserveICDRegistrations.(func(*core.ICDManagement, func(register bool) error))
-
 // icdCommands counts the RegisterClient and UnregisterClient commands the
-// device's ICDManagement server receives and refuses RegisterClient while
-// refuse is set — matter.js's CountingIcdServer and RefusingIcdServer
-// (IcdClientTest.ts:265-274, :298-312 at effbe2151), installed through
-// internal/coreseam.ObserveICDRegistrations.
+// device's ICDManagement server receives — by the span the node opens for
+// each — and refuses RegisterClient while refuse is set, its store refusing
+// the registration: matter.js's CountingIcdServer and RefusingIcdServer
+// (IcdClientTest.ts:265-274, IcdClientTest.ts:298-312 at effbe2151).
 type icdCommands struct {
 	mu                             sync.Mutex
 	registrations, unregistrations int
 	refuse                         bool
 }
 
-func (p *icdPair) countICDCommands(t *testing.T) *icdCommands {
+// watch puts c between the device and its store and into its tracer.
+func (c *icdCommands) watch(t *testing.T, cfg *node.Config) {
 	t.Helper()
-	c := &icdCommands{}
-	srv := p.device().Root().ICDManagement
-	if srv == nil {
-		t.Fatal("the device has no ICDManagement server")
+	ports, ok := cfg.Store.(node.StorePorts)
+	if !ok {
+		t.Fatalf("the device's store is %T, want the site's in-memory ports", cfg.Store)
 	}
-	observeICDRegistrations(srv, func(register bool) error {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if register {
-			c.registrations++
-			if c.refuse {
-				return errors.New("refusing registration")
-			}
-			return nil
-		}
-		c.unregistrations++
-		return nil
-	})
-	return c
+	mem, ok := ports.Credentials.(*memstore.Store)
+	if !ok {
+		t.Fatalf("the device's credential store is %T, want memstore", ports.Credentials)
+	}
+	ports.Credentials = refusingICDStore{Store: mem, c: c}
+	cfg.Store, cfg.Tracer = ports, icdCommandTracer{c}
 }
+
+// refusingICDStore is the device's store, which takes no registration while
+// its commands are to be refused.
+type refusingICDStore struct {
+	*memstore.Store
+	c *icdCommands
+}
+
+func (s refusingICDStore) ReplaceICDRegistrations(ctx context.Context, f datatype.FabricIndex, regs []store.ICDRegistration) error {
+	s.c.mu.Lock()
+	refuse := s.c.refuse
+	s.c.mu.Unlock()
+	if refuse {
+		return errors.New("refusing registration")
+	}
+	return s.Store.ReplaceICDRegistrations(ctx, f, regs)
+}
+
+// icdCommandTracer is a [contract.Tracer] that counts into c.
+type icdCommandTracer struct{ c *icdCommands }
+
+func (t icdCommandTracer) StartSpan(ctx context.Context, name string, _ contract.SpanStart) (context.Context, contract.Span) {
+	return ctx, &icdCommandSpan{c: t.c, command: name == contract.SpanClusterInvoke}
+}
+
+type icdCommandSpan struct {
+	c       *icdCommands
+	command bool
+}
+
+func (s *icdCommandSpan) Recording() bool { return s.command }
+
+func (s *icdCommandSpan) SetAttributes(attrs ...slog.Attr) {
+	if !s.command {
+		return
+	}
+	at := map[string]uint64{}
+	for _, a := range attrs {
+		if a.Value.Kind() == slog.KindUint64 {
+			at[a.Key] = a.Value.Uint64()
+		}
+	}
+	if at[contract.TraceCluster] != uint64(icddef.ClusterID) {
+		return
+	}
+	s.c.mu.Lock()
+	defer s.c.mu.Unlock()
+	switch datatype.CommandID(at[contract.TraceCommand]) { //nolint:gosec // the module's own command id
+	case icddef.CmdRegisterClient:
+		s.c.registrations++
+	case icddef.CmdUnregisterClient:
+		s.c.unregistrations++
+	}
+}
+
+func (*icdCommandSpan) AddEvent(string, ...slog.Attr) {}
+func (*icdCommandSpan) Fail(error)                    {}
+func (*icdCommandSpan) End()                          {}
 
 func (c *icdCommands) counts() (registrations, unregistrations int) {
 	c.mu.Lock()
@@ -83,11 +131,10 @@ func (c *icdCommands) setRefuse(on bool) {
 func sleepingLITPeer(t *testing.T) (*icdPair, *icdCommands) {
 	t.Helper()
 	p := registeredLITPair(t)
-	cmds := p.countICDCommands(t)
 	p.silence(true)
 	p.advance(t, 6*time.Second)
-	cmds.reset()
-	return p, cmds
+	p.commands.reset()
+	return p, p.commands
 }
 
 // restored is the registry's node of p after a controller restart.
@@ -105,7 +152,7 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 
 // TestIcdClientSeamParity holds the IcdClientTest.ts cases of the seam
 // wave (issue #396): a device that refuses or counts its registration
-// commands (internal/coreseam.ObserveICDRegistrations), a controller
+// commands (icdCommands), a controller
 // restarted across a pending key or an abandoned unregister
 // (fabrictest.Controller.Restart), a sleeping peer (fabrictest.Network.Filter
 // dropping the device's datagrams). A port of
@@ -119,7 +166,8 @@ func TestIcdClientSeamParity(t *testing.T) {
 		// IcdClientTest.ts:982-1018.
 		p, log := icdLogPair(t)
 		p.register(t, uncovered)
-		cmds := p.countICDCommands(t)
+		cmds := p.commands
+		cmds.reset()
 		p.requestRefreshOnNextCheckIn(t)
 		oldKey := p.deviceKey(t)
 		cmds.setRefuse(true)

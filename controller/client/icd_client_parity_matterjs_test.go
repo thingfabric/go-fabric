@@ -66,6 +66,8 @@ func icdLITConfig(dsls bool) node.ICDConfig {
 type icdPair struct {
 	*clientPair
 	reg *client.Registry
+	// commands are the ICD commands the device was sent.
+	commands *icdCommands
 }
 
 type icdPairOptions struct {
@@ -82,12 +84,13 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 	t.Helper()
 	site := quietSite(t)
 	cp := &clientPair{site: site}
-	cfg := o.cfg
+	cfg, commands := o.cfg, &icdCommands{}
 	topo := fabrictest.Topology{
 		Configure: func(c *node.Config) {
 			if !o.noICD {
 				c.ICD = &cfg
 			}
+			commands.watch(t, c)
 			if o.configure != nil {
 				o.configure(c)
 			}
@@ -110,7 +113,7 @@ func newICDPair(t *testing.T, o icdPairOptions) *icdPair {
 	if o.commission.AutoSubscribe != client.AutoSubscribeOff {
 		cp.eventually(t, "the default subscription", n.SubscriptionActive)
 	}
-	return &icdPair{clientPair: cp, reg: cp.pair.Controller.Registry()}
+	return &icdPair{clientPair: cp, reg: cp.pair.Controller.Registry(), commands: commands}
 }
 
 // litOperatingPair is IcdClientTest.ts:73-83: a DSLS device forced into LIT
