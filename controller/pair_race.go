@@ -52,13 +52,13 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	if st.names != nil && !opts.withoutIP {
 		sc := discovery.NewScanner(st.names)
 		defer sc.Close()
-		transports = append(transports, r.observe(discovery.IPTransport(sc), PairingStepDiscoveryIP))
+		transports = append(transports, r.observe(discovery.IPTransport(sc)))
 	}
 	var bsc *ble.Scanner
 	if opts.BLE != nil {
 		bsc = ble.NewScanner(opts.BLE, ble.ScannerOptions{Clock: c.clock, Logger: log})
 		defer func() { _ = bsc.Close(context.WithoutCancel(ctx)) }()
-		transports = append(transports, r.observe(ble.Transport(bsc), PairingStepDiscoveryBLE))
+		transports = append(transports, r.observe(ble.Transport(bsc)))
 	}
 	var caps *discovery.Capabilities
 	if !pc.Manual {
@@ -70,7 +70,8 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
 		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
 	}, identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
-		return c.pairAttempt(actx, ctx, st.reg, cand, win, bsc, pc.Passcode, opts, r)
+		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: pc.Passcode, opts: opts, race: r, cand: cand, win: win}
+		return a.run(actx, ctx)
 	})
 	n, err := s.Wait(context.WithoutCancel(ctx))
 	if err == nil {
@@ -88,18 +89,31 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	return nil, err
 }
 
-// pairAttempt commissions one candidate of the race: over BLE it opens the
-// BTP channel to the peripheral first (ble.Dial); the commissioner's
-// ClaimNodeIDAfterPASE is the race's gate (matter.js's
-// continueCommissioningAfterPase, CommissioningDiscovery.ts:66-74). The
-// attempt ends with Pair's ctx as well as with the race, and after
-// [PairOptions].CommissionTimeout when one is set.
-func (c *Controller) pairAttempt(actx, pairCtx context.Context, reg *client.Registry, cand discovery.Candidate, win func() bool, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace) (*client.Node, error) {
-	actx, stop := bothContexts(actx, pairCtx)
+// pairAttempt is one candidate's commissioning in the race of a Pair.
+type pairAttempt struct {
+	c        *Controller
+	reg      *client.Registry
+	scanner  *ble.Scanner // nil without a BLE transport
+	passcode uint32
+	opts     PairOptions
+	race     *pairRace
+
+	cand discovery.Candidate
+	// win claims the race for this candidate; false when another has it.
+	win func() bool
+}
+
+// run commissions the candidate; the race's gate is the commissioner's
+// ClaimNodeIDAfterPASE, matter.js's continueCommissioningAfterPase
+// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:66-74
+// at effbe2151). The attempt ends with Pair's ctx as well as with the race,
+// and after [PairOptions].CommissionTimeout when one is set.
+func (a pairAttempt) run(raceCtx, pairCtx context.Context) (*client.Node, error) {
+	actx, stop := bothContexts(raceCtx, pairCtx)
 	defer stop()
-	bctx, cancel, ended, remaining := opts.commissionContext(actx, c.clock)
+	bctx, cancel, ended, remaining := a.opts.commissionContext(actx, a.c.clock)
 	defer cancel()
-	n, commissioned, err := c.commissionCandidate(bctx, actx, remaining, reg, cand, bsc, passcode, opts, r, win)
+	n, commissioned, err := a.commission(bctx, actx, remaining)
 	if commissioned {
 		// Registry.Commission bounded and named its own end.
 		return n, err
@@ -107,56 +121,61 @@ func (c *Controller) pairAttempt(actx, pairCtx context.Context, reg *client.Regi
 	return n, ended(err)
 }
 
-// commissionCandidate dials the candidate over BLE when it was found
-// there, and commissions it.
+// commission dials the candidate over BLE when it was found there, and
+// commissions it.
 //
-// actx is bounded by [PairOptions].CommissionTimeout for the BLE
+// bounded is bounded by [PairOptions].CommissionTimeout for the BLE
 // connection and the node's lookup; Registry.Commission runs under
 // unbounded and takes the bound's rest as its own option, so that the
 // node's start past the commit cut-off is not bounded. commissioned
 // reports that Registry.Commission ran and err is its own.
-func (c *Controller) commissionCandidate(actx, unbounded context.Context, remaining func() time.Duration, reg *client.Registry, cand discovery.Candidate, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace, win func() bool) (n *client.Node, commissioned bool, err error) {
-	r.attemptStarted()
-	dev := cand.Device
-	ci := opts.rec.candidate(string(cand.Transport), dev)
-	defer func() { opts.rec.candidateEnded(ci, false, err) }()
-	var channel commissioner.Channel
-	if cand.Transport == discovery.TransportBLE {
-		bd, err := bsc.Device(dev.InstanceID)
+func (a pairAttempt) commission(bounded, unbounded context.Context, remaining func() time.Duration) (n *client.Node, commissioned bool, err error) {
+	a.race.attemptStarted()
+	rec := a.opts.rec
+	ci := rec.candidate(string(a.cand.Transport), a.cand.Device)
+	defer func() { rec.candidateEnded(ci, false, err) }()
+	var channel commissioner.Channel // nil over IP
+	if a.cand.Transport == discovery.TransportBLE {
+		ch, err := a.dial(bounded)
 		if err != nil {
-			return nil, false, notReached(actx, err)
+			return nil, false, notReached(bounded, err)
 		}
-		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: opts.rec.logger(c.log), Tracer: c.trace.Tracer()})
-		if err != nil {
-			return nil, false, notReached(actx, err)
-		}
-		opts.rec.observeBLE(ch.Exchanges())
-		// Under unbounded, not actx: the channel outlives the
-		// connection's bound, and its close is released either way.
+		rec.observeBLE(ch.Exchanges())
+		// Under unbounded: the channel outlives the connection's bound, and
+		// its close is released either way.
 		defer func() { _ = ch.Close(unbounded) }()
 		channel = ch
-		// The peripheral answered once it accepted the connection:
-		// ble.Dial marks the attempt (N3-rwrace-2).
 	}
-	n, err = c.forDevice(actx, reg, dev)
+	n, err = a.c.forDevice(bounded, a.reg, a.cand.Device)
 	if err != nil {
 		return nil, false, err
 	}
-	opts.rec.setNode(n)
-	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
+	rec.setNode(n)
+	o := a.c.pairOptions(a.passcode, channel, a.opts, a.race.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
-	o.ClaimNodeIDAfterPASE = func(cctx context.Context) (datatype.NodeID, bool) {
-		if !win() {
+	o.ClaimNodeIDAfterPASE = func(ctx context.Context) (datatype.NodeID, bool) {
+		if !a.win() {
 			return 0, false
 		}
-		r.won(cand.Transport, n)
-		opts.rec.candidateWon(ci)
+		a.race.won(a.cand.Transport, n)
+		rec.candidateWon(ci)
 		if claim != nil {
-			return claim(cctx)
+			return claim(ctx)
 		}
 		return nodeID, true
 	}
-	return n, true, reg.Commission(unbounded, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, passcode), CommissionTimeout: remaining()})
+	return n, true, a.reg.Commission(unbounded, n, client.CommissionOptions{Options: o, AutoSubscribe: a.opts.AutoSubscribe, OnboardingCode: a.opts.keptCode(o, a.passcode), CommissionTimeout: remaining()})
+}
+
+// dial opens the BTP channel to the candidate's peripheral. [ble.Dial] tells
+// the race that the peripheral answered once it accepted the connection
+// (N3-rwrace-2).
+func (a pairAttempt) dial(ctx context.Context) (*ble.Channel, error) {
+	d, err := a.scanner.Device(a.cand.Device.InstanceID)
+	if err != nil {
+		return nil, err
+	}
+	return ble.Dial(ctx, a.opts.BLE, d.Peripheral, ble.DialOptions{Clock: a.c.clock, Logger: a.opts.rec.logger(a.c.log), Tracer: a.c.trace.Tracer()})
 }
 
 // notReached is what an attempt reports when the channel to a BLE candidate did
@@ -244,8 +263,17 @@ type pairRace struct {
 // transportSearch is one transport's sub-step of Discovery: started once its
 // search runs, reported once its outcome is. Guarded by the race's mu.
 type transportSearch struct {
-	name              string
+	kind              discovery.TransportKind
 	started, reported bool
+}
+
+// step is a report of the search's sub-step.
+func (s *transportSearch) step(phase PairingPhase, err error) PairingStep {
+	name := PairingStepDiscoveryIP
+	if s.kind == discovery.TransportBLE {
+		name = PairingStepDiscoveryBLE
+	}
+	return PairingStep{Number: 2, Sub: 1, Name: name, Phase: phase, Err: err}
 }
 
 func (r *pairRace) report(st PairingStep) { r.reportIn(r.ctx, st) }
@@ -304,10 +332,10 @@ func (r *pairRace) won(kind discovery.TransportKind, n *client.Node) {
 			}
 			s.reported = true
 			phase := PairingSkipped
-			if s.name == transportStep(kind) {
+			if s.kind == kind {
 				phase = PairingSucceeded
 			}
-			steps = append(steps, PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: phase})
+			steps = append(steps, s.step(phase, nil))
 		}
 	}
 	r.mu.Unlock()
@@ -317,17 +345,10 @@ func (r *pairRace) won(kind discovery.TransportKind, n *client.Node) {
 	r.report(PairingStep{Number: 2, Sub: 2, Name: commissioner.StepPASE, Phase: PairingSucceeded})
 }
 
-func transportStep(kind discovery.TransportKind) string {
-	if kind == discovery.TransportBLE {
-		return PairingStepDiscoveryBLE
-	}
-	return PairingStepDiscoveryIP
-}
-
 // observe reports t's sub-step when the race runs on several transports; the
 // calls, before the race starts, give the order of the reports.
-func (r *pairRace) observe(t discovery.Transport, name string) discovery.Transport {
-	s := &transportSearch{name: name}
+func (r *pairRace) observe(t discovery.Transport) discovery.Transport {
+	s := &transportSearch{kind: t.Kind()}
 	r.searches = append(r.searches, s)
 	return observedTransport{Transport: t, r: r, search: s}
 }
@@ -344,7 +365,7 @@ func (o observedTransport) FindContinuously(ctx context.Context, id DiscoveryIde
 		r.mu.Lock()
 		s.started = true
 		r.mu.Unlock()
-		r.report(PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: PairingStarted})
+		r.report(s.step(PairingStarted, nil))
 	}
 	err := o.Transport.FindContinuously(ctx, id, found)
 	if r.multi && err != nil && !errors.Is(err, context.Canceled) {
@@ -353,7 +374,7 @@ func (o observedTransport) FindContinuously(ctx context.Context, id DiscoveryIde
 		s.reported = true
 		r.mu.Unlock()
 		if first {
-			r.report(PairingStep{Number: 2, Sub: 1, Name: s.name, Phase: PairingFailed, Err: err})
+			r.report(s.step(PairingFailed, err))
 		}
 	}
 	return err

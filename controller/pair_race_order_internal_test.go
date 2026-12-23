@@ -15,8 +15,11 @@ import (
 // idleTransport is a transport whose search ends at once.
 type idleTransport struct {
 	discovery.Transport
-	err error
+	kind discovery.TransportKind
+	err  error
 }
+
+func (t idleTransport) Kind() discovery.TransportKind { return t.kind }
 
 func (t idleTransport) FindContinuously(context.Context, DiscoveryIdentifier, func(discovery.Device)) error {
 	return t.err
@@ -51,8 +54,8 @@ func TestPairRaceReportsInTransportOrder(t *testing.T) {
 				r := &pairRace{ctx: t.Context(), multi: true, progress: func(_ context.Context, st PairingStep) {
 					got = append(got, st.Name+" "+phases[st.Phase])
 				}}
-				ip := r.observe(idleTransport{}, PairingStepDiscoveryIP)
-				ble := r.observe(idleTransport{err: tc.bleErr}, PairingStepDiscoveryBLE)
+				ip := r.observe(idleTransport{kind: discovery.TransportIP})
+				ble := r.observe(idleTransport{kind: discovery.TransportBLE, err: tc.bleErr})
 				// The searches start in either order.
 				_ = ble.FindContinuously(t.Context(), DiscoveryIdentifier{}, nil)
 				_ = ip.FindContinuously(t.Context(), DiscoveryIdentifier{}, nil)
