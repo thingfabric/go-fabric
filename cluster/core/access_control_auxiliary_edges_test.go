@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/im"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -296,5 +297,47 @@ func TestAuxiliaryEntriesGoWithTheirFabric(t *testing.T) {
 				t.Errorf("the next fabric's synchronisation moved the data version: %t", bumped)
 			}
 		})
+	}
+}
+
+// loggingEmitter records every event in an event log, as the bridge does, and
+// runs told after each.
+type loggingEmitter struct {
+	log  *im.EventLog
+	told func(event contract.FabricEvent)
+}
+
+func (e loggingEmitter) MatterEmitEvent(_ context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+	ev := data.(contract.FabricEvent)
+	e.log.AppendRecord(im.EventRecord{Endpoint: endpoint, Cluster: cluster, EventID: event, Payload: data, Fabric: ev.EventFabric(), HasFabric: true})
+	e.told(ev)
+}
+
+// TestAuxiliaryEventOfAFabricThatWentMeanwhile: one synchronisation tells the
+// changes of two fabrics; the second fabric is removed while the first one's
+// event is told, and the log has none of the second's.
+func TestAuxiliaryEventOfAFabricThatWentMeanwhile(t *testing.T) {
+	t.Parallel()
+	src := &auxSource{fabrics: []datatype.FabricIndex{1, 2}}
+	acl, _ := newAuxACL(t, src)
+	log := im.NewEventLog()
+	told := map[datatype.FabricIndex]bool{}
+	acl.SetMatterEventEmitter(loggingEmitter{log: log, told: func(ev contract.FabricEvent) {
+		told[ev.EventFabric()] = true
+		if ev.EventFabric() == 1 {
+			if err := acl.MatterDropFabric(context.Background(), 2); err != nil {
+				t.Error(err)
+			}
+			log.DropFabric(2)
+		}
+	}})
+	src.emit(auxEntry(1, []datatype.EndpointNumber{3}), auxEntry(2, []datatype.EndpointNumber{3}))
+	if !told[1] || !told[2] {
+		t.Fatalf("the synchronisation told %v, want both fabrics", told)
+	}
+	for _, rec := range log.Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0) {
+		if rec.Fabric != 1 {
+			t.Errorf("the log has an event of fabric %d", rec.Fabric)
+		}
 	}
 }

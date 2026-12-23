@@ -11,6 +11,7 @@ THIRD-PARTY-NOTICES.md	connectedhomeip	src/credentials/attestation_verifier/Defa
 THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	examples/java-matter-controller/.gn	b5ed803abe0aa28c	a copyright notice, reproduced as its licence asks
 ble/bluez/THIRD-PARTY-NOTICES.md	connectedhomeip	src/platform/Linux/bluez/BluezEndpoint.cpp	57ad46f68aacc666	a copyright notice, reproduced as its licence asks
+cluster/energy/devicemanagement.go	connectedhomeip	examples/energy-management/device-energy-management/include/DeviceEnergyManagementDelegateImpl.h	6f9bbaf3710ef8d3	the path of a source file
 controller/attestation/cert.go	connectedhomeip	src/python_testing/support_modules/pqc_support.py	33acc027a9fa07f9	names the algorithm a certificate has to be signed with, in the error of the check
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	06d9da8ac2887bd8	the message of error 102, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:148 at 0bd06f22)
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts	56f840773eb4633d	the message of error 103, which go-fabric-server sends as the peers of that protocol read it (WebSocketMessageTypes.ts:305 at 0bd06f22)

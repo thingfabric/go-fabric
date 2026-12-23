@@ -50,7 +50,7 @@ const (
 )
 
 var reasonNames = [reasonCount]string{
-	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept until it is read",
+	Generated: "generated", NamesTest: "names a test file", Port: "port statement", Listed: "listed", Kept: "kept",
 	Registered: "register of ported tests", Declared: "declaration of structure", Follows: "a read",
 }
 
@@ -346,7 +346,10 @@ func (t *Tree) Verdict(name string) Verdict {
 	return v
 }
 
-func (t *Tree) verdict(name string) Verdict {
+func (t *Tree) verdict(name string) Verdict { return t.judge(name, true) }
+
+// judge is what the rules say of name, those of [KeptFile] only if kept.
+func (t *Tree) judge(name string, kept bool) Verdict {
 	f := t.files[name]
 	var v Verdict
 	if g := f.generator(); g != "" {
@@ -365,7 +368,9 @@ func (t *Tree) verdict(name string) Verdict {
 		v.add(Port, t.packages[path.Dir(name)])
 	}
 	v.add(Listed, t.carried.origins(name))
-	v.add(Kept, t.kept.origins(name))
+	if kept {
+		v.add(Kept, t.kept.origins(name))
+	}
 	v.add(Registered, f.registered)
 	v.add(Follows, t.compared.byPath[name])
 	for _, d := range f.declared {
@@ -381,8 +386,8 @@ func (v Verdict) said(s Source) bool {
 	return v.By[Generated][s] || v.By[NamesTest][s] || v.By[Port][s] || v.By[Registered][s] || v.By[Declared][s]
 }
 
-// Unkept are the rows of [KeptFile] that keep nothing: another rule gives
-// the file the source, or the file is gone.
+// Unkept are the rows of [KeptFile] that keep nothing: the file is gone, or
+// another rule gives it the source and the notices of the row's source file.
 func (t *Tree) Unkept() []Row {
 	var out []Row
 	for _, r := range t.kept.Rows {
@@ -390,11 +395,21 @@ func (t *Tree) Unkept() []Row {
 			out = append(out, r)
 			continue
 		}
-		if v := t.Verdict(r.Path); v.Generated || v.said(r.Source) || v.By[Listed][r.Source] || v.By[Follows][r.Source] {
+		v := t.judge(r.Path, false)
+		if v.Generated || v.Sources()[r.Source] && !t.adds(r, v) {
 			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// adds reports whether the row gives the file a notice v does not.
+func (t *Tree) adds(r Row, v Verdict) bool {
+	if r.Source == CHIP {
+		return false // its notices are those of the files in [CHIPFile]
+	}
+	have := t.notices.of(r.Source, v.named[r.Source])
+	return !slices.Equal(have, t.notices.of(r.Source, append(slices.Clone(v.named[r.Source]), r.File)))
 }
 
 // OnlyListed reports whether nothing but the committed list gives name the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package client_test
 
@@ -15,7 +15,7 @@ import (
 )
 
 // TestICDReportDrivenLITFlipKeepsSubscriptionLive guards F-b25ed960-C6
-// end to end (a harness test, not a port): a report-driven SIT→LIT flip of
+// end to end: a report-driven SIT→LIT flip of
 // a registered peer leaves the peer awake at the mode edge and the default
 // sustained subscription live, with no SubscriptionStatusChanged(false),
 // as matter.js's IcdClient sets requiresAwait and notes the peer active
@@ -24,7 +24,10 @@ import (
 // The same holds on the two-step form this replaced: the report's own
 // arrival notes the peer active before the mode hook runs, so on this path
 // the window is armed either way. The one-step state at the mode edge is
-// held by icd's TestPeerWakefulnessSetOperatingModeIsOneStep.
+// held by icd's TestPeerWakefulnessSetOperatingModeIsOneStep. The case on the
+// subscription alone is matter.js's, "keeps active live across a report-driven
+// SIT→LIT flip when the recreate lands in-window"
+// (packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts:905).
 func TestICDReportDrivenLITFlipKeepsSubscriptionLive(t *testing.T) {
 	var (
 		mu       sync.Mutex

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -459,5 +460,61 @@ func TestCommissioningApprovalRequestMatches(t *testing.T) {
 	}
 	if !(CommissioningApprovalRequest{}).Matches(0x6006, 1) {
 		t.Error("a request without ids filtered")
+	}
+}
+
+// TestCommissionerControlDropsTheRequestOfAGoneFabric: with its fabric the
+// open request goes, whatever step it is at: a running approval or
+// commissioning is cancelled, nothing is reported, and the server takes the
+// next request. Another fabric's drop changes nothing.
+func TestCommissionerControlDropsTheRequestOfAGoneFabric(t *testing.T) {
+	t.Parallel()
+	for _, step := range []string{"approving", "approved", "commissioning"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+			cancelled := make(chan struct{})
+			h := newCCHarness(t, func(cfg *CommissionerControlConfig) {
+				cfg.Commissioner = reverseCommissionerFunc(func(ctx context.Context, _ ReverseCommissioning) error {
+					<-ctx.Done()
+					close(cancelled)
+					return ctx.Err()
+				})
+			})
+			ctx := caseCtx(clientNode)
+			if err := h.request(ctx, goodRequest); err != nil {
+				t.Fatal(err)
+			}
+			<-h.approved
+			if step != "approving" {
+				h.decisions <- true
+				h.events.next(t)
+			}
+			if step == "commissioning" {
+				if _, err := h.commission(ctx, goodRequest, 30); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := h.c.MatterDropFabric(t.Context(), 2); err != nil || !slices.Equal(h.c.MatterHeldFabrics(), []datatype.FabricIndex{1}) {
+				t.Fatalf("after another fabric's drop: held %v, %v", h.c.MatterHeldFabrics(), err)
+			}
+			if err := h.c.MatterDropFabric(t.Context(), 1); err != nil || len(h.c.MatterHeldFabrics()) != 0 {
+				t.Fatalf("after the drop: held %v, %v", h.c.MatterHeldFabrics(), err)
+			}
+			if step == "commissioning" {
+				<-cancelled
+			}
+			if _, err := h.commission(ctx, goodRequest, 30); err == nil {
+				t.Error("CommissionNode for the dropped request succeeded")
+			}
+			if err := h.request(ctx, badRequest); err != nil {
+				t.Fatalf("the next request: %v", err)
+			}
+			<-h.approved
+			h.decisions <- false
+			h.decisions <- false // the cancelled approval may have taken the first
+			if ev := h.events.next(t); ev.RequestId != badRequest {
+				t.Errorf("event of request %#x, want the next request's alone", ev.RequestId)
+			}
+		})
 	}
 }

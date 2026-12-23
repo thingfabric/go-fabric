@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// Parts of this file are ported from matter.js:
-//   - packages/protocol/src/protocol/MessageExchange.ts: two error texts.
+// Two error texts are those of matter.js
+// packages/protocol/src/protocol/MessageExchange.ts.
 
 // outboundReliableTracker holds the reliable messages the bridge sent that
 // wait for their acknowledgement, sends them again on the MRP schedule and

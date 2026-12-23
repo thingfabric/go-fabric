@@ -78,7 +78,7 @@ func (stubOpCredsStore) GetFabric(_ context.Context, _ datatype.FabricIndex) (st
 	return store.FabricRecord{}, nil
 }
 
-func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord) (datatype.FabricIndex, error) {
+func (stubOpCredsStore) AddFabric(_ context.Context, _ store.FabricRecord, _ ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	return 0, nil
 }
 

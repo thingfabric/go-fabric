@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"math"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -63,14 +62,6 @@ func sustainRetries(asked clock.RetrySchedule) clock.RetrySchedule {
 	return s
 }
 
-// lossRetries paces the replacement of short-lived subscriptions.
-type lossRetries struct {
-	*clock.RetryIntervals
-	// establishedAt is when the sustained subscription was last
-	// established (R2-P6-fsm-2110).
-	establishedAt time.Time
-}
-
 // sustainedState is what a sustained subscription keeps beside its
 // Subscription.
 type sustainedState struct {
@@ -79,40 +70,18 @@ type sustainedState struct {
 	// with, zero for any other caller.
 	opts     SustainOptions
 	node     interactionseam.SustainNode
+	log      *slog.Logger
 	finished chan struct{}
 
-	// mu guards failureLogged, hasEvent, maxEvent, inner, active, trusted
-	// and hold.
-	mu      sync.Mutex
-	inner   *Subscription
-	active  bool
-	trusted bool
+	// mu guards what follows.
+	mu     sync.Mutex
+	inner  *Subscription
+	active bool
 	// maxEvent is the highest event number delivered, valid once hasEvent.
 	maxEvent datatype.EventNumber
 	hasEvent bool
-	// log and failureLogged carry #logLocalFailure's warn-once rule.
-	log           *slog.Logger
+	// failureLogged: the one warning of logLocalFailure is out.
 	failureLogged bool
-	// hold releases the wakefulness the established subscription holds
-	// (SustainedSubscription.ts:228, #subscriptionHold); guarded by mu.
-	hold func()
-}
-
-func (st *sustainedState) setHold(release func()) {
-	st.mu.Lock()
-	st.hold = release
-	st.mu.Unlock()
-}
-
-// releaseHold is #releaseSubscriptionHold (SustainedSubscription.ts:449-452).
-func (st *sustainedState) releaseHold() {
-	st.mu.Lock()
-	release := st.hold
-	st.hold = nil
-	st.mu.Unlock()
-	if release != nil {
-		release()
-	}
 }
 
 // MaxEventNumber is the highest event number of the reports a sustained
@@ -235,15 +204,15 @@ func (s *Subscription) Active() bool {
 
 // sustain starts a sustained subscription — ClientInteraction.ts:1160-1186 at
 // effbe2151 with SustainedSubscription: the subscription is returned at once
-// and its loop ([Interaction.runSustained]) establishes the underlying one,
+// and its loop ([sustainRun]) establishes the underlying one,
 // with a connection that does not time out (ClientInteraction.ts:1161-1163).
 func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, node interactionseam.SustainNode) (*Subscription, error) {
 	opts := *req.Sustain
 	req.Sustain = nil
 	outer := c.subs.newSubscription(peer, req, c.log)
-	outer.sustained = &sustainedState{opts: opts, node: node, finished: make(chan struct{}), trusted: true, log: c.log}
+	outer.sustained = &sustainedState{opts: opts, node: node, finished: make(chan struct{}), log: c.log}
 	err := c.register(outer, c.subs.addActive)
-	go c.runSustained(outer)
+	go c.newSustainRun(outer).run(outer.ctx)
 	if err != nil {
 		// Closed meanwhile: register closed it, its loop ends at once.
 		return nil, err
@@ -276,184 +245,357 @@ func (s *Subscription) setActive(active bool) {
 // for (SIT_RETRY_INTERVAL, SustainedSubscription.ts:539-551 at effbe2151).
 const SITRetryInterval = 15 * time.Second
 
-// runSustained is SustainedSubscription.#run (SustainedSubscription.ts:116-337
-// at effbe2151): the session is trusted at first; after a loss the
-// provider's reachability is verified, a failed probe meaning a new
-// session anyway (SustainedSubscription.ts:185-199); the attempts run on the retry schedule — the
-// bootstrap read hook first while it has not succeeded
-// (SustainedSubscription.ts:209-223), then the subscription
-// (SustainedSubscription.ts:224-230), a failure that was not our abort
-// trusting the session again (SustainedSubscription.ts:231-235) and waiting
-// the next interval (SustainedSubscription.ts:258-268); once established the
-// subscription is active (SustainedSubscription.ts:282) until the underlying
-// one closes, then inactive and replaced (SustainedSubscription.ts:287-318);
-// an abort ends the loop and the underlying subscription is closed
-// (SustainedSubscription.ts:320-336).
+// sustainRun keeps a sustained subscription established until its context
+// ends: matter.js SustainedSubscription.#run (SustainedSubscription.ts:116-337
+// at effbe2151). It is a state machine on one goroutine. Each state does its
+// part and returns the next; what only the next one needs goes along as its
+// argument, and the fields hold what outlives them.
 //
-// With a wakefulness provider (interactionseam.SustainNode) the ICD
-// branches apply, the wakefulness asked live on every iteration: a peer
-// that requires awaiting is not probed but parked until it wakes
-// (SustainedSubscription.ts:162-184), after a failed attempt until a fresh
-// wake signal — no timed retry (SustainedSubscription.ts:246-256,
-// SustainedSubscription.ts:166-171, SustainedSubscription.ts:539-551); every
-// connection to it is the priority one (SustainedSubscription.ts:142-149); the
-// subscription holds the wakefulness while it is established
-// (SustainedSubscription.ts:224-230); and an operating-mode flip — or, without
-// a wakefulness, the peer's registration (its PeerFed) — tears
-// the subscription down deliberately and recreates it at once on the priority
-// connection, without an inactive dip (SustainedSubscription.ts:287-316,
-// SustainedSubscription.ts:459-508).
-func (c *Interaction) runSustained(outer *Subscription) {
-	st := outer.sustained
-	ctx := outer.ctx
-	wakefulness := outer.wakefulness
+//	starting                       attempting
+//	attempting                     live, or failed
+//	failed                         refreshing for a retry, or parked
+//	live                           replacing after a loss, or recreating
+//	replacing, recreating, parked  refreshing
+//	refreshing                     attempting
+type sustainRun struct {
+	c   *Interaction
+	sub *Subscription
+	st  *sustainedState
+	// updated is the consumer reached through the count of the events.
+	updated func(context.Context, *Report) error
+	// bootstrap is the read before the first subscription, nil once it
+	// succeeded.
+	bootstrap func(context.Context) error
+	// losses paces consecutive short-lived subscriptions, a schedule beside
+	// that of the attempts, which starts over with every start as matter.js's
+	// does (SustainedSubscription.ts:203 inside the loop of :139 at effbe2151;
+	// connectedhomeip resets its count at every SubscribeResponse,
+	// src/app/ReadClient.cpp:1189 at 043d5633). A subscription lost before it
+	// lasted losses' current interval waits the next step before the
+	// re-subscribe, one that lasted it starts losses over. "Short-lived" is
+	// measured against the current interval, not the first step: after several
+	// quick drops (the interval at, say, 16 min) a subscription that lasted 10
+	// min and is then lost still waits 16 min and doubles the interval again.
+	// So a peer that grants and drops at once is not re-subscribed without a
+	// pause, and the failed attempts of an outage do not count against the
+	// subscription that ends it. Ahead of matter.js; the rule is this module's
+	// (review II, R2-P6-fsm-2110).
+	losses *clock.RetryIntervals
+	// releaseHold ends the live subscription's hold on the peer's
+	// wakefulness, nil without one.
+	releaseHold func()
+}
+
+// sustainPhase is a state of a [sustainRun]: it returns the next one.
+type sustainPhase func(context.Context) sustainPhase
+
+func (c *Interaction) newSustainRun(sub *Subscription) *sustainRun {
+	r := &sustainRun{c: c, sub: sub, st: sub.sustained}
+	r.updated = r.st.delivering(sub.request.Updated)
+	r.bootstrap = r.st.node.BootstrapRead
+	r.losses = r.newRetries()
+	return r
+}
+
+// run goes from state to state. No state is entered once ctx ended, so none
+// has to say whether its waits were cut short.
+func (r *sustainRun) run(ctx context.Context) {
 	defer func() {
-		st.mu.Lock()
-		inner := st.inner
-		st.inner = nil
-		st.mu.Unlock()
-		st.releaseHold()
-		if inner != nil {
+		if inner := r.forget(); inner != nil {
 			inner.Close()
 		}
-		outer.setActive(false)
-		close(st.finished)
+		r.sub.setActive(false)
+		close(r.st.finished)
 	}()
-	bootstrap := st.node.BootstrapRead
-	updated := st.delivering(outer.request.Updated)
-	// needRefresh is false only for the very first attempt
-	// (SustainedSubscription.ts:127, :205-208).
-	needRefresh := false
-	// awaitFreshSignal: a failed attempt on a peer that requires awaiting
-	// waits for the next wake, not a retry in the current window
-	// (SustainedSubscription.ts:129-131).
-	awaitFreshSignal := false
-	// recreatePriority: a mode-flip recreate goes out on the priority
-	// connection (SustainedSubscription.ts:133-135).
-	recreatePriority := false
-	// Two schedules. The attempts of one establishment follow matter.js:
-	// their schedule starts over with each establishment loop
-	// (SustainedSubscription.ts:203 inside the loop of :139 at effbe2151;
-	// connectedhomeip resets its count at every SubscribeResponse,
-	// src/app/ReadClient.cpp:1189 at 043d5633). losses spans
-	// establishments and paces consecutive short-lived subscriptions only:
-	// one the peer drops before it lasted losses' current interval waits
-	// its next step before the re-subscribe, one that lasted it starts it
-	// over. "Short-lived" is measured against the current interval, not
-	// the first step: after several quick drops (the interval at, say,
-	// 16 min) a subscription that lasted 10 min and is then lost still
-	// waits 16 min and doubles the interval again. So a peer that grants
-	// and drops at once is not re-subscribed without a pause, and the
-	// failed attempts of an outage do not count against the subscription
-	// that ends it. Ahead of matter.js; the rule is this module's (review
-	// II, R2-P6-fsm-2110).
-	losses := &lossRetries{RetryIntervals: sustainRetries(st.opts.Retries).Intervals(c.rand)}
-	for {
-		req, closed, deliberate := innerRequest(outer, updated)
-		// The attempt's network: a mode-flip recreate's goes out on the
-		// priority network, and so does every attempt to a peer that
-		// requires awaiting when the caller pinned none
-		// (SustainedSubscription.ts:139-149).
-		if recreatePriority {
-			req.Network = priorityNetwork
-		} else if req.Network == "" && requiresAwait(wakefulness()) {
-			req.Network = priorityNetwork
-		}
-		recreatePriority = false
+	for state := sustainPhase(r.starting); ctx.Err() == nil; {
+		state = state(ctx)
+	}
+}
 
-		if !c.sustainGate(ctx, outer, wakefulness(), &awaitFreshSignal) {
-			return
-		}
+// starting is the first state. The peer is not probed: its session is trusted
+// until a subscription on it is lost.
+func (r *sustainRun) starting(ctx context.Context) sustainPhase {
+	w := r.sub.wakefulness()
+	req := r.request(w)
+	r.awaitAwake(ctx, w)
+	return r.attempting(req, r.newRetries())
+}
 
-		schedule := sustainRetries(st.opts.Retries).Intervals(c.rand)
-		var held *icd.PeerWakefulness
-		for {
-			inner, err := c.sustainAttempt(ctx, st, outer.peer, &req, &bootstrap, &needRefresh)
-			if err == nil {
-				// One read decides both the hold and what the wait watches. matter.js
-				// takes the hold on the wakefulness present at establishment
-				// (SustainedSubscription.ts:228 at effbe2151) and reads it again for the
-				// wait (:460) one `await` later (:282); here the two reads were apart by
-				// whatever another goroutine did in between, and a registration fed
-				// between them left the subscription waiting for a mode flip of a
-				// wakefulness it never held — a due Check-In reported for ever beside an
-				// active subscription. With the value read once, a feed after it is the
-				// nil branch's "a wakefulness present now is the feed", and the recreate
-				// takes the hold.
-				held = established(outer, inner, wakefulness())
-				losses.establishedAt = c.clock.Now()
-				break
+// replacing follows a loss. The session may be gone with the subscription, so
+// the peer is probed, unless it must be awaited: then its wake is the sign.
+func (r *sustainRun) replacing(ctx context.Context) sustainPhase {
+	w := r.sub.wakefulness()
+	req := r.request(w)
+	if requiresAwait(w) {
+		r.awaitAwake(ctx, w)
+	} else {
+		r.probe(ctx)
+	}
+	return r.refreshing(req, r.newRetries())
+}
+
+// recreating follows a change of the peer's operating mode, with the old
+// subscription torn down by us and the session untouched. The new one has to
+// reach the peer while it is still active, so it goes out on the priority
+// network whatever the caller pinned, and the subscription stays active unless
+// the peer sleeps already (SustainedSubscription.ts:300-316).
+func (r *sustainRun) recreating(ctx context.Context) sustainPhase {
+	w := r.sub.wakefulness()
+	req := r.request(w)
+	req.Network = priorityNetwork
+	r.awaitAwake(ctx, w)
+	return r.refreshing(req, r.newRetries())
+}
+
+// parked follows a failed attempt on a peer that must be awaited. It has
+// probably gone back to sleep, so its next wake counts and not the one it may
+// still be in. One that need not be awaited any more has no wake to wait for
+// and gets [SITRetryInterval], whenever it changed since the attempt. That is
+// this module's choice: matter.js has the delay for a change between its own
+// two reads only (SustainedSubscription.ts:163, :540;
+// BD-Matter-SustainedSubscription-AwaitEndsAfterFailure).
+func (r *sustainRun) parked(ctx context.Context) sustainPhase {
+	w := r.sub.wakefulness()
+	req := r.request(w)
+	if requiresAwait(w) {
+		_, next := w.AwakeSignal()
+		awaitWake(ctx, w, next)
+	} else {
+		r.c.sleep(ctx, SITRetryInterval)
+	}
+	return r.refreshing(req, r.newRetries())
+}
+
+// refreshing brings a request up to date that follows another one, after the
+// wait between the two: the host may have changed it, and events have come.
+func (r *sustainRun) refreshing(req SubscribeRequest, retries *clock.RetryIntervals) sustainPhase {
+	return func(context.Context) sustainPhase {
+		return r.attempting(r.refresh(req), retries)
+	}
+}
+
+// attempting is one attempt: the bootstrap read while it has not succeeded,
+// then the subscribe.
+func (r *sustainRun) attempting(req SubscribeRequest, retries *clock.RetryIntervals) sustainPhase {
+	return func(ctx context.Context) sustainPhase {
+		if r.bootstrap != nil {
+			if err := r.bootstrap(ctx); err != nil {
+				return r.failed(req, retries, err)
 			}
-			if ctx.Err() != nil {
-				return
-			}
-			st.mu.Lock()
-			st.trusted = true
-			st.mu.Unlock()
-			outer.setActive(false)
-			// A peer that requires awaiting has no timed retry: park for its
-			// next wake (SustainedSubscription.ts:246-256).
-			if w := wakefulness(); w != nil && w.RequiresAwait() {
-				c.log.InfoContext(ctx, "matter.controller.interaction.sustain_park",
-					slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Any("err", err))
-				awaitFreshSignal = true
-				break
-			}
-			retry, _ := schedule.Next()
-			c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
-				slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.Any("err", err))
-			if !c.sleep(ctx, retry) {
-				return
-			}
+			r.bootstrap = nil
+			req = r.refresh(req)
 		}
-		if awaitFreshSignal {
-			continue
+		closed, err := r.subscribe(ctx, req)
+		if err != nil {
+			return r.failed(req, retries, err)
 		}
-		outer.setActive(true)
-		flipped := c.awaitClosedOrModeFlip(ctx, outer, held, closed)
+		return r.live(closed)
+	}
+}
+
+// failed follows an attempt that established nothing.
+func (r *sustainRun) failed(req SubscribeRequest, retries *clock.RetryIntervals, err error) sustainPhase {
+	return func(ctx context.Context) sustainPhase {
+		r.sub.setActive(false)
+		if requiresAwait(r.sub.wakefulness()) {
+			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_park", r.nodeID(), slog.Any("err", err))
+			return r.parked
+		}
+		r.pause(ctx, retries, slog.Any("err", err))
+		return r.refreshing(req, retries)
+	}
+}
+
+// live is an established subscription, whose closed gets a value when it
+// closes. It ends by a loss or by a change of the peer's operating mode.
+func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
+	return func(ctx context.Context) sustainPhase {
+		// One read of the wakefulness decides what is held and what is watched,
+		// from before the host is told: a registration that lands after it is
+		// seen by awaitEnd, and the subscription recreated for it takes the hold.
+		var modeChange <-chan struct{}
+		if w := r.sub.wakefulness(); w != nil {
+			modeChange = w.ModeSignal()
+			r.releaseHold = w.HoldSubscription()
+		}
+		since := r.c.clock.Now()
+		r.sub.setActive(true)
+		modeChanged := r.awaitEnd(ctx, modeChange, closed)
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
-		if replace, ok := c.afterEstablishment(ctx, outer, losses, !flipped); !ok {
-			return
-		} else if replace {
-			continue
+		lasted := r.c.clock.Now().Sub(since) >= r.losses.Current()
+		if lasted {
+			r.losses.Reset()
 		}
-		deliberate.Store(true)
-		tearDownForRecreate(outer)
-		c.log.InfoContext(ctx, "matter.controller.interaction.sustain_recreating", slog.Uint64("node_id", uint64(outer.peer.NodeID)),
-			slog.String("reason", "ICD operating mode change"))
-		recreatePriority = true
+		inner := r.forget()
+		if modeChanged {
+			inner.Close()
+			r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_recreating", r.nodeID(), slog.String("reason", "ICD operating mode change"))
+			return r.recreating
+		}
+		r.sub.setActive(false)
+		r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", r.nodeID())
+		if !lasted && !requiresAwait(r.sub.wakefulness()) {
+			r.pause(ctx, r.losses, slog.String("reason", "subscription lost early"))
+		}
+		return r.replacing
 	}
 }
 
-// afterEstablishment applies the short-lived-subscription rule
-// (R2-P6-fsm-2110) when the subscription established at
-// losses.establishedAt ended: losses starts over when it lasted losses'
-// current interval. After a genuine loss (lost) the subscription is
-// reported not live (SustainedSubscription.ts:289-293) and, when it did not last, losses' next
-// step is waited before the re-subscribe — but for a peer that requires
-// awaiting, which has no timed retry and which the gate parks for its
-// next wake. It reports whether the loop replaces the subscription (a
-// loss), and false for ok when ctx ended.
-func (c *Interaction) afterEstablishment(ctx context.Context, outer *Subscription, losses *lossRetries, lost bool) (replace, ok bool) {
-	lasted := c.clock.Now().Sub(losses.establishedAt) >= losses.Current()
-	if lasted {
-		losses.Reset()
+// awaitEnd waits until the live subscription closes or ctx ends, or the peer's
+// operating mode changes, which it reports. For a peer without a wakefulness
+// modeChange is nil, and the start of its registration is the change
+// (SustainedSubscription.ts:459-508).
+func (r *sustainRun) awaitEnd(ctx context.Context, modeChange, closed <-chan struct{}) (modeChanged bool) {
+	if fed := r.st.node.PeerFed; modeChange == nil && fed != nil {
+		signal := make(chan struct{}, 1)
+		defer fed(func(id datatype.NodeID) {
+			if id == r.sub.peer.NodeID {
+				notify(signal)
+			}
+		})()
+		// The registration may have landed before we listened for it. Then the
+		// peer has a wakefulness now.
+		if r.sub.wakefulness() != nil {
+			return true
+		}
+		modeChange = signal
 	}
-	if !lost {
-		return false, true
+	select {
+	case <-modeChange:
+		return true
+	case <-closed:
+	case <-ctx.Done():
 	}
-	outer.setActive(false)
-	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_replacing", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
-	if lasted || requiresAwait(outer.wakefulness()) {
-		return true, true
-	}
-	retry, _ := losses.Next()
-	c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry",
-		slog.Uint64("node_id", uint64(outer.peer.NodeID)), slog.Duration("retry", retry), slog.String("reason", "subscription lost early"))
-	return true, c.sleep(ctx, retry)
+	return false
 }
+
+// request is the subscription's request for a new start. Every connection to a
+// peer that must be awaited is the priority one, unless the caller pinned a
+// network (SustainedSubscription.ts:145-149).
+func (r *sustainRun) request(w *icd.PeerWakefulness) SubscribeRequest {
+	req := r.sub.request
+	req.Updated = r.updated
+	if req.Network == "" && requiresAwait(w) {
+		req.Network = priorityNetwork
+	}
+	return req
+}
+
+func (r *sustainRun) refresh(req SubscribeRequest) SubscribeRequest {
+	return r.st.requestNewEvents(r.st.refreshed(req))
+}
+
+// subscribe establishes the underlying subscription, on a connection attempt
+// without a timeout, and records it. closed gets a value when it closes.
+func (r *sustainRun) subscribe(ctx context.Context, req SubscribeRequest) (closed <-chan struct{}, err error) {
+	signal := make(chan struct{}, 1)
+	req.Closed = func(context.Context) { notify(signal) }
+	opts := req.exchangeOptions()
+	opts.ConnectionTimeout = -1
+	var inner *Subscription
+	if r.c.attemptHook != nil {
+		inner, err = r.c.attemptHook(ctx, req, opts)
+	} else {
+		inner, err = r.c.tracedAttempt(ctx, r.sub.peer, req, opts)
+	}
+	if err != nil {
+		return nil, err
+	}
+	r.record(inner, inner.ID())
+	return signal, nil
+}
+
+// forget takes the underlying subscription out of the sustained one, with its
+// id and its hold on the peer's wakefulness, and returns it. That happens in
+// the run's next step, not in the Closed callback of the underlying one: a
+// goroutine that polls ID, MaxInterval or Active may see it for that long, and
+// until ActiveChanged returns when that is running.
+func (r *sustainRun) forget() *Subscription {
+	inner := r.st.current()
+	r.record(nil, NoSubscription)
+	if r.releaseHold != nil {
+		r.releaseHold()
+		r.releaseHold = nil
+	}
+	return inner
+}
+
+func (r *sustainRun) record(inner *Subscription, id uint32) {
+	r.st.mu.Lock()
+	r.st.inner = inner
+	r.st.mu.Unlock()
+	r.sub.mu.Lock()
+	r.sub.id = id
+	r.sub.mu.Unlock()
+}
+
+// probe asks whether the peer still answers on its session. When it does not,
+// the attempt that follows connects anew. A TCP session that is there has its
+// connection, and nothing to probe (ClientInteraction.ts:1179-1183 at
+// effbe2151).
+func (r *sustainRun) probe(ctx context.Context) {
+	if s := r.c.provider.Session(); s != nil && s.Transport() == route.TransportTCP {
+		return
+	}
+	if !r.c.provider.VerifyReachability(ctx) && ctx.Err() == nil {
+		r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_probe_failed", r.nodeID())
+	}
+}
+
+// awaitAwake waits while a peer that must be awaited sleeps; the subscription
+// is not active meanwhile.
+func (r *sustainRun) awaitAwake(ctx context.Context, w *icd.PeerWakefulness) {
+	if !requiresAwait(w) {
+		return
+	}
+	if awake, next := w.AwakeSignal(); !awake {
+		r.sub.setActive(false)
+		awaitWake(ctx, w, next)
+	}
+}
+
+// awaitWake waits from next, a signal of w's, until one leaves the peer awake,
+// or ctx ends.
+func awaitWake(ctx context.Context, w *icd.PeerWakefulness, next <-chan struct{}) {
+	for awake := false; !awake; {
+		select {
+		case <-next:
+			awake, next = w.AwakeSignal()
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// pause waits the next interval of retries, which the log gets with why.
+func (r *sustainRun) pause(ctx context.Context, retries *clock.RetryIntervals, why slog.Attr) {
+	retry, _ := retries.Next()
+	r.c.log.InfoContext(ctx, "matter.controller.interaction.sustain_retry", r.nodeID(), slog.Duration("retry", retry), why)
+	r.c.sleep(ctx, retry)
+}
+
+func (r *sustainRun) newRetries() *clock.RetryIntervals {
+	return sustainRetries(r.st.opts.Retries).Intervals(r.c.rand)
+}
+
+func (r *sustainRun) nodeID() slog.Attr { return slog.Uint64("node_id", uint64(r.sub.peer.NodeID)) }
+
+// notify puts a value into signal unless one waits there.
+func notify(signal chan<- struct{}) {
+	select {
+	case signal <- struct{}{}:
+	default:
+	}
+}
+
+// priorityNetwork is the network profile of a time-critical attempt
+// (SustainedSubscription.ts:136).
+const priorityNetwork = clientpeer.NetworkICDLit
+
+// requiresAwait reports a peer whose interactions wait for its wake.
+func requiresAwait(w *icd.PeerWakefulness) bool { return w != nil && w.RequiresAwait() }
 
 // wakefulness is the peer's ICD wakefulness, read live on every use so a
 // peer registered or flipped SIT⇄LIT later is honoured
@@ -463,228 +605,6 @@ func (s *Subscription) wakefulness() *icd.PeerWakefulness {
 		return nil
 	}
 	return s.sustained.node.Wakefulness()
-}
-
-// innerRequest is one attempt's request (SustainedSubscription.ts:141-158):
-// the outer request with the delivery updated, its closed callback
-// clearing the inner subscription and closing the returned channel, unless
-// the returned flag marks a teardown of our own (:305-308).
-func innerRequest(outer *Subscription, updated func(context.Context, *Report) error) (SubscribeRequest, <-chan struct{}, *atomic.Bool) {
-	st := outer.sustained
-	closed := make(chan struct{})
-	var closeOnce sync.Once
-	deliberate := new(atomic.Bool)
-	req := outer.request
-	req.Updated = updated
-	req.Closed = func(context.Context) {
-		if deliberate.Load() {
-			return
-		}
-		closeOnce.Do(func() {
-			st.mu.Lock()
-			st.inner = nil
-			st.trusted = false
-			st.mu.Unlock()
-			st.releaseHold()
-			outer.mu.Lock()
-			outer.id = NoSubscription
-			outer.mu.Unlock()
-			close(closed)
-		})
-	}
-	return req, closed, deliberate
-}
-
-// priorityNetwork is the network profile of a time-critical attempt
-// (SustainedSubscription.ts:136).
-const priorityNetwork = clientpeer.NetworkICDLit
-
-// requiresAwait reports a peer whose interactions wait for its wake; every
-// connection to it is the priority one (SustainedSubscription.ts:145-149).
-func requiresAwait(w *icd.PeerWakefulness) bool { return w != nil && w.RequiresAwait() }
-
-// sustainGate runs before an attempt (SustainedSubscription.ts:129-131,
-// :160-200): a peer that requires awaiting is waited for — its next wake
-// after a failed attempt, its wake while it sleeps — and any other peer
-// whose session is not trusted is probed. It reports false when ctx ended.
-func (c *Interaction) sustainGate(ctx context.Context, outer *Subscription, w *icd.PeerWakefulness, awaitFreshSignal *bool) bool {
-	st := outer.sustained
-	if w != nil && w.RequiresAwait() {
-		switch {
-		case *awaitFreshSignal:
-			outer.setActive(false)
-			if !c.nextWake(ctx, w) {
-				return false
-			}
-			*awaitFreshSignal = false
-		case !w.Awake():
-			outer.setActive(false)
-			if !w.Awake() && !c.awaitAwake(ctx, w) {
-				return false
-			}
-		}
-		return ctx.Err() == nil
-	}
-	st.mu.Lock()
-	trusted := st.trusted
-	st.mu.Unlock()
-	if s := c.provider.Session(); s != nil && s.Transport() == route.TransportTCP {
-		// Nothing to probe over TCP: a session that is there has its
-		// connection (ClientInteraction.ts:1179-1183 at effbe2151).
-		trusted = true
-	}
-	if !trusted {
-		if !c.provider.VerifyReachability(ctx) && ctx.Err() == nil {
-			// Out of reach: the attempt below connects anew.
-			c.log.InfoContext(ctx, "matter.controller.interaction.sustain_probe_failed", slog.Uint64("node_id", uint64(outer.peer.NodeID)))
-		}
-		if ctx.Err() != nil {
-			return false
-		}
-	}
-	return true
-}
-
-// established records the inner subscription an attempt established and,
-// for an ICD peer, holds the peer's wakefulness for it
-// (SustainedSubscription.ts:224-229). It returns w: the wakefulness the
-// hold was decided on is the one the wait watches.
-func established(outer, inner *Subscription, w *icd.PeerWakefulness) *icd.PeerWakefulness {
-	st := outer.sustained
-	st.mu.Lock()
-	st.inner = inner
-	st.trusted = true
-	st.mu.Unlock()
-	outer.mu.Lock()
-	outer.id = inner.ID()
-	outer.mu.Unlock()
-	st.releaseHold()
-	if w != nil {
-		st.setHold(w.HoldSubscription())
-	}
-	return w
-}
-
-// tearDownForRecreate closes the inner subscription for a mode-flip
-// recreate; the CASE session is untouched, so the next attempt does not
-// probe (SustainedSubscription.ts:300-312).
-func tearDownForRecreate(outer *Subscription) {
-	st := outer.sustained
-	st.mu.Lock()
-	inner := st.inner
-	st.inner = nil
-	st.trusted = true
-	st.mu.Unlock()
-	outer.mu.Lock()
-	outer.id = NoSubscription
-	outer.mu.Unlock()
-	st.releaseHold()
-	if inner != nil {
-		inner.Close()
-	}
-}
-
-// awaitClosedOrModeFlip waits until the subscription closes, the peer's
-// operating mode flips — or, without a wakefulness, the peer's ICD
-// registration starts — or ctx ends; true when a flip or the registration
-// came first. Mirrors SustainedSubscription.ts:459-508.
-func (c *Interaction) awaitClosedOrModeFlip(ctx context.Context, outer *Subscription, w *icd.PeerWakefulness, closed <-chan struct{}) bool {
-	if w == nil {
-		fed := outer.sustained.node.PeerFed
-		if fed == nil {
-			select {
-			case <-closed:
-			case <-ctx.Done():
-			}
-			return false
-		}
-		signal := make(chan struct{})
-		var once sync.Once
-		unsubscribe := fed(func(id datatype.NodeID) {
-			if id == outer.peer.NodeID {
-				once.Do(func() { close(signal) })
-			}
-		})
-		defer unsubscribe()
-		// The feed may have landed between the caller's wakefulness read
-		// and the observer above: matter.js cannot lose it (no await
-		// between `#wakefulness()` and `peerFed.on`), a goroutine can, and
-		// a lost feed would leave the subscription without its hold on the
-		// wakefulness until a later loss. A wakefulness present now is the
-		// feed.
-		if outer.wakefulness() != nil {
-			return ctx.Err() == nil
-		}
-		select {
-		case <-closed:
-			return false
-		case <-signal:
-			return ctx.Err() == nil
-		case <-ctx.Done():
-			return false
-		}
-	}
-	select {
-	case <-closed:
-		return false
-	case <-w.ModeSignal():
-		return ctx.Err() == nil
-	case <-ctx.Done():
-		return false
-	}
-}
-
-// awaitAwake waits for the peer's next awake emission of true — a fresh
-// wake signal — or ctx; false when ctx ended. Mirrors
-// SustainedSubscription.ts:515-532.
-func (c *Interaction) awaitAwake(ctx context.Context, w *icd.PeerWakefulness) bool {
-	for {
-		_, next := w.AwakeSignal()
-		select {
-		case <-next:
-			if w.Awake() {
-				return true
-			}
-		case <-ctx.Done():
-			return false
-		}
-	}
-}
-
-// nextWake resumes after a failed attempt on a peer that required awaiting:
-// its next wake, or, for a peer that no longer requires it, a bounded delay
-// (SustainedSubscription.ts:539-551).
-func (c *Interaction) nextWake(ctx context.Context, w *icd.PeerWakefulness) bool {
-	if !w.RequiresAwait() {
-		return c.sleep(ctx, SITRetryInterval)
-	}
-	return c.awaitAwake(ctx, w)
-}
-
-// sustainAttempt is one attempt (SustainedSubscription.ts:182-211): the
-// request refreshed unless this is the very first attempt (:182-186), the
-// bootstrap read while it has not succeeded and the request refreshed
-// after it (:187-204), then the subscription. Each refresh asks for the
-// events above the highest one delivered (SustainedSubscription.ts:125-126
-// at effbe2151).
-func (c *Interaction) sustainAttempt(ctx context.Context, st *sustainedState, peer exchange.PeerAddress, req *SubscribeRequest, bootstrap *func(ctx context.Context) error, needRefresh *bool) (*Subscription, error) {
-	if *needRefresh {
-		*req = st.requestNewEvents(st.refreshed(*req))
-	}
-	*needRefresh = true
-	if *bootstrap != nil {
-		if err := (*bootstrap)(ctx); err != nil {
-			return nil, err
-		}
-		*bootstrap = nil
-		*req = st.requestNewEvents(st.refreshed(*req))
-	}
-	opts := req.exchangeOptions()
-	opts.ConnectionTimeout = -1
-	if c.attemptHook != nil {
-		return c.attemptHook(ctx, *req, opts)
-	}
-	return c.tracedAttempt(ctx, peer, *req, opts)
 }
 
 // tracedAttempt is one sustained attempt's subscribe, a
@@ -710,15 +630,13 @@ func (st *sustainedState) refreshed(req SubscribeRequest) SubscribeRequest {
 	return out
 }
 
-// sleep waits d on the interaction's clock; false when ctx ended first.
-func (c *Interaction) sleep(ctx context.Context, d time.Duration) bool {
+// sleep waits d on the interaction's clock, or until ctx ends.
+func (c *Interaction) sleep(ctx context.Context, d time.Duration) {
 	wake := make(chan struct{})
 	t := c.clock.AfterFunc(d, func() { close(wake) })
 	defer t.Stop()
 	select {
 	case <-wake:
-		return true
 	case <-ctx.Done():
-		return false
 	}
 }

@@ -25,7 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/thread"
 )
 
-// Parts of this file are ported from connectedhomeip's ThreadBorderRouterManagementCluster.cpp: the dataset commands and their fail-safe.
+// The dataset commands and their fail-safe have the behaviour of connectedhomeip's ThreadBorderRouterManagementCluster.cpp.
 
 // ThreadBorderRouterManagement (0x0452) after connectedhomeip's
 // ThreadBorderRouterManagementCluster.cpp at 043d5633; the port after

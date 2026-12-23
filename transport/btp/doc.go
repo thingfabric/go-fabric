@@ -10,7 +10,7 @@
 // radio: the GATT characteristics a session writes to and is fed from
 // are callbacks (ADR 0024, decision 2).
 //
-// A port of matter.js at 0ceb202d: packages/protocol/src/ble/BleConsts.ts
+// Its behaviour is that of matter.js at 0ceb202d: packages/protocol/src/ble/BleConsts.ts
 // (the constants), packages/protocol/src/codec/BtpCodec.ts (the codec and
 // the BLE advertisement's service data) and
 // packages/protocol/src/ble/BtpSessionHandler.ts (the session, both
@@ -31,7 +31,7 @@
 // Concurrency: matter.js runs the session on one event loop and yields
 // only at its awaits — the GATT write, the disconnect and the hand-over
 // of a reassembled message. The Go session keeps its state under one
-// mutex and releases it exactly at those points, so the interleavings a
+// mutex, held at none of those points, and writes from one call at a time, so the interleavings a
 // concurrent incoming segment, a timer and a send can produce are the
 // ones matter.js can produce.
 package btp

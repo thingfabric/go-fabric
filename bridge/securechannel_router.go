@@ -274,7 +274,8 @@ func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, 
 func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 	candidates := b.sc.pendingWithAdapter()
 	ended := 0
-	for _, c := range candidates {
+	for i := range candidates {
+		c := &candidates[i]
 		// The adapter the record's Sigma1 ran on, never what the provider
 		// answers for the key now — a lookup that would make a fresh
 		// adapter for a key whose adapter is gone.
@@ -590,7 +591,8 @@ func (b *Bridge) endSigma1RecordFor(key HandshakeKey, rec sigma1Record, cause er
 func (b *Bridge) endSigma1RecordsForStop() {
 	b.sc.takeAnyPaseTrace().end(errHandshakeStopped)
 	candidates := b.sc.records()
-	for _, c := range candidates {
+	for i := range candidates {
+		c := &candidates[i]
 		if !c.rec.completed || !b.sc.awaitsSuccess(c.key) {
 			b.endSigma1RecordFor(c.key, c.rec, errHandshakeStopped)
 			continue

@@ -11,8 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Parts of this file are ported from connectedhomeip:
-//   - src/crypto/OperationalKeystore.h: the method set of [OperationalKeystore].
+// [OperationalKeystore] has the operations of connectedhomeip's
+// src/crypto/OperationalKeystore.h.
 
 // OperationalKeystore holds the node's operational key of each fabric — the
 // key its NOC certifies, which signs the CASE handshake and the VID

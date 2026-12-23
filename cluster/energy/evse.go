@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2024 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to examples/evse-app/evse-common/src/EnergyEvseDelegateImpl.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package energy
 
 import (

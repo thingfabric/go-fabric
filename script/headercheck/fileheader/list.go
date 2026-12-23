@@ -15,13 +15,14 @@ import (
 // source without saying so themselves.
 const CarriedFile = "script/headercheck/carried.tsv"
 
-// KeptFile lists the files that keep the notice their package's comment gave
-// them, from the root of the module: the comment said that the package is a
-// port, says so no more, and nobody has read the file's code against the
-// source since. A notice goes only with such a read, so a row goes when the
-// read is made: with nothing in its place when it found no portion, and with
-// one in compared.tsv when it did. The third column is what the comment
-// named, a file or a directory.
+// KeptFile lists the files that keep the notice a comment gave them, from the
+// root of the module: their own or their package's comment said that they are a
+// port and says so no more. The notice stays, as the more careful choice, also
+// when a read found that the file has the source's behaviour only: such a read
+// judged the file as a whole and compared no function with the source's. A row
+// goes when that comparison is made: with nothing in its place when it found no
+// portion, and with one in compared.tsv when it did. The third column is what
+// the comment named, a file or a directory.
 const KeptFile = "script/headercheck/kept.tsv"
 
 // Row is one row of the list: Path has a portion of File, a path in

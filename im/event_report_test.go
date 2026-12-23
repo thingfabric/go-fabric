@@ -686,7 +686,7 @@ func TestBuildEventReports_EmptyPaths(t *testing.T) {
 func TestBuildEventReports_OneEvent(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
-	num := log.AppendRecord(EventRecord{
+	num := appended(log, EventRecord{
 		Priority: EventPriorityCritical,
 		Endpoint: 3,
 		Cluster:  0x003B,

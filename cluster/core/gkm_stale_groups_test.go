@@ -192,7 +192,7 @@ func TestGKMGroupKeyMapReorderIsAChange(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			if _, err := st.(interface {
-				AddFabric(context.Context, mstore.FabricRecord) (datatype.FabricIndex, error)
+				AddFabric(context.Context, mstore.FabricRecord, ...datatype.FabricIndex) (datatype.FabricIndex, error)
 			}).AddFabric(ctx, mstore.FabricRecord{FabricID: 0xA, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}

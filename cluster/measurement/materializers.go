@@ -237,8 +237,8 @@ func powerSourceServers(src any, mc contract.MeasurementContext) []contract.Clus
 }
 
 // genericSwitchServers materialises Switch (0x003B) for a momentary
-// press source: the cluster/switch server, the port of matter.js
-// SwitchServer.ts. Unlike every other built-in it needs mc.EndpointID at
+// press source: the cluster/switch server, with the behaviour of
+// matter.js SwitchServer.ts. Unlike every other built-in it needs mc.EndpointID at
 // construction rather than after it: the server emits events, and a Matter
 // event carries the endpoint as its routing key, so the cluster must know
 // the endpoint before it can report its first press.
