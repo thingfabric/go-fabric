@@ -101,7 +101,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		ExtensionFieldSetStructs: []scenesdef.ExtensionFieldSetStruct{{ClusterId: 0x0008, AttributeValueList: []scenesdef.AttributeValuePairStruct{
 			{AttributeId: 0, ValueUnsigned8: new(uint8(0))},
 		}}},
-	}); r.(mattercore.SceneStatusResponse).Status != contract.StatusSuccess {
+	}); r.(scenesdef.AddSceneResponse).Status != contract.StatusSuccess {
 		t.Fatalf("AddScene: %+v", r)
 	}
 	if _, err := scenes.MatterInvoke(ctx, 0x05, scenesdef.RecallSceneRequest{SceneId: 1}); err != nil {
