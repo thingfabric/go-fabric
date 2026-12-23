@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package btp
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+// message is a central's Matter message in one segment that acknowledges
+// the handshake response.
+func message(t *testing.T, payload ...byte) []byte {
+	t.Helper()
+	return mustEncode(t, Packet{
+		Header:  Header{HasAckNumber: true, IsBeginningSegment: true, IsEndingSegment: true},
+		Payload: Payload{AckNumber: u8(0), SequenceNumber: 0, MessageLength: u16(uint16(len(payload))), SegmentPayload: payload}, //nolint:gosec // a few bytes
+	})
+}
+
+// TestAcceptEndIsReportedOnceWithItsReason: whatever ends a connection, its
+// end is one event, it names the first cause, and the session closes with it.
+func TestAcceptEndIsReportedOnceWithItsReason(t *testing.T) {
+	for name, tc := range map[string]struct {
+		session bool
+		end     func(t *testing.T, clk *fakeClock, f *fakeGATT, o *opened)
+		want    CloseReason
+	}{
+		"no handshake in time": {false, func(_ *testing.T, clk *fakeClock, _ *fakeGATT, _ *opened) { clk.Advance(ConnRspTimeout) }, CloseHandshakeTimeout},
+		"the subscription ends": {true, func(_ *testing.T, _ *fakeClock, f *fakeGATT, _ *opened) {
+			f.unsubscribe()
+			f.unsubscribe()
+		}, CloseCentralUnsubscribed},
+		"the link drops": {true, func(_ *testing.T, _ *fakeClock, f *fakeGATT, _ *opened) {
+			f.goneOnce.Do(func() { close(f.gone) })
+		}, CloseRemoteDisconnected},
+		"this side closes": {true, func(t *testing.T, _ *fakeClock, _ *fakeGATT, o *opened) {
+			if err := o.conn(t).Close(); err != nil {
+				t.Error(err)
+			}
+		}, CloseAppClosed},
+		"no acknowledgement": {true, func(_ *testing.T, clk *fakeClock, _ *fakeGATT, _ *opened) { clk.Advance(AckTimeout) }, CloseAckTimeout},
+		"a sequence number out of order": {true, func(t *testing.T, _ *fakeClock, f *fakeGATT, _ *opened) {
+			f.write(mustEncode(t, Packet{
+				Header:  Header{IsBeginningSegment: true, IsEndingSegment: true},
+				Payload: Payload{SequenceNumber: 7, MessageLength: u16(1), SegmentPayload: []byte{1}},
+			}))
+		}, CloseProtocolError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clk, f, o, rec := newFakeClock(), newFakeGATT(), &opened{}, &btpEvents{}
+			if err := Accept(f, o.open, Options{TimeSource: clk, Observer: rec}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.session {
+				f.write(handshakeRequest(100))
+				f.subscribe(100)
+			}
+			tc.end(t, clk, f, o)
+			waitFor(t, func() bool { return len(rec.closed()) > 0 })
+			f.unsubscribe() // too late to be an end of its own
+			if got := rec.closed(); !slices.Equal(got, []CloseReason{tc.want}) {
+				t.Errorf("ends %v, want one %q", got, tc.want)
+			}
+			if tc.session {
+				select {
+				case <-o.conn(t).Closed():
+				default:
+					t.Error("the end is reported and the session is open")
+				}
+			}
+		})
+	}
+}
+
+// TestAcceptWriteWaitsForTheSession: a message the central sends while the
+// handshake response still waits for its confirmation is not refused, but
+// reaches the receiver once open returned it.
+func TestAcceptWriteWaitsForTheSession(t *testing.T) {
+	f, o := acceptFake(t, newFakeClock())
+	hold := make(chan struct{})
+	f.mu.Lock()
+	f.hold = hold
+	f.mu.Unlock()
+	f.write(handshakeRequest(100))
+	subscribed, written := make(chan struct{}), make(chan struct{})
+	go func() { defer close(subscribed); f.subscribe(100) }()
+	waitFor(t, func() bool { return len(f.indicated()) == 1 })
+	go func() { defer close(written); f.write(message(t, 1, 2)) }()
+	select {
+	case <-written:
+		t.Fatal("the write returned before there was a session for it")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(hold)
+	<-subscribed
+	<-written
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if len(o.msgs) != 1 || !slices.Equal(o.msgs[0], []byte{1, 2}) {
+		t.Fatalf("messages %x, want the one written while the session began", o.msgs)
+	}
+}
+
+// TestAcceptWaitingWriteEndsWithTheConnection: a write that waits for a
+// session is let go when the connection ends without one.
+func TestAcceptWaitingWriteEndsWithTheConnection(t *testing.T) {
+	clk := newFakeClock()
+	f, o := acceptFake(t, clk)
+	f.mu.Lock()
+	f.hold = make(chan struct{})
+	f.mu.Unlock()
+	f.write(handshakeRequest(100))
+	go f.subscribe(100)
+	waitFor(t, func() bool { return len(f.indicated()) == 1 })
+	written := make(chan struct{})
+	go func() { defer close(written); f.write(message(t, 1)) }()
+	clk.Advance(ConnRspTimeout)
+	select {
+	case <-written:
+	case <-deadline(t).Done():
+		t.Fatal("the write still waits after the connection ended")
+	}
+	if o.count() != 0 {
+		t.Fatal("a session was opened")
+	}
+}
+
+// TestAcceptOpenMayCloseTheConnection: open runs outside the server's lock,
+// so the owner that wants no session closes it there, and the end is
+// reported as this side's.
+func TestAcceptOpenMayCloseTheConnection(t *testing.T) {
+	f, rec := newFakeGATT(), &btpEvents{}
+	err := Accept(f, func(c *Conn) func([]byte) {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+		waitFor(t, func() bool { return len(rec.closed()) == 1 })
+		return nil
+	}, Options{TimeSource: newFakeClock(), Observer: rec})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.write(handshakeRequest(100))
+	f.subscribe(100)
+	if got := rec.closed(); !slices.Equal(got, []CloseReason{CloseAppClosed}) || !f.isGone() {
+		t.Fatalf("ends %v, gone %v; want one %q", got, f.isGone(), CloseAppClosed)
+	}
+}

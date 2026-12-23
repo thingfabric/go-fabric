@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -56,29 +57,26 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 //     the accept started ends, or the connection is dropped (:160-162,
 //     :433-436; BleConsts.ts:59). A request does not start the timer
 //     again, so a central that repeats it does not extend the bound, and
-//     one written on an open session — kept as matter.js keeps it (its
-//     TODO at BlenoBleServer.ts:277) — arms no timer that would close the
-//     session's connection (review II, R2-P6-fsm-0205, R2-P6-fsm-0206). Any other C1
-//     write feeds the session; one without a session is refused
-//     (:278-288).
+//     one written on an open session, which matter.js keeps (its TODO at
+//     BlenoBleServer.ts:277), changes nothing (review II, R2-P6-fsm-0205,
+//     R2-P6-fsm-0206). Any other C1 write feeds the session; one without a
+//     session is refused (:278-288).
 //   - The C2 subscription starts the session from the kept request, its
 //     segment size bounded by the ATT_MTU less the 3-byte ATT header
 //     (:301-347) — refused before a handshake request and while a
 //     session runs (:302-309). The session's handshake response and
 //     every later packet go out as indications, each complete once the
-//     central confirmed it (:318-324, :349-356). The server's lock is
-//     not held while the handshake response waits for its confirmation,
-//     so the accept timer still drops a central that never confirms it
-//     (review II, R2-P6-fsm-0204); a C1 write that arrives meanwhile
-//     waits for the session.
+//     central confirmed it (:318-324, :349-356). The accept timer also
+//     drops a central that never confirms the handshake response (review
+//     II, R2-P6-fsm-0204); a C1 write that arrives while the response
+//     waits, waits for the session.
 //     A kept request that states a window of 0 starts no session and
 //     drops the connection — connectedhomeip's rule, not matter.js's
 //     ([NewPeripheral]).
 //   - open receives the connection once the session is established, before
 //     any of its messages, and returns the receiver of every reassembled
-//     Matter message, in order (:330-336); nil drops them. It runs under
-//     the server's lock, which is what keeps that order, so it must not
-//     call back into the server.
+//     Matter message, in order (:330-336); nil drops them. The central's
+//     writes wait until open returns; it may use or close the connection.
 //   - The end of the C2 subscription closes the session and drops the
 //     connection (:93-96, :481-495); so does the session's own close — a
 //     missed acknowledgement, a protocol violation (:326-327). A dropped
@@ -98,57 +96,64 @@ func Accept(c GATTConnection, open func(conn *Conn) (handle func(msg []byte)), o
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &gattServer{c: c, open: open, opts: opts, clock: clock.Or(opts.TimeSource), log: opts.Logger, ctx: ctx, cancel: cancel}
-	s.settled = sync.NewCond(&s.mu)
-	// The handshake timer runs from the accept, once; the subscription
-	// that starts the session stops it, and its generation keeps a
-	// callback that raced the stop out of the session (startTimerLocked).
-	s.mu.Lock()
-	s.startTimerLocked()
-	s.mu.Unlock()
-	c.OnWrite(s.handleC1Write)
-	c.OnSubscribe(s.handleC2Subscribe)
-	c.OnUnsubscribe(s.handleC2Unsubscribe)
 	s.observe(Event{Kind: EventConnected})
-	go s.watch()
+	s.mu.Lock()
+	s.timer = s.clock.AfterFunc(ConnRspTimeout, s.handshakeTimedOut)
+	s.mu.Unlock()
+	c.OnWrite(s.written)
+	c.OnSubscribe(s.subscribed)
+	c.OnUnsubscribe(func() { s.end(CloseCentralUnsubscribed, gattOpen) })
+	go func() {
+		<-c.Disconnected()
+		cancel() // also when an end of this side is under way and waits for the platform
+		s.end(CloseRemoteDisconnected, gattOpen)
+	}()
 	return nil
 }
 
-// gattServer is one connection's BTP server — the per-connection state of
-// matter.js BlenoBleServer (BlenoBleServer.ts:148-169 at effbe2151).
+// gattPhase is how far a connection has come. It only moves forward.
+type gattPhase uint8
+
+const (
+	// gattHandshake: no C2 subscription has begun a session yet.
+	gattHandshake gattPhase = iota
+	// gattOpening: the subscription negotiates the session, whose handshake
+	// response waits for the central's confirmation.
+	gattOpening
+	// gattOpen: the session runs.
+	gattOpen
+	// gattEnded: the connection is over.
+	gattEnded
+)
+
+// gattServer serves one central's connection.
 type gattServer struct {
 	c     GATTConnection
 	open  func(conn *Conn) (handle func(msg []byte))
 	opts  Options
 	clock clock.Clock
 	log   *slog.Logger
-	// ctx ends when the connection is gone: an indication waiting for its
+	// ctx ends with the connection: an indication waiting for its
 	// confirmation gives up.
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	// mu guards handshake, timer, timerGen, session, handle, closing and
-	// subscribing. It is not held while the session is created — its
-	// handshake response waits for the central's confirmation, and the
-	// accept timer must be able to drop a central that never gives it —
-	// so subscribing marks that span: a C1 write waits on settled until
-	// it ends, and cannot find no session for data the central sent right
-	// after the confirmed response.
-	mu          sync.Mutex
-	settled     *sync.Cond
-	handshake   []byte
-	timer       clock.Timer
-	timerGen    uint64
-	session     *Session
-	handle      func(msg []byte)
-	closing     bool
-	subscribing bool
-	// reason is why the connection is ending, the first one set
-	// ([gattServer.setReasonLocked]); closedOnce reports it once.
-	reason     CloseReason
-	closedOnce sync.Once
+	// mu guards the fields below. It is held across no call to the
+	// platform, the session, the observer or open.
+	mu    sync.Mutex
+	phase gattPhase
+	// timer bounds the phases before gattOpen.
+	timer clock.Timer
+	// request is the handshake request the subscription will answer.
+	request []byte
+	// served is closed once the subscription that left gattHandshake is
+	// through: a write waits for it, so that what the central sends right
+	// after its confirmation finds the session and its receiver.
+	served  chan struct{}
+	session *Session
 }
 
-// observe hands e to [Options].Observe, stamped and named.
+// observe hands e to [Options].Observer, stamped and named.
 func (s *gattServer) observe(e Event) {
 	if s.opts.Observer == nil {
 		return
@@ -157,298 +162,179 @@ func (s *gattServer) observe(e Event) {
 	s.opts.Observer.ObserveBTP(e)
 }
 
-// observeClosed reports the end once, with the first reason recorded:
-// this side's, else the session's own, else this side closing.
-func (s *gattServer) observeClosed() {
-	s.closedOnce.Do(func() {
-		s.mu.Lock()
-		r := s.reason
-		session := s.session
-		s.mu.Unlock()
-		if r == "" {
-			r = session.closeReason()
-		}
-		if r == "" {
-			r = CloseAppClosed
-		}
-		s.observe(Event{Kind: EventClosed, Reason: r})
-	})
+// refuse logs a GATT operation that does not fit the connection's phase.
+func (s *gattServer) refuse(event, why string) {
+	s.log.Warn(event, slog.String("peer", s.c.Remote()), slog.Any("err", &FlowError{Message: why}))
 }
 
-// setReasonLocked records why the connection ends; the first reason
-// stays. Caller holds s.mu.
-func (s *gattServer) setReasonLocked(r CloseReason) {
-	if s.reason == "" {
-		s.reason = r
-	}
-}
-
-// closeFor closes the connection for r.
-func (s *gattServer) closeFor(r CloseReason) {
-	s.mu.Lock()
-	s.setReasonLocked(r)
-	s.mu.Unlock()
-	s.close()
-}
-
-// isHandshakeRequest is matter.js's test for a handshake request on C1:
-// the first two bytes and the length (BlenoBleServer.ts:269).
+// isHandshakeRequest tells a handshake request from a session's packet by
+// its first two bytes and its length (BlenoBleServer.ts:269).
 func isHandshakeRequest(data []byte) bool {
 	return len(data) == 9 && data[0] == 0x65 && data[1] == 0x6c
 }
 
-// handleC1Write is handleC1WriteRequest (BlenoBleServer.ts:264-290).
-func (s *gattServer) handleC1Write(data []byte) {
-	data = append([]byte(nil), data...)
+// written takes a C1 write: a handshake request is kept for the
+// subscription, anything else is the session's.
+func (s *gattServer) written(data []byte) {
+	data = slices.Clone(data)
 	s.mu.Lock()
-	for s.subscribing && !s.closing {
-		s.settled.Wait()
+	served := s.served
+	s.mu.Unlock()
+	if served != nil {
+		<-served
 	}
-	if s.closing {
-		s.mu.Unlock()
-		return
+	request := isHandshakeRequest(data)
+	s.mu.Lock()
+	phase, session := s.phase, s.session
+	if request && phase == gattHandshake {
+		s.request = data
 	}
-	if isHandshakeRequest(data) {
-		// A handshake request is kept until the subscription; one that
-		// arrives on an open session is kept too, as matter.js does (its
-		// TODO at BlenoBleServer.ts:277). Neither starts the timer: the bound counts from
-		// the accept (matter.js restarts its timer here, :271).
-		s.handshake = data
-		s.mu.Unlock()
+	s.mu.Unlock()
+	switch {
+	case phase == gattEnded:
+	case request:
 		s.log.Debug("matter.btp.handshake_request", slog.String("peer", s.c.Remote()))
-		if s.opts.Observer != nil {
-			if req, err := DecodeHandshakeRequest(data); err == nil {
-				s.observe(Event{Kind: EventHandshakeRequest, Versions: req.Versions, RequestMTU: req.ATTMTU, Window: int(req.ClientWindowSize)})
-			}
+		if req, err := DecodeHandshakeRequest(data); err == nil {
+			s.observe(Event{Kind: EventHandshakeRequest, Versions: req.Versions, RequestMTU: req.ATTMTU, Window: int(req.ClientWindowSize)})
+		}
+	case session == nil:
+		s.refuse("matter.btp.c1_refused", "C1 write before the C2 subscription and no handshake request")
+	default:
+		if err := session.HandleIncoming(data); err != nil {
+			s.log.Info("matter.btp.rx_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
+		}
+	}
+}
+
+// subscribed takes a C2 subscription: with a handshake request kept it
+// begins the session, or ends the connection when the request opens none.
+func (s *gattServer) subscribed(attMTU int) {
+	s.mu.Lock()
+	phase, request := s.phase, s.request
+	if phase != gattHandshake || request == nil {
+		s.mu.Unlock()
+		switch phase {
+		case gattHandshake:
+			s.refuse("matter.btp.c2_refused", "C2 subscription without a handshake request")
+		case gattOpening, gattOpen:
+			s.refuse("matter.btp.c2_refused", "C2 subscription while a session runs on this connection")
+		case gattEnded:
 		}
 		return
 	}
-	session := s.session
+	served := make(chan struct{})
+	defer close(served)
+	s.phase, s.served, s.request = gattOpening, served, nil
 	s.mu.Unlock()
-	if session == nil {
-		s.log.Warn("matter.btp.c1_refused", slog.String("peer", s.c.Remote()),
-			slog.Any("err", &FlowError{Message: "C1 write before the C2 subscription and no handshake request"}))
+
+	// The receiver is set before served is closed, and the session gets no
+	// packet before that.
+	var handle func(msg []byte)
+	// An ATT_MTU leaves its 3-byte header less for the packet
+	// (BlenoBleServer.ts:314).
+	session, err := NewPeripheral(attMTU-3, request, Callbacks{
+		Write:      s.indicate,
+		Disconnect: s.sessionClosed,
+		Message: func(msg []byte) error {
+			if handle != nil {
+				handle(msg)
+			}
+			return nil
+		},
+	}, s.opts)
+	if err != nil {
+		s.log.Warn("matter.btp.session_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
+		reason := CloseProtocolError
+		if errors.Is(err, ErrVersion) {
+			reason = CloseIncompatibleVersions
+		}
+		s.end(reason, gattOpen)
 		return
 	}
-	if err := session.HandleIncoming(data); err != nil {
-		s.log.Info("matter.btp.rx_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
+	if !s.begin(session) {
+		_ = session.Close() // the connection ended while the response waited
+		return
 	}
+	handle = s.open(NewConn(session, Addr{Peripheral: s.c.Remote()}))
+	s.observe(Event{Kind: EventSession, LinkMTU: attMTU, SegmentSize: session.FragmentSize(), Window: session.WindowSize()})
 }
 
-// handleC2Subscribe is handleC2SubscribeRequest (BlenoBleServer.ts:301-347). A kept
-// handshake request that opens no session drops the connection.
-func (s *gattServer) handleC2Subscribe(attMTU int) {
-	ok, opened := s.subscribe(attMTU)
-	if opened != nil {
-		// Inline, off the lock: the observer must not run under it.
-		s.observe(*opened)
-	}
-	if !ok {
-		s.close()
-	}
-}
-
-// subscribe is handleC2Subscribe; false when the handshake opened no
-// session and the connection is to be dropped, opened the session event
-// for the observer when one opened. s.mu is released while
-// the session is created (subscribing marks the span), so the handshake
-// response's indication, which waits for the central's confirmation,
-// does not keep the accept timer from dropping the connection.
-func (s *gattServer) subscribe(attMTU int) (ok bool, opened *Event) {
-	s.mu.Lock()
-	if s.closing {
-		s.mu.Unlock()
-		return true, nil
-	}
-	if s.handshake == nil {
-		s.mu.Unlock()
-		s.log.Warn("matter.btp.c2_refused", slog.String("peer", s.c.Remote()),
-			slog.Any("err", &FlowError{Message: "C2 subscription without a handshake request"}))
-		return true, nil
-	}
-	if s.session != nil || s.subscribing {
-		s.mu.Unlock()
-		s.log.Warn("matter.btp.c2_refused", slog.String("peer", s.c.Remote()),
-			slog.Any("err", &FlowError{Message: "C2 subscription while a session runs on this connection"}))
-		return true, nil
-	}
-	handshake := s.handshake
-	s.subscribing = true
-	s.mu.Unlock()
-	// matter.js takes min(Bleno.mtu - 3, maxValueSize) (BlenoBleServer.ts:314): the ATT_MTU
-	// less the ATT header is both.
-	session, err := NewPeripheral(attMTU-3, handshake, Callbacks{
-		Write:      s.indicate,
-		Disconnect: s.disconnect,
-		Message:    s.deliver,
-	}, s.opts)
+// begin makes session the connection's, false when the connection has ended.
+func (s *gattServer) begin(session *Session) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.subscribing = false
-	s.settled.Broadcast()
-	if err == nil && s.closing {
-		// The timer or the connection's drop ended the server while the
-		// response waited; the session goes with it.
-		go func() { _ = session.Close() }()
-		return true, nil
+	if s.phase != gattOpening {
+		return false
 	}
-	if err != nil {
-		// No session: the connection goes, and the accept timer with it
-		// (review II, R2-P1-dr-req-03), closed by the caller once the
-		// reason stands. matter.js stops its timer before
-		// the session is created (BlenoBleServer.ts:310, :313 at
-		// effbe2151) and closes on a protocol error only (:338-343): a
-		// request without a supported version (BtpSessionHandler.ts:113-116)
-		// or with version nibbles all zero (BtpCodec.ts:219-222). A
-		// handshake response it fails to write leaves the connection
-		// there, with no timer.
-		s.log.Warn("matter.btp.session_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
-		if errors.Is(err, ErrVersion) {
-			s.setReasonLocked(CloseIncompatibleVersions)
-		} else {
-			s.setReasonLocked(CloseProtocolError)
-		}
-		return false, nil
-	}
-	// The timer stops once the session exists; one that fired meanwhile
-	// waits for s.mu and finds its generation gone.
-	s.stopTimerLocked()
-	s.handshake = nil
-	s.session = session
-	conn := NewConn(session, Addr{Peripheral: s.c.Remote()})
-	s.handle = s.open(conn)
-	if s.opts.Observer != nil {
-		opened = &Event{Kind: EventSession, LinkMTU: attMTU, SegmentSize: session.FragmentSize(), Window: session.WindowSize()}
-	}
-	// A close the session starts itself (the acknowledgement timeout, a
-	// protocol violation) drops the connection through its Disconnect
-	// callback (BlenoBleServer.ts:327, :346).
-	return true, opened
+	s.phase, s.session = gattOpen, session
+	s.timer.Stop()
+	return true
 }
 
-// handleC2Unsubscribe is the C2 unsubscribe: the server closes (BlenoBleServer.ts:93-96).
-func (s *gattServer) handleC2Unsubscribe() {
-	s.log.Debug("matter.btp.c2_unsubscribe", slog.String("peer", s.c.Remote()))
-	s.closeFor(CloseCentralUnsubscribed)
-}
-
-// indicate is the session's write callback: an indication on C2 that
-// completes with the central's confirmation (BlenoBleServer.ts:318-324). A connection gone
-// meanwhile is ErrDisconnected, which ends the session without an error.
+// indicate is the session's way out: an indication on C2, complete with the
+// central's confirmation (BlenoBleServer.ts:318-324). One the connection's
+// end cut short is [ErrDisconnected], which ends the session without an
+// error.
 func (s *gattServer) indicate(packet []byte) error {
-	if err := s.c.Indicate(s.ctx, packet); err != nil {
-		select {
-		case <-s.c.Disconnected():
-			return fmt.Errorf("%w: %w", ErrDisconnected, err)
-		default:
-		}
-		if s.ctx.Err() != nil {
-			return fmt.Errorf("%w: %w", ErrDisconnected, err)
-		}
+	err := s.c.Indicate(s.ctx, packet)
+	if err == nil {
+		return nil
+	}
+	select {
+	case <-s.c.Disconnected():
+	case <-s.ctx.Done():
+	default:
 		return err
 	}
-	return nil
+	return fmt.Errorf("%w: %w", ErrDisconnected, err)
 }
 
-// deliver hands one reassembled Matter message to the receiver open
-// returned (BlenoBleServer.ts:330-336).
-func (s *gattServer) deliver(msg []byte) error {
-	s.mu.Lock()
-	handle := s.handle
-	s.mu.Unlock()
-	if handle != nil {
-		handle(msg)
-	}
-	return nil
-}
-
-// disconnect is the session's disconnect callback: the server closes
-// (BlenoBleServer.ts:313). matter.js does not await the close inside the session's own
-// call; here the close runs on its own goroutine, because it closes the
-// session that is calling.
-func (s *gattServer) disconnect() error {
-	go s.close()
-	return nil
-}
-
-// close is BlenoBleServer.close (BlenoBleServer.ts:481-495): once, the timer stopped, the
-// connection dropped, the session closed.
-func (s *gattServer) close() {
-	s.mu.Lock()
-	if s.closing {
-		s.mu.Unlock()
-		return
-	}
-	s.closing = true
-	s.stopTimerLocked()
-	s.settled.Broadcast()
-	session := s.session
-	s.mu.Unlock()
-	// No caller's context reaches the close (a timer, the peer's end or a
-	// failed handshake starts it); the connection bounds its own wait.
-	if err := s.c.Disconnect(context.Background()); err != nil {
-		s.log.Debug("matter.btp.disconnect_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
-	}
-	// The server's own close ends an indication's wait, whatever the
-	// platform made of Disconnect: a failed one leaves Disconnected open,
-	// and the subscription waiting on the handshake response's
-	// confirmation would hold the platform's C2 callback until the
-	// central drops (R2-C2-fsm-0205).
-	s.cancel()
-	if session != nil {
-		_ = session.Close()
-	}
-	s.observeClosed()
-}
-
-// watch closes the session when the connection drops — the platform's
-// disconnect event (BlenoBleServer.ts:208-226) — and ends the wait of an indication.
-func (s *gattServer) watch() {
-	<-s.c.Disconnected()
-	s.cancel()
-	s.mu.Lock()
-	if !s.closing {
-		s.setReasonLocked(CloseRemoteDisconnected)
-	}
-	s.closing = true
-	s.stopTimerLocked()
-	s.settled.Broadcast()
-	session := s.session
-	s.mu.Unlock()
-	if session != nil {
-		_ = session.Close()
-	}
-	s.observeClosed()
-}
-
-// startTimerLocked starts the handshake timer at the accept ([Accept];
-// matter.js starts it at each handshake request, BlenoBleServer.ts:271): when it fires
-// before the subscription, the connection is dropped (:433-436).
-func (s *gattServer) startTimerLocked() {
-	s.stopTimerLocked()
-	gen := s.timerGen
-	s.timer = s.clock.AfterFunc(ConnRspTimeout, func() {
-		s.mu.Lock()
-		// A callback of a timer stopped meanwhile (it fired while the
-		// subscription started the session) does nothing.
-		fired := s.timerGen == gen
-		if fired {
-			s.timer = nil
-		}
-		s.mu.Unlock()
-		if !fired {
-			return
-		}
+// handshakeTimedOut ends a connection that has no session yet.
+func (s *gattServer) handshakeTimedOut() {
+	if s.end(CloseHandshakeTimeout, gattOpening) {
 		s.log.Warn("matter.btp.handshake_timeout", slog.String("peer", s.c.Remote()))
-		s.closeFor(CloseHandshakeTimeout)
-	})
+	}
 }
 
-// stopTimerLocked stops the handshake timer (BlenoBleServer.ts:310, :487).
-func (s *gattServer) stopTimerLocked() {
-	if s.timer != nil {
-		s.timer.Stop()
-		s.timer = nil
+// sessionClosed follows a session that closed, on a goroutine of its own:
+// the end closes the session, whose call this is.
+func (s *gattServer) sessionClosed() error {
+	go s.end("", gattOpen)
+	return nil
+}
+
+// end ends the connection for reason, or for the session's own when reason
+// is empty, unless its phase is past last. It reports whether it did: the
+// first end is the one the observer hears of.
+func (s *gattServer) end(reason CloseReason, last gattPhase) bool {
+	s.mu.Lock()
+	if s.phase > last {
+		s.mu.Unlock()
+		return false
 	}
-	s.timerGen++
+	s.phase = gattEnded
+	s.timer.Stop()
+	session := s.session
+	s.mu.Unlock()
+	if reason != CloseRemoteDisconnected {
+		// The end comes from a timer, the peer or the session, none of which
+		// has a context for it; the platform bounds its own wait.
+		if err := s.c.Disconnect(context.Background()); err != nil {
+			s.log.Debug("matter.btp.disconnect_failed", slog.String("peer", s.c.Remote()), slog.Any("err", err))
+		}
+	}
+	// After a Disconnect that failed the link is still up, and nothing else
+	// would end an indication's wait (R2-C2-fsm-0205).
+	s.cancel()
+	if session != nil {
+		_ = session.Close()
+	}
+	if reason == "" {
+		reason = session.closeReason()
+	}
+	if reason == "" {
+		reason = CloseAppClosed
+	}
+	s.observe(Event{Kind: EventClosed, Reason: reason})
+	return true
 }
