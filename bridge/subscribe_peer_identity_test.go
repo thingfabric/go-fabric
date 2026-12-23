@@ -19,6 +19,8 @@ import (
 
 // identityTestLookup resolves CASE sessions with a fabric and a subject.
 type identityTestLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sess    map[datatype.SessionID]*channel.Session
 	fabric  map[datatype.SessionID]uint8
 	subject map[datatype.SessionID]uint64

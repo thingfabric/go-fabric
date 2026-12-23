@@ -36,6 +36,8 @@ import (
 
 // wbFakeSessionLookup implements SessionLookup for tests.
 type wbFakeSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	session *channel.Session
 	found   bool
 }
@@ -163,10 +165,12 @@ func loopbackSrc() udpRoute {
 // reach the handlers as the former session-0 datagrams did.
 const paseTestSessionID datatype.SessionID = 0x0F0F
 
-// paseTestLookup is a [SessionLookup] and [SessionDescriptorResolver]
+// paseTestLookup is a [SessionLookup]
 // holding one PASE session before AddNOC; peer is the peer's side of it, which seals the
 // test's requests and opens the bridge's replies.
 type paseTestLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	id   uint16
 	sess *channel.Session
 	peer *channel.Session

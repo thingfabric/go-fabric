@@ -10,7 +10,7 @@ import (
 
 // SessionDescriptor is what a secure session says about the peer on its
 // other end, taken from the session in one read
-// ([SessionDescriptorResolver]): how the peer authenticated, the session's
+// ([SessionLookup].DescriptorFor): how the peer authenticated, the session's
 // fabric, the peer's node id and CATs, and this node's own node id on that
 // fabric. The bridge builds the subject of a request from it
 // ([contract.Subject]).
@@ -52,46 +52,14 @@ type SessionDescriptor struct {
 	LocalNodeID datatype.NodeID
 }
 
-// SessionDescriptorResolver is a capability the [SessionLookup] must have
-// ([ErrSessionDescriptorResolverMissing]): it answers a session's whole
-// [SessionDescriptor] from one read of the session, so the subject of a
-// request ([contract.Subject]) — and with it the ACL access check, the
-// fail-safe's owner, the fabric-scoped reads and Subscribe's per-fabric
-// quotas — reflects one state the session actually had. A session closed
-// or adopted onto a fabric by AddNOC between two separate reads could
-// otherwise yield a subject that no single state of it ever had.
-//
-// Returning (_, false) says "session not known": a request on it has no
-// subject and is refused, never treated as a session without a fabric.
-// [OperationalSessionLookup] has it.
-type SessionDescriptorResolver interface {
-	DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool)
-}
-
-// descriptorResolutionWired reports whether sessions resolves a session's
-// descriptor: it implements [SessionDescriptorResolver]. An
-// [OperationalSessionLookup] without a session table does not.
-func descriptorResolutionWired(sessions SessionLookup) bool {
-	if l, ok := sessions.(*OperationalSessionLookup); ok {
-		return l != nil && l.sessions != nil
-	}
-	_, ok := sessions.(SessionDescriptorResolver)
-	return ok
-}
-
-// describeSessionWith is one [SessionDescriptorResolver.DescriptorFor]
-// call on sessions: (_, false) for sessionID 0 (the unsecured channel), a
-// lookup without a wired resolver and a session the resolver does not
-// know.
+// describeSessionWith is one [SessionLookup].DescriptorFor
+// call on sessions: (_, false) for sessionID 0 (the unsecured channel) and a
+// session it does not know.
 func describeSessionWith(sessions SessionLookup, sessionID datatype.SessionID) (SessionDescriptor, bool) {
-	if sessionID == 0 {
+	if sessionID == 0 || sessions == nil {
 		return SessionDescriptor{}, false
 	}
-	resolver, ok := sessions.(SessionDescriptorResolver)
-	if !ok || !descriptorResolutionWired(sessions) {
-		return SessionDescriptor{}, false
-	}
-	return resolver.DescriptorFor(sessionID)
+	return sessions.DescriptorFor(sessionID)
 }
 
 // describeSession is one read of sessionID's descriptor: from the attached

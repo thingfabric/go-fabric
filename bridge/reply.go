@@ -446,14 +446,6 @@ type chunkLimits struct {
 
 var udpChunkLimits = chunkLimits{budget: reportChunkPayloadBudget, hardCap: reportChunkHardCap}
 
-// SessionTransportResolver resolves a session id to the transport
-// parameters its peer stated in the handshake (SupportedTransports and
-// MaxTcpMessageSize after the Matter 1.5 gate, sessionparams); ok is false
-// when the session is unknown or stated none.
-type SessionTransportResolver interface {
-	TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
-}
-
 // chunkLimitsFor picks the chunk limits for a reply to sessionID over dst.
 // Over a connection both stay within its message limit: a limit above the
 // UDP hard cap is the budget and the cap, a smaller one caps the UDP
@@ -486,7 +478,7 @@ const maxUDPMessageSize = 1280 - 48
 // connMessageLimit is the largest Matter message — headers and MIC
 // included — one send on dst may carry for sessionID; ok is false where the
 // UDP limits hold ([peerRoute]). The peer's size over TCP is the one its
-// session states ([SessionTransportResolver]), else matter.js's fallback:
+// session states ([SessionLookup].TransportParametersFor), else matter.js's fallback:
 // peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
 // MAX_UDP_MESSAGE_SIZE) (packages/protocol/src/session/Session.ts:237-239,
 // packages/protocol/src/session/SessionParameters.ts:187 at effbe2151).
@@ -499,10 +491,8 @@ func (b *Bridge) connMessageLimit(dst peerRoute, sessionID datatype.SessionID) (
 		b.mu.RLock()
 		lookup := b.sessions
 		b.mu.RUnlock()
-		if res, ok := lookup.(SessionTransportResolver); ok {
-			if _, stated, known := res.TransportParametersFor(sessionID); known && stated > 0 {
-				peer = int(stated)
-			}
+		if _, stated, known := lookup.TransportParametersFor(sessionID); known && stated > 0 {
+			peer = int(stated)
 		}
 		return max(peer, maxUDPMessageSize)
 	})

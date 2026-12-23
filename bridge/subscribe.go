@@ -71,7 +71,7 @@ const (
 // (MRP.ts:101-102, :198-224 at effbe2151): on the peer's idle interval,
 // active interval and active threshold, starting active or idle as the
 // peer is at the send, where the session lookup states them
-// ([SessionPeerScheduleResolver]; review II, F-db021da0-13); else on the
+// ([SessionLookup].PeerMRPSchedule; review II, F-db021da0-13); else on the
 // spec idle default. Not in either term: the per-transmission margin a
 // tracked send may carry (outboundMessage.margin, the
 // OTA provider link's), which the backoff amplifies.
@@ -105,17 +105,13 @@ func (b *Bridge) chunkStatusResponseTimeout(route peerRoute, sessionID datatype.
 }
 
 // peerSchedule is the peer's MRP schedule the session lookup states for
-// sessionID ([SessionPeerScheduleResolver]); the zero schedule and ok false
+// sessionID; the zero schedule and ok false
 // when it states none, or one without its intervals.
 func (b *Bridge) peerSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
-	r, has := sessions.(SessionPeerScheduleResolver)
-	if !has {
-		return s, false
-	}
-	s, ok = r.PeerMRPSchedule(sessionID)
+	s, ok = sessions.PeerMRPSchedule(sessionID)
 	if !ok || s.Idle <= 0 || s.Active <= 0 {
 		return operational.PeerSchedule{}, false
 	}

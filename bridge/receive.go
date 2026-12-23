@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -53,38 +54,72 @@ var (
 	ErrUnsecuredIM = errors.New("bridge: interaction model message on the unsecured session")
 )
 
-// SessionLookup is the narrow operational-session port the receive
-// pipeline depends on. Backed by `secure/operational.Manager` in the
-// production daemon; tests substitute an in-memory fake.
+// SessionLookup is what the bridge asks about the secure sessions it carries
+// messages of, a port [Bridge.Start] requires. [OperationalSessionLookup] is
+// the one over the module's session table; a program with a table of its own
+// implements it all.
 //
-// SessionID==0 always returns (nil, false) by convention — the
-// unsecured "session 0" is reserved by Matter for PASE / commissioning
-// traffic, which the receive pipeline routes to the unsecured path
-// before consulting SessionLookup.
+// Every method answers by one read of the session, and ok false for one it does
+// not know. Session 0, the unsecured one, is never asked for: PASE and CASE run
+// on it, and the receive pipeline routes it before.
 type SessionLookup interface {
-	// Lookup returns the session for sessionID. The second return is
-	// false when no session is registered.
+	// Lookup returns the session for sessionID.
 	//
 	// It returns the same *channel.Session for a session's whole life: the
 	// pointer is the session's identity to the clusters
 	// (core.WithInvokeSession) — a CSRRequest binds to it and AddNOC must
 	// come on it — so a fresh object per call would leave a CSR that its
 	// own session cannot consume (review II, Fable R3-1b).
-	Lookup(sessionID datatype.SessionID) (*channel.Session, bool)
+	Lookup(sessionID datatype.SessionID) (sess *channel.Session, ok bool)
+	// DescriptorFor answers a session's whole
+	// [SessionDescriptor] from one read of the session, so the subject of a
+	// request ([contract.Subject]) — and with it the ACL access check, the
+	// fail-safe's owner, the fabric-scoped reads and Subscribe's per-fabric
+	// quotas — reflects one state the session actually had. A session closed
+	// or adopted onto a fabric by AddNOC between two separate reads could
+	// otherwise yield a subject that no single state of it ever had. A request
+	// on a session it does not know has no
+	// subject and is refused, never treated as a session without a fabric.
+	DescriptorFor(sessionID datatype.SessionID) (d SessionDescriptor, ok bool)
+	// PeerMRPSchedule is the peer's MRP schedule of a session as it is now. The
+	// bridge retransmits on its base interval
+	// ([operational.PeerSchedule.BaseInterval]), and bounds the wait for a
+	// chunk's StatusResponse by the whole of it, as matter.js's
+	// maxResponseTimeOf does (review II, F-db021da0-13); ok false takes the
+	// specification's defaults for both.
+	PeerMRPSchedule(sessionID datatype.SessionID) (s operational.PeerSchedule, ok bool)
+	// TransportParametersFor are the transport
+	// parameters the peer stated in the handshake (SupportedTransports and
+	// MaxTcpMessageSize after the Matter 1.5 gate, sessionparams); ok is false
+	// when it stated none, too.
+	TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool)
+	// MarkActiveRx and MarkActiveTx refresh a session's activity
+	// timestamps: MarkActiveRx after every successfully decrypted and
+	// authenticated inbound message, MarkActiveTx after every outbound
+	// secure send. The operational manager's idle reaper reads the
+	// timestamp to evict dead sessions; the Rx half additionally feeds the
+	// MRP peer-active determination. Mirrors matter.js
+	// packages/protocol/src/session/Session.ts:142-148
+	// notifyActivity(messageReceived) — `timestamp` refreshes in both
+	// directions, `activeTimestamp` (peer activity) only on receive —
+	// invoked from ExchangeManager.ts:363 (receive, duplicates included) and
+	// MessageExchange.ts:430 (sends) at effbe2151.
+	MarkActiveRx(sessionID datatype.SessionID)
+	MarkActiveTx(sessionID datatype.SessionID)
 }
 
 // noopSessionLookup is the detached state of the session lookup — before
-// [Bridge.AttachSessionLookup] and after AttachSessionLookup(nil): every
-// Lookup misses, so an encrypted datagram is dropped with
+// [Bridge.AttachSessionLookup] and after AttachSessionLookup(nil): it knows no
+// session, so an encrypted datagram is dropped with
 // [ErrSessionMissing] (fails closed). [Bridge.Start] refuses a bridge in
 // this state ([ErrSessionLookupMissing]), and from Start on the lookup is
 // fixed, so a running bridge never reaches it.
-type noopSessionLookup struct{}
-
-func (noopSessionLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
+type noopSessionLookup struct{ *OperationalSessionLookup }
 
 // AttachSessionLookup wires a session lookup into the bridge after
-// construction, a port [Bridge.Start] requires ([ErrSessionLookupMissing]).
+// construction, a port [Bridge.Start] requires ([ErrSessionLookupMissing]). An
+// [OperationalSessionLookup] without a session table is none: the call returns
+// that error and leaves the bridge without a lookup.
 // Before Start a second call replaces the lookup and nil detaches it; from
 // Start on the lookup is fixed: the call returns [ErrRequiredPortFixed]
 // and changes nothing.
@@ -100,9 +135,12 @@ func (b *Bridge) AttachSessionLookup(lookup SessionLookup) error {
 	if b.requiredPortFixedLocked() {
 		return ErrRequiredPortFixed
 	}
+	b.sessions = noopSessionLookup{}
 	if isNilPort(lookup) {
-		b.sessions = noopSessionLookup{}
 		return nil
+	}
+	if l, ok := lookup.(*OperationalSessionLookup); ok && l.sessions == nil {
+		return fmt.Errorf("%w: an OperationalSessionLookup without a session table", ErrSessionLookupMissing)
 	}
 	b.sessions = lookup
 	return nil
@@ -703,26 +741,20 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 }
 
 // notifySessionActivity refreshes the operational session's activity
-// timestamps through the attached lookup's optional
-// [SessionActivityMarker] capability. rx=true marks an authenticated
+// timestamps through the attached lookup. rx=true marks an authenticated
 // inbound decrypt (idle-reaper timestamp + peer-activity timestamp),
 // rx=false marks an outbound secure send (idle-reaper timestamp only).
-// Mirrors matter.js Session.ts:142-148 notifyActivity — a
-// lookup without the capability (test fakes) degrades to a no-op.
+// Mirrors matter.js Session.ts:142-148 notifyActivity.
 func (b *Bridge) notifySessionActivity(sessionID datatype.SessionID, rx bool) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
-	marker, ok := lookup.(SessionActivityMarker)
-	if !ok {
-		return
-	}
 	if rx {
-		marker.MarkActiveRx(sessionID)
+		lookup.MarkActiveRx(sessionID)
 		b.noteInboundActivity()
 		return
 	}
-	marker.MarkActiveTx(sessionID)
+	lookup.MarkActiveTx(sessionID)
 }
 
 // handleIMOpcode fans out by opcode into the IM Handle* surfaces and

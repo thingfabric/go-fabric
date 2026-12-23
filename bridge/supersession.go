@@ -101,7 +101,7 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // it.
 //
 // A newerID the session lookup still holds is judged on one read of its
-// descriptor ([SessionDescriptorResolver]): it takes nothing when it is a
+// descriptor ([SessionLookup].DescriptorFor): it takes nothing when it is a
 // PASE session, is not a CASE session either, has no fabric in 1..254, or
 // names subject node 0 — matter.js supersedes only with a CASE session of
 // the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250

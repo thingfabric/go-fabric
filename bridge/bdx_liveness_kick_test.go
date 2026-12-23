@@ -21,6 +21,8 @@ import (
 // session (matter.js MessageExchangeTest.ts:219 at effbe2151): both
 // intervals 7 s, the active threshold its own.
 type kickLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sid       datatype.SessionID
 	threshold time.Duration
 }

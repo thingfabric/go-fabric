@@ -33,9 +33,10 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// markingSessionLookup implements SessionLookup plus the optional
-// SessionActivityMarker capability, recording every mark call.
+// markingSessionLookup is a SessionLookup that records every mark call.
 type markingSessionLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	session *channel.Session
 
 	mu sync.Mutex

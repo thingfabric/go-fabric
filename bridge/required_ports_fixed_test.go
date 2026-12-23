@@ -17,7 +17,7 @@ import (
 )
 
 // missLookup is a session lookup that knows no session.
-type missLookup struct{}
+type missLookup struct{ *OperationalSessionLookup }
 
 func (*missLookup) Lookup(datatype.SessionID) (*channel.Session, bool) { return nil, false }
 

@@ -86,6 +86,8 @@ func addHarnessFabric(t *testing.T, st *store.Store, fabricID datatype.FabricID,
 // harnessLookup is a CASE session lookup: one secure session bound to one
 // fabric and one controller subject.
 type harnessLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	mu      sync.Mutex
 	session *channel.Session
 	fabric  datatype.FabricIndex

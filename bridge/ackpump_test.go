@@ -830,6 +830,8 @@ func TestAckPump_RestsUntilARetransmission(t *testing.T) {
 
 // wakingPeer is a peer whose retransmission base falls once it is awake.
 type wakingPeer struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	sid  datatype.SessionID
 	base *atomic.Int64
 }

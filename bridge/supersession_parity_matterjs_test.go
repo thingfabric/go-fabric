@@ -225,6 +225,8 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 
 // describedLookup is a session lookup whose every session has descriptor d.
 type describedLookup struct {
+	*OperationalSessionLookup // nil: knows no session
+
 	lookup sessionLookupFunc
 	d      SessionDescriptor
 }

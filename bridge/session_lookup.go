@@ -10,21 +10,11 @@ import (
 )
 
 // OperationalSessionLookup is the [SessionLookup] over the module's session
-// table, with every capability the bridge asks a lookup for: the session's
-// descriptor ([SessionDescriptorResolver]), the peer's MRP schedule
-// ([SessionPeerScheduleResolver]) and transports ([SessionTransportResolver]),
-// and the marks of its activity ([SessionActivityMarker]). The zero value
-// knows no session, and [Bridge.Start] refuses it
-// ([ErrSessionDescriptorResolverMissing]).
+// table. The zero value knows no session, and [Bridge.AttachSessionLookup]
+// refuses it.
 type OperationalSessionLookup struct{ sessions *operational.Manager }
 
-var _ interface {
-	SessionLookup
-	SessionDescriptorResolver
-	SessionPeerScheduleResolver
-	SessionTransportResolver
-	SessionActivityMarker
-} = (*OperationalSessionLookup)(nil)
+var _ SessionLookup = (*OperationalSessionLookup)(nil)
 
 // NewOperationalSessionLookup looks sessions up in sessions.
 func NewOperationalSessionLookup(sessions *operational.Manager) *OperationalSessionLookup {
@@ -52,7 +42,7 @@ func (l *OperationalSessionLookup) Lookup(sessionID datatype.SessionID) (*channe
 	return e.Session(), true
 }
 
-// DescriptorFor implements [SessionDescriptorResolver].
+// DescriptorFor implements [SessionLookup].
 func (l *OperationalSessionLookup) DescriptorFor(sessionID datatype.SessionID) (SessionDescriptor, bool) {
 	e := l.entry(sessionID)
 	if e == nil {
@@ -79,7 +69,7 @@ func entryDescriptor(e *operational.Entry) SessionDescriptor {
 	}
 }
 
-// PeerMRPSchedule implements [SessionPeerScheduleResolver].
+// PeerMRPSchedule implements [SessionLookup].
 func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID datatype.SessionID) (operational.PeerSchedule, bool) {
 	e := l.entry(sessionID)
 	if e == nil {
@@ -88,7 +78,7 @@ func (l *OperationalSessionLookup) PeerMRPSchedule(sessionID datatype.SessionID)
 	return e.PeerMRPSchedule(), true
 }
 
-// TransportParametersFor implements [SessionTransportResolver].
+// TransportParametersFor implements [SessionLookup].
 func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.SessionID) (transports uint16, maxTCPMessageSize uint32, ok bool) {
 	e := l.entry(sessionID)
 	if e == nil {
@@ -98,44 +88,16 @@ func (l *OperationalSessionLookup) TransportParametersFor(sessionID datatype.Ses
 	return transports, maxTCPMessageSize, transports != 0 || maxTCPMessageSize != 0
 }
 
-// MarkActiveRx implements [SessionActivityMarker].
+// MarkActiveRx implements [SessionLookup].
 func (l *OperationalSessionLookup) MarkActiveRx(sessionID datatype.SessionID) {
 	if e := l.entry(sessionID); e != nil {
 		e.MarkActiveRx()
 	}
 }
 
-// MarkActiveTx implements [SessionActivityMarker].
+// MarkActiveTx implements [SessionLookup].
 func (l *OperationalSessionLookup) MarkActiveTx(sessionID datatype.SessionID) {
 	if e := l.entry(sessionID); e != nil {
 		e.MarkActiveTx()
 	}
-}
-
-// SessionActivityMarker is an optional capability a [SessionLookup] can
-// implement so the wire paths can refresh a session's activity
-// timestamps: MarkActiveRx after every successfully decrypted and
-// authenticated inbound message, MarkActiveTx after every outbound
-// secure send. The operational manager's idle reaper reads the
-// timestamp to evict dead sessions; the Rx half additionally feeds the
-// MRP peer-active determination. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:142-148
-// notifyActivity(messageReceived) — `timestamp` refreshes in both
-// directions, `activeTimestamp` (peer activity) only on receive —
-// invoked from ExchangeManager.ts:363 (receive, duplicates included) and
-// MessageExchange.ts:430 (sends) at effbe2151.
-type SessionActivityMarker interface {
-	MarkActiveRx(sessionID datatype.SessionID)
-	MarkActiveTx(sessionID datatype.SessionID)
-}
-
-// SessionPeerScheduleResolver is an optional capability a [SessionLookup] can
-// implement: the peer's MRP schedule of a session as it is now, ok false for a
-// session it does not know. The bridge retransmits on its base interval
-// ([operational.PeerSchedule.BaseInterval]), and bounds the wait for a chunk's
-// StatusResponse by the whole of it, as matter.js's maxResponseTimeOf does
-// (review II, F-db021da0-13). Without it both take the specification's
-// defaults.
-type SessionPeerScheduleResolver interface {
-	PeerMRPSchedule(sessionID datatype.SessionID) (operational.PeerSchedule, bool)
 }
