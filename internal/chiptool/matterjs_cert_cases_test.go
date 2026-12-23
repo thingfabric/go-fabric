@@ -269,18 +269,13 @@ func portableNow(at, how string) gap { return notPorted(classNotPortedYet, at, "
 const webrtcrTH = "chip's script with chip-camera-app as its TH, its prompts answered by what the DUT did"
 
 // portsAwaitingRun are the cases with a registered Go-TH port that the harness
-// has not run yet, in matter.js's own direction (the Go controller the DUT) but
-// for TC-CNET-4.21, which is read mirrored as TC-CNET-4.20 is. The golden file,
+// has not run yet, in matter.js's own direction (the Go controller the DUT). The
+// golden file,
 // which only a run writes, has no entry of them; the run that records one
 // removes its row here. They are rows of matterJSCasesNotRun, of status "not
 // ported yet".
 var portsAwaitingRun = map[string]gap{
-	"CNET/4.21":   awaitsRun("TC-CNET-4.21.test.ts:9", "the daemon with `--otbr` on a simulated border router"),
-	"DA/1.3":      awaitsRun("TC-DA-1.3.test.ts:101", "the daemon with `--th-observe`"),
-	"DA/1.4":      awaitsRun("TC-DA-1.4.test.ts:458", "chip's all-clusters app with each certificate set"),
-	"DA/1.8":      awaitsRun("TC-DA-1.8.test.ts:200", "chip's all-clusters app with each certificate set"),
 	"DA/1.9":      awaitsRun("TC-DA-1.9.test.ts:32", "TC_DA_1_9.py, its prompts answered by what the DUT did"),
-	"OPCREDS/3.3": awaitsRun("TC-OPCREDS-3.3.test.ts:455", "the daemon with `--th-observe`"),
 	"SC/3.5":      awaitsRun("TC-SC-3.5.test.ts:43", "TC_SC_3_5.py, its prompts answered by what the DUT did"),
 	"WEBRTCR/2.1": awaitsRun("TC-WEBRTCR-2.1.test.ts:18", webrtcrTH),
 	"WEBRTCR/2.2": awaitsRun("TC-WEBRTCR-2.2.test.ts:18", webrtcrTH),

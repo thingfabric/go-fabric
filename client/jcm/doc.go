@@ -7,7 +7,7 @@
 // announces itself. The package holds the information each collects of the
 // other ([Info]), the stages and their results, the run of a role's stages
 // ([Run]), and the Vendor ID Verification of the other's administrator fabric
-// ([VerifyVendorID]). It is the port of connectedhomeip's src/credentials/jcm
+// ([VerifyVendorID]). Its behaviour is that of connectedhomeip's src/credentials/jcm
 // (TrustVerification.{h,cpp}, VendorIdVerificationClient.{h,cpp}) at 043d5633.
 // matter.js has no Joint Fabric logic at effbe2151
 // (JointFabricAdministratorServer.ts:14 is the empty subclass).

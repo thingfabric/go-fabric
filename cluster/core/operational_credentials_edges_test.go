@@ -42,7 +42,7 @@ func (s *listRefusingStore) ListFabrics(ctx context.Context) ([]mstore.FabricRec
 // addFailingStore is the fake store with AddFabric failing.
 type addFailingStore struct{ *fakeStore }
 
-func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord, ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	return 0, errors.New("store full")
 }
 

@@ -7,10 +7,10 @@
 // the fake proxy of esphometest — so the two cannot drift apart; the tests
 // pin the bytes against values derived from the sources by hand.
 //
-// The messages are a port of aioesphomeapi's api.proto by hand, each cited
+// The messages are those of aioesphomeapi's api.proto, each cited
 // (https://github.com/esphome/aioesphomeapi, aioesphomeapi/api.proto at
-// 3b2a4a2d, MIT): the message id and the field numbers and types are taken
-// from there. Encoding follows protobuf's proto3 rules: a field at its
+// 3b2a4a2d, MIT): the message id and the field numbers and types are
+// that file's. Encoding follows protobuf's proto3 rules: a field at its
 // default value is not written, unknown fields are skipped, and a repeated
 // scalar is read packed or unpacked.
 package wire

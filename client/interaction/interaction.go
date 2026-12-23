@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Package interaction is the controller's Interaction Model client (ADR
-// 0020, stages 2 and 3), ported from matter.js
+// 0020, stages 2 and 3), with the behaviour of matter.js
 // packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts,
 // subscription/) and the client half of interaction/InteractionMessenger.ts
 // at 0ceb202d: Invoke (one command), Read with events and filters, Write,

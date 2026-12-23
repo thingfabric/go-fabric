@@ -115,7 +115,8 @@ func TestManagerInitialCheckReportsItsFailures(t *testing.T) {
 	})
 	clk.Advance(11 * time.Minute)
 	<-done
-	m.Close() // waits for the check's goroutine, the log line included
+	m.work.Wait() // the check, its log line included; one that Close cuts short did not fail
+	m.Close()
 	if !rec.has("ota.manager.initial_check_failed") {
 		t.Fatalf("lines %v, want ota.manager.initial_check_failed", rec.msgs)
 	}

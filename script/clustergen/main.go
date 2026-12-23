@@ -9,7 +9,7 @@
 // and a generated test that holds the definition against the snapshot and
 // round-trips every codec.
 //
-// It is a port of matter.js support/codegen: matter.js generates its
+// Its counterpart is matter.js support/codegen: matter.js generates its
 // cluster types (packages/types/src/clusters) from the model and writes its
 // behaviors by hand; so does this module. See
 // docs/adr/0013-generated-cluster-definitions.md.

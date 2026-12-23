@@ -62,6 +62,10 @@ func (th *goTH) runPrompted(s promptScript) error {
 	if err != nil {
 		return fmt.Errorf("the harness container: %w", err)
 	}
+	// The script starts apps itself.
+	if err := clearAppState(th.ctx, h); err != nil {
+		return err
+	}
 	base, err := h.exec(th.ctx, "cat", "/src/app/tests/suites/certification/ci-pics-values")
 	if err != nil {
 		return fmt.Errorf("read ci-pics-values: %w", err)
@@ -109,11 +113,15 @@ func (th *goTH) runPrompted(s promptScript) error {
 	log := saveCaseLog(goCertID(th.c.tc), run.output)
 	counts, pass := parsePython(run.output)
 	if err != nil {
-		return fmt.Errorf("%w\nthe script's output: %s", err, log)
+		// A script that failed on its own asks nothing more: its verdict is
+		// the cause then.
+		return fmt.Errorf("%w\nthe script's output: %s\n%s", err, log, verdictLines(run.output))
 	}
-	if !pass || exit != nil {
-		ended := fmt.Sprint(exit) // <nil> for a script that ended by itself
-		return fmt.Errorf("the script did not pass (%s): %+v\nfull output: %s\n%s", ended, counts, log, verdictLines(run.output))
+	if exit != nil {
+		return fmt.Errorf("the script did not pass: %w: %+v\nfull output: %s\n%s", exit, counts, log, verdictLines(run.output))
+	}
+	if !pass {
+		return fmt.Errorf("the script did not pass: %+v\nfull output: %s\n%s", counts, log, verdictLines(run.output))
 	}
 	if len(run.answered) == 0 {
 		return fmt.Errorf("the script passed without a prompt, so nothing was put to the DUT; full output: %s", log)

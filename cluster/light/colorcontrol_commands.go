@@ -154,9 +154,7 @@ func (s *ColorControlServer) moveToHue(ctx context.Context, fields any) error {
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setHueColorMode(ctx, false); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, false)
 	return s.moveToHueLogic(ctx, float64(r.Hue), r.Direction, float64(r.TransitionTime), false)
 }
 
@@ -242,9 +240,7 @@ func (s *ColorControlServer) moveHueCommand(ctx context.Context, mode ccdef.Move
 		s.stopHueAndSaturation(ctx)
 		return nil
 	}
-	if err := s.setHueColorMode(ctx, enhanced); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, enhanced)
 	return s.moveHueLogic(ctx, mode, rate, enhanced)
 }
 
@@ -277,9 +273,7 @@ func (s *ColorControlServer) stepHueCommand(ctx context.Context, mode ccdef.Step
 	if !s.executes(mask, override) {
 		return nil
 	}
-	if err := s.setHueColorMode(ctx, enhanced); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, enhanced)
 	return s.stepHueLogic(ctx, mode, step, transitionTime, enhanced)
 }
 
@@ -315,9 +309,7 @@ func (s *ColorControlServer) moveToSaturation(ctx context.Context, fields any) e
 		return nil
 	}
 	s.endScene()
-	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeHueSaturation)
 	return s.moveToSaturationLogic(ctx, float64(r.Saturation), float64(r.TransitionTime))
 }
 
@@ -344,9 +336,7 @@ func (s *ColorControlServer) moveSaturation(ctx context.Context, fields any) err
 		s.stopHueAndSaturation(ctx)
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeHueSaturation)
 	// matter.js moveSaturationLogic (ColorControlServer.ts:714-722): to the
 	// bound in the direction of travel, which a light without managed
 	// transitions takes at once.
@@ -371,9 +361,7 @@ func (s *ColorControlServer) stepSaturation(ctx context.Context, fields any) err
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeHueSaturation); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeHueSaturation)
 	// matter.js stepSaturationLogic (ColorControlServer.ts:759-771 at
 	// effbe2151): #transitionTo the current saturation plus the step.
 	step := float64(r.StepSize) * moveSign(r.StepMode, ccdef.StepModeUp)
@@ -410,9 +398,7 @@ func (s *ColorControlServer) moveToHueAndSaturation(ctx context.Context, fields 
 		return nil
 	}
 	s.endScene()
-	if err := s.setHueColorMode(ctx, false); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, false)
 	return s.moveToHueAndSaturationLogic(ctx, float64(r.Hue), float64(r.Saturation), float64(r.TransitionTime), false)
 }
 
@@ -436,9 +422,7 @@ func (s *ColorControlServer) enhancedMoveToHue(ctx context.Context, fields any) 
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setHueColorMode(ctx, true); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, true)
 	return s.moveToHueLogic(ctx, float64(r.EnhancedHue), r.Direction, float64(r.TransitionTime), true)
 }
 
@@ -467,9 +451,7 @@ func (s *ColorControlServer) enhancedMoveToHueAndSaturation(ctx context.Context,
 		return nil
 	}
 	s.endScene()
-	if err := s.setHueColorMode(ctx, true); err != nil {
-		return err
-	}
+	s.setHueColorMode(ctx, true)
 	return s.moveToHueAndSaturationLogic(ctx, float64(r.EnhancedHue), float64(r.Saturation), float64(r.TransitionTime), true)
 }
 
@@ -484,9 +466,7 @@ func (s *ColorControlServer) moveToColor(ctx context.Context, fields any) error 
 		return nil
 	}
 	s.endScene()
-	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeXY)
 	return s.moveToColorLogic(ctx, float64(r.ColorX), float64(r.ColorY), float64(r.TransitionTime))
 }
 
@@ -521,9 +501,7 @@ func (s *ColorControlServer) moveColor(ctx context.Context, fields any) error {
 		s.stopMoveStepCommand(ctx)
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeXY)
 	return s.moveXy(ctx, float64(r.RateX), float64(r.RateY), func(attr datatype.AttributeID, rate float64) transition.Transition {
 		target := float64(minCIEXYValue)
 		if rate > 0 {
@@ -570,9 +548,7 @@ func (s *ColorControlServer) stepColor(ctx context.Context, fields any) error {
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeXY); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeXY)
 	// matter.js stepColorLogic (ColorControlServer.ts:958-962 at
 	// effbe2151): #transitionTo the current value plus the step, the idle
 	// axis held.
@@ -595,9 +571,7 @@ func (s *ColorControlServer) moveToColorTemperature(ctx context.Context, fields 
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeColorTemperature); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeColorTemperature)
 	return s.moveToColorTemperatureLogic(ctx, float64(r.ColorTemperatureMireds), float64(r.TransitionTime))
 }
 
@@ -632,9 +606,7 @@ func (s *ColorControlServer) moveColorTemperature(ctx context.Context, fields an
 		s.endTransitionsOfMode(ctx, ColorModeColorTemperature, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds})
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeColorTemperature); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeColorTemperature)
 	lower, upper := s.commandBounds(r.ColorTemperatureMinimumMireds, r.ColorTemperatureMaximumMireds)
 	target := upper
 	if r.MoveMode != ccdef.MoveModeUp {
@@ -662,9 +634,7 @@ func (s *ColorControlServer) stepColorTemperature(ctx context.Context, fields an
 	if !s.executes(uint8(r.OptionsMask), uint8(r.OptionsOverride)) {
 		return nil
 	}
-	if err := s.setColorMode(ctx, ColorModeColorTemperature); err != nil {
-		return err
-	}
+	s.setColorMode(ctx, ColorModeColorTemperature)
 	lower, upper := s.commandBounds(r.ColorTemperatureMinimumMireds, r.ColorTemperatureMaximumMireds)
 	sign := moveSign(r.StepMode, ccdef.StepModeUp)
 	bound := func(v float64) float64 { return cropValue(v, lower, upper) }
@@ -725,9 +695,7 @@ func (s *ColorControlServer) colorLoopSet(ctx context.Context, fields any) error
 		}
 		return nil
 	case r.UpdateFlags&ccdef.UpdateFlagsUpdateAction != 0:
-		if err := s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation); err != nil {
-			return err
-		}
+		s.setEnhancedColorMode(ctx, ColorModeEnhancedHueSaturation)
 		if err := s.update(ctx, func(st *colorState) {
 			st.loopStored = st.enhancedHue
 			st.loopActive = colorLoopActiveActive

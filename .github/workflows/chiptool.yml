@@ -653,7 +653,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gocert-logs-${{ matrix.group }}
-          path: /tmp/gocert.log
+          path: |
+            /tmp/gocert.log
+            bin/chip-harness/logs
           if-no-files-found: ignore
 
   chiptool-control:

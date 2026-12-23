@@ -125,45 +125,26 @@ func TestAccessControlEventsLeaveInTheOrderOfTheWrites(t *testing.T) {
 	})
 }
 
-// TestDropOfAFabricWaitsForItsEvents: a fabric's drop returns only after the
-// events of the writes stored before it have left, so whoever clears the
-// event log after the drop clears them as well.
-func TestDropOfAFabricWaitsForItsEvents(t *testing.T) {
+// TestDropOfAFabricWaitsForNoHook: a hook that holds up the event of a write
+// holds up no removal of the fabric.
+func TestDropOfAFabricWaitsForNoHook(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		a, ctx := orderedACL(t)
-		gate, told := make(chan struct{}), 0
-		a.SetMatterEventEmitter(emitterFunc(func(any) {
-			<-gate
-			told++
-		}))
-		for _, subject := range []uint64{0x4003, 0x2003} {
-			go func() { _, _ = a.MatterWrite(ctx, acldef.AttrAcl, aclOf(subject)) }()
-			synctest.Wait()
-		}
-		dropped := false
-		go func() {
-			if err := a.MatterDropFabric(context.Background(), 3); err != nil {
-				t.Error(err)
-			}
-			dropped = true
-		}()
+		gate := make(chan struct{})
+		a.SetMatterEventEmitter(emitterFunc(func(any) { <-gate }))
+		go func() { _, _ = a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x4003)) }()
 		synctest.Wait()
-		if dropped {
-			t.Error("the drop returned with two events still to be told")
+		if err := a.MatterDropFabric(context.Background(), 3); err != nil {
+			t.Error(err)
 		}
 		close(gate)
-		synctest.Wait()
-		if !dropped || told != 2 {
-			t.Errorf("dropped %t, %d events told, want both", dropped, told)
-		}
 	})
 }
 
 // TestAccessControlHookMayUseTheContextItWasHanded: a hook that writes the
 // Acl, or drops the fabric, with the context it was handed does not wait for
-// itself. What a write inside it changes is told behind the event it hears;
-// what is queued of a fabric it drops is not told any more.
+// itself, and what was queued is told behind the event it hears.
 func TestAccessControlHookMayUseTheContextItWasHanded(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -175,7 +156,7 @@ func TestAccessControlHookMayUseTheContextItWasHanded(t *testing.T) {
 			_, err := a.MatterWrite(ctx, acldef.AttrAcl, aclOf(0x5003, 0x2003))
 			return err
 		}, []uint64{0x4003, 0x2003, 0x5003, 0x2003}}, // two entries of each write
-		{"drop", func(a *AccessControl, ctx context.Context) error { return a.MatterDropFabric(ctx, 3) }, []uint64{0x4003}},
+		{"drop", func(a *AccessControl, ctx context.Context) error { return a.MatterDropFabric(ctx, 3) }, []uint64{0x4003, 0x2003}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

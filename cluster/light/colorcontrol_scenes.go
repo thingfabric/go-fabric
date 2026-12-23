@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/color-control/ColorControlServer.ts (matter.js) — pin lifts are followed function by function.
+
 package light
 
 import (
@@ -93,9 +95,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 		}
 	}
 	s.stopAllColorMovement()
-	if err := s.setEnhancedColorMode(ctx, mode); err != nil {
-		return err
-	}
+	s.setEnhancedColorMode(ctx, mode)
 	return move(ctx)
 }
 

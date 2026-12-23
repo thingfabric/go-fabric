@@ -4,6 +4,7 @@
 package camera
 
 import (
+	"errors"
 	"regexp"
 	"testing"
 
@@ -116,5 +117,23 @@ func TestOwner(t *testing.T) {
 	var none Owner
 	if !none.IsZero() || none.Name() != "" || none.String() != "(no owner)" || OwnerOf("") != none {
 		t.Fatalf("the zero Owner = %+v", none)
+	}
+}
+
+// TestStartNamesEachCodecOnce: a start that finds no codec in common names the
+// camera's codecs, each once, however many trade-off points have it.
+func TestStartNamesEachCodecOnce(t *testing.T) {
+	t.Parallel()
+	m, _, _ := managerWith(&cameraState{
+		features: csdef.FeatureVideo,
+		rateDistortionPoints: []rateDistortionPoint{
+			{codec: csdef.VideoCodecH264, resolution: resolution{640, 360}},
+			{codec: csdef.VideoCodecH264, resolution: resolution{1920, 1080}},
+		},
+	}, func(*recordedInvoke) (any, error) { return nil, nil })
+	_, err := m.startStream(t.Context(), startArgs{t: tTarget, connectionID: "c", usage: liveView, videoCodecs: []string{"AV1"}})
+	var e *IncompatibleError
+	if !errors.As(err, &e) || len(e.Device) != 1 || e.Device[0] != "H264" {
+		t.Fatalf("%v (%+v), want the camera's one codec named once", err, e)
 	}
 }

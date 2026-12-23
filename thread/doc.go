@@ -9,7 +9,7 @@
 //
 // Two readings of a dataset live here, each after its reference:
 //
-//   - [DecodeDataset] and [OperationalDataset] are a port of
+//   - [DecodeDataset] and [OperationalDataset] have the behaviour of
 //     matter.js packages/protocol/src/thread/ at effbe2151 — [WalkTLVs] and
 //     [EncodeTLVs] are BasicTlvCodec.ts, [TLVType] is meshcopTlvTypes.ts,
 //     [SecurityPolicy] is SecurityPolicy.ts, [OperationalDataset] is

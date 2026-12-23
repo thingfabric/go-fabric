@@ -18,7 +18,7 @@ func TestEventLog_AppendMonotonic(t *testing.T) {
 	log := NewEventLog()
 
 	for i := range 5 {
-		num := log.AppendRecord(EventRecord{
+		num := appended(log, EventRecord{
 			Priority: EventPriorityCritical,
 			Endpoint: 0,
 			Cluster:  0x0028,
@@ -377,7 +377,7 @@ func TestEventLog_SeedNumber_AdvancesCounter(t *testing.T) {
 	log := NewEventLog()
 	log.SeedNumber(1000)
 
-	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	num := appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 1001 {
 		t.Fatalf("Append after SeedNumber(1000): Number=%d, want 1001", num)
 	}
@@ -393,7 +393,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	// Advance the counter to 5 via five appends.
 	var last datatype.EventNumber
 	for range 5 {
-		last = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		last = appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if last != 5 {
 		t.Fatalf("setup: last Number=%d, want 5", last)
@@ -401,7 +401,7 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 
 	log.SeedNumber(3) // below current counter — must be ignored
 
-	num := log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	num := appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	if num != 6 {
 		t.Fatalf("Append after SeedNumber(3) (below current): Number=%d, want 6 (counter must not move backwards)", num)
 	}
@@ -438,7 +438,7 @@ func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing
 
 	const n = 40
 	for range n {
-		lastNumber = log.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		lastNumber = appended(log, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 
 	if len(calls) == 0 {
@@ -499,7 +499,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// persisted ceiling (17, from the first append) and the last
 	// number actually handed out (16).
 	for range 16 {
-		lastHandedOut = log1.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+		lastHandedOut = appended(log1, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 	}
 	if lastCeiling == 0 {
 		t.Fatal("setup: persist fn was never called")
@@ -509,7 +509,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 	// last persisted ceiling survives.
 	log2 := NewEventLog()
 	log2.SeedNumber(datatype.EventNumber(lastCeiling))
-	next := log2.AppendRecord(EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
+	next := appended(log2, EventRecord{Priority: EventPriorityCritical, Endpoint: 0, Cluster: 0x0028, EventID: 0x00}).Number
 
 	if next <= lastHandedOut {
 		t.Fatalf("log2 handed out Number=%d, which is <= log1's last handed-out Number=%d — reuse after crash-restart", next, lastHandedOut)

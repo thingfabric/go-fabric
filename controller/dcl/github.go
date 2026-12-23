@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/dcl"
@@ -91,116 +91,66 @@ func (e *gitHubHTTPError) Error() string { return e.msg }
 // isRateLimit: the statuses GitHub signals rate limiting with.
 func (e *gitHubHTTPError) isRateLimit() bool { return e.status == 403 || e.status == 429 }
 
-// repo is Github.Repo (Github.ts:147-158): the tree of the branch.
-func (g *githubClient) repo() *githubDir {
-	return &githubDir{g: g, url: fmt.Sprintf("%s/repos/%s/%s/git/trees/%s", strings.TrimRight(g.cfg.APIURL, "/"), g.cfg.Owner, g.cfg.Repo, g.cfg.Branch)}
-}
-
+// githubEntry is one entry of a tree, as the API lists it: a subtree or a
+// file, and the URL it is read from.
 type githubEntry struct {
 	Path string `json:"path"`
 	URL  string `json:"url"`
 	Type string `json:"type"`
 }
 
-// githubDir is Github.Directory (Github.ts:43-142).
-type githubDir struct {
-	g   *githubClient
-	url string
-	// named marks a directory whose URL an API answer named.
-	named bool
-
-	// mu guards contents.
-	mu       sync.Mutex
-	contents map[string]githubEntry
-}
-
-func (d *githubDir) ls(ctx context.Context) ([]string, error) {
-	if err := d.load(ctx); err != nil {
-		return nil, err
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	names := make([]string, 0, len(d.contents))
-	for n := range d.contents {
-		names = append(names, n)
-	}
-	return names, nil
-}
-
-func (d *githubDir) cd(ctx context.Context, name string) (*githubDir, error) {
-	result := d
-	for _, p := range strings.Split(name, "/") {
-		e, err := result.find(ctx, p)
+// list reads the directory path of the branch, from the root down: one request
+// for each directory on the way, and one for its own entries.
+func (g *githubClient) list(ctx context.Context, path string) ([]githubEntry, error) {
+	root := fmt.Sprintf("%s/repos/%s/%s/git/trees/%s", strings.TrimRight(g.cfg.APIURL, "/"), g.cfg.Owner, g.cfg.Repo, g.cfg.Branch)
+	entries, err := g.tree(ctx, root, false)
+	for name := range strings.SplitSeq(path, "/") {
 		if err != nil {
 			return nil, err
 		}
-		if e.Type != "tree" {
-			return nil, fmt.Errorf("dcl: path %q not a directory", p)
+		i := slices.IndexFunc(entries, func(e githubEntry) bool { return e.Path == name })
+		switch {
+		case i < 0:
+			return nil, fmt.Errorf("dcl: path %q not found", name)
+		case entries[i].Type != "tree":
+			return nil, fmt.Errorf("dcl: path %q not a directory", name)
 		}
-		result = &githubDir{g: d.g, url: e.URL, named: true}
+		entries, err = g.tree(ctx, entries[i].URL, true)
 	}
-	return result, nil
+	return entries, err
 }
 
-func (d *githubDir) getBinary(ctx context.Context, name string) ([]byte, error) {
-	e, err := d.find(ctx, name)
+// tree reads the entries of the tree at url.
+func (g *githubClient) tree(ctx context.Context, url string, named bool) ([]githubEntry, error) {
+	body, err := g.fetch(ctx, url, named)
 	if err != nil {
 		return nil, err
-	}
-	if e.Type != "blob" {
-		return nil, fmt.Errorf("dcl: path %q not a regular file", name)
-	}
-	return d.fetch(ctx, e.URL, true)
-}
-
-func (d *githubDir) load(ctx context.Context) error {
-	d.mu.Lock()
-	loaded := len(d.contents) > 0
-	d.mu.Unlock()
-	if loaded {
-		return nil
-	}
-	body, err := d.fetch(ctx, d.url, d.named)
-	if err != nil {
-		return err
 	}
 	var resp struct {
 		Tree []githubEntry `json:"tree"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return err
+		return nil, err
 	}
 	if resp.Tree == nil {
-		return errors.New("dcl: no tree in fetch response")
+		return nil, errors.New("dcl: no tree in fetch response")
 	}
-	d.mu.Lock()
-	d.contents = make(map[string]githubEntry, len(resp.Tree))
-	for _, e := range resp.Tree {
-		d.contents[e.Path] = e
-	}
-	d.mu.Unlock()
-	return nil
+	return resp.Tree, nil
 }
 
-func (d *githubDir) find(ctx context.Context, name string) (githubEntry, error) {
-	if err := d.load(ctx); err != nil {
-		return githubEntry{}, err
+// read is the content of a file of the repository.
+func (g *githubClient) read(ctx context.Context, file githubEntry) ([]byte, error) {
+	if file.Type != "blob" {
+		return nil, fmt.Errorf("dcl: path %q not a regular file", file.Path)
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	e, ok := d.contents[name]
-	if !ok {
-		return githubEntry{}, fmt.Errorf("dcl: path %q not found", name)
-	}
-	return e, nil
+	return g.fetch(ctx, file.URL, true)
 }
 
-// fetch is Directory.doFetch (Github.ts:120-141): Accept
-// application/vnd.github.raw, any status but 200 an HTTP error. A URL an
-// API answer named (named) goes through the ledger-named download
+// fetch asks for the raw form; any status but 200 is a [gitHubHTTPError]. A
+// URL an API answer named (named) goes through the ledger-named download
 // client, the configured APIURL through the HTTP client.
-func (d *githubDir) fetch(ctx context.Context, url string, named bool) ([]byte, error) {
-	if timeout := d.g.cfg.Timeout; timeout >= 0 {
+func (g *githubClient) fetch(ctx context.Context, url string, named bool) ([]byte, error) {
+	if timeout := g.cfg.Timeout; timeout >= 0 {
 		if timeout == 0 {
 			timeout = dcl.DefaultTimeout
 		}
@@ -213,9 +163,9 @@ func (d *githubDir) fetch(ctx context.Context, url string, named bool) ([]byte, 
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github.raw")
-	hc := d.g.http
+	hc := g.http
 	if named {
-		hc = d.g.named
+		hc = g.named
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

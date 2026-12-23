@@ -538,7 +538,7 @@ func (m *Manager) Start() {
 	m.suppress = false
 	m.announcements = newAnnouncements(m)
 	if m.cfg.AnnounceAsDefaultProvider {
-		m.announcements.setInterval(m.cfg.AnnouncementInterval)
+		m.announcements.start(m.cfg.AnnouncementInterval)
 	}
 	if m.checkTimer != nil {
 		m.checkTimer.Stop()

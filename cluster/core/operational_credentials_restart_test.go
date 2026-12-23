@@ -84,11 +84,11 @@ func (c *crashingStore) SetSetting(ctx context.Context, key mstore.SettingKey, v
 	return c.write(func() error { return c.restartStore.SetSetting(ctx, key, value) })
 }
 
-func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (c *crashingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	var idx datatype.FabricIndex
 	err := c.write(func() error {
 		var err error
-		idx, err = c.restartStore.AddFabric(ctx, rec)
+		idx, err = c.restartStore.AddFabric(ctx, rec, held...)
 		return err
 	})
 	return idx, err

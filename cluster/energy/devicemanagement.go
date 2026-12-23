@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2023-2025 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to src/app/clusters/device-energy-management-server/DeviceEnergyManagementCluster.cpp (connectedhomeip) — pin lifts are followed function by function.
+
+// Structure: parallel to examples/energy-management/device-energy-management/src/DeviceEnergyManagementDelegateImpl.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 // This file and evse.go add DeviceEnergyManagement (0x0098) and EnergyEvse
 // (0x0099); both are built on a generated cluster definition (ADR 0013;
 // cluster/spec/deviceenergymanagement, cluster/spec/energyevse) and the

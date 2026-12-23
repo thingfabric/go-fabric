@@ -203,8 +203,13 @@ func TestRun(t *testing.T) {
 	commit := git("rev-parse", "HEAD")
 	write(root, ep1, "one, added after the run started")
 
+	withGoCase := func(golden string) string {
+		return strings.TrimSuffix(golden, "\n}\n") + ",\n  \"goCert\": {\n    \"DD/1.1\": {\n      \"steps\": 3\n    }\n  }\n}\n"
+	}
 	artefacts := func(ep0Text, names string) string {
 		dir := t.TempDir()
+		// A Go-case group: the golden file alone, at the artefact's top.
+		write(dir, artefactPrefix+"gocert-dd/"+filepath.Base(goldenPath), withGoCase(golden))
 		g := filepath.Join(dir, artefactPrefix+"app-camera")
 		write(g, goldenPath, strings.Replace(golden, `"steps": 1`, `"steps": 2`, 1))
 		write(g, ep0, ep0Text)
@@ -244,14 +249,14 @@ func TestRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "removed pics-camera-sim/ep9.txt (app-camera)") || !strings.Contains(out, "set case A/1 (app-camera)") {
+	if !strings.Contains(out, "removed pics-camera-sim/ep9.txt (app-camera)") || !strings.Contains(out, "set case A/1 (app-camera)") || !strings.Contains(out, "DD/1.1") {
 		t.Errorf("the report names neither change:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(root, testdata, "pics-camera-sim")); !os.IsNotExist(err) {
 		t.Errorf("the emptied variant directory stays: %v", err)
 	}
 	for p, want := range map[string]string{
-		goldenPath: strings.Replace(golden, `"steps": 1`, `"steps": 2`, 1),
+		goldenPath: withGoCase(strings.Replace(golden, `"steps": 1`, `"steps": 2`, 1)),
 		ep0:        "zero, newer", ep1: "one, added after the run started",
 	} {
 		if got, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p))); err != nil || string(got) != want {
@@ -260,6 +265,43 @@ func TestRun(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "docs")); !os.IsNotExist(err) {
 		t.Error("the group's rendered page was applied")
+	}
+}
+
+// TestReadGoCaseArtefact: the artefact of a Go-case group has the golden file
+// and the run's commit at its top and no slices; it measured the slices as
+// little as one that says nothing of them, so none is deleted. One with slices,
+// or with an empty golden file, is refused.
+func TestReadGoCaseArtefact(t *testing.T) {
+	t.Parallel()
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	artefact := func(files map[string]string) string {
+		dir := t.TempDir()
+		for name, content := range files {
+			file := filepath.Join(dir, artefactPrefix+"gocert-dd", filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+	golden, runFile := filepath.Base(goldenPath), filepath.Base(runPath)
+	named := `{"commit":"` + commit + `"}`
+
+	groups, got, err := readArtefacts(artefact(map[string]string{golden: `{"goCert":{"DD/1.1":{"steps":3}}}`, runFile: named}), "")
+	if err != nil || got != commit || len(groups) != 1 || groups[0].name != "gocert-dd" || groups[0].slices != nil {
+		t.Fatalf("groups %+v at %q: %v", groups, got, err)
+	}
+	for name, files := range map[string]map[string]string{
+		"with slices":          {golden: `{}`, runFile: named, "pics/ep0.txt": "zero"},
+		"an empty golden file": {golden: "", runFile: named},
+	} {
+		if _, _, err := readArtefacts(artefact(files), ""); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }
 

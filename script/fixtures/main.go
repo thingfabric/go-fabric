@@ -25,6 +25,11 @@
 // docs/certifiability.md is not merged; the make target renders it from the
 // result.
 //
+// A group of the Go cases (job gocert) rewrites only the golden file. Its
+// artefact has the files of testdata alone and so, as actions/upload-artifact
+// starts one at the directory its files have in common, at the top: the golden
+// file and fixture-run.json, and no slices, which that group did not measure.
+//
 // The run's commit is in the artefact (testdata/fixture-run.json, written by
 // the workflow). An artefact without it needs -commit; nothing is assumed.
 package main
@@ -92,6 +97,11 @@ func run(ctx context.Context, root, dir, commit string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the working tree: %w", err)
 	}
+	for i := range groups {
+		if groups[i].slices == nil {
+			groups[i].slices = base.slices
+		}
+	}
 	res, err := merge(base, ours, groups)
 	if err != nil {
 		return "", err
@@ -126,7 +136,7 @@ func readArtefacts(dir, commit string) ([]group, string, error) {
 			continue
 		}
 		fsys := os.DirFS(filepath.Join(dir, e.Name()))
-		s, err := readTree(fsys)
+		s, fsys, err := readArtefact(fsys)
 		if err != nil {
 			return nil, "", fmt.Errorf("artefact %s: %w", e.Name(), err)
 		}
@@ -145,6 +155,41 @@ func readArtefacts(dir, commit string) ([]group, string, error) {
 		return nil, "", fmt.Errorf("the run's commit %q is not a full commit hash", commit)
 	}
 	return groups, commit, nil
+}
+
+// readArtefact reads one group's artefact, and returns with its state the file
+// system in which its files have the paths of the repository. A Go-case group's
+// state has nil slices: it measured none.
+func readArtefact(fsys fs.FS) (state, fs.FS, error) {
+	golden, err := fs.ReadFile(fsys, path.Base(goldenPath))
+	if errors.Is(err, fs.ErrNotExist) {
+		s, err := readTree(fsys)
+		return s, fsys, err
+	}
+	if err != nil {
+		return state{}, nil, err
+	}
+	if len(golden) == 0 {
+		return state{}, nil, fmt.Errorf("%s is empty", path.Base(goldenPath))
+	}
+	if dirs, err := fs.Glob(fsys, "pics*"); err != nil || len(dirs) > 0 {
+		return state{}, nil, fmt.Errorf("a Go-case artefact with slices (%s): %w", strings.Join(dirs, ", "), errors.Join(errNoGoSlices, err))
+	}
+	return state{golden: golden}, testdataFS{fsys}, nil
+}
+
+// errNoGoSlices: the Go cases read the committed slices and write none.
+var errNoGoSlices = errors.New("the Go cases measure no slice")
+
+// testdataFS is an artefact whose top is testdata.
+type testdataFS struct{ fs.FS }
+
+func (t testdataFS) Open(name string) (fs.File, error) {
+	rel, ok := strings.CutPrefix(name, testdata+"/")
+	if !ok {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return t.FS.Open(rel)
 }
 
 // runCommit is the commit an artefact names; known is the one known so far,

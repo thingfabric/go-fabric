@@ -151,9 +151,6 @@ type aclFabric struct {
 	// fabric marked here, and an empty answer is the Acl shrinking (review
 	// II, R4-par-4051).
 	aclHeld bool
-	// silenced counts the drops made while an event was told: an event
-	// queued before one is not told after it.
-	silenced uint64
 	// aux is what the Auxiliary feature keeps of the fabric.
 	aux auxFabric
 }
@@ -417,27 +414,14 @@ func (a *AccessControl) MatterDataVersion() datatype.DataVersion { return a.data
 // the store no longer holds), the Extension entry or the auxiliary entries
 // last served out of the attributes
 // advances the DataVersion once and reports the attributes that shrank
-// ([AccessControl.OnAttributeChange]). The events of the fabric's stored
-// writes have left when the drop returns, so that clearing the event log
-// after it leaves none to the next fabric at the index: the drop waits for
-// them. An emitter's hook that calls this method with the context it was
-// handed does not wait for itself, and the fabric's queued events are not
-// told then. One that removes the fabric through the node (Node.RemoveFabric)
-// does wait for itself, since that call masks what the context carries; it
-// hands the removal on to another goroutine. A drop that removes nothing —
+// ([AccessControl.OnAttributeChange]). An event of the fabric's writes
+// that is still to be told does not hold the drop up: the event log takes
+// none of a fabric that is gone ([im.EventLog.DropFabric]).
+// A drop that removes nothing —
 // the second drop of a fabric, the drop at a new fabric's index whose rows
 // the store holds — moves and reports nothing (review II, R4-par-4051).
 func (a *AccessControl) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	moved, err := a.dropFabric(ctx, fabricIndex)
-	if a.tells(ctx) {
-		// The caller is told an event right now: it cannot wait for the ones
-		// behind it, so those of the fabric are not told any more.
-		a.mu.Lock()
-		a.fabric(fabricIndex).silenced++
-		a.mu.Unlock()
-	} else {
-		a.events.Deliver(true)
-	}
 	if len(moved) > 0 {
 		a.changes.Notify(ctx, moved...)
 	}
@@ -1172,12 +1156,9 @@ func (a *AccessControl) tells(ctx context.Context) bool {
 
 // queueEvent queues ev for emitter. The caller holds writeMu.
 func (a *AccessControl) queueEvent(ctx context.Context, emitter contract.EventEmitter, endpoint datatype.EndpointNumber, id datatype.EventID, ev contract.FabricEvent) {
-	silenced := a.heldOf(ev.EventFabric()).silenced
 	ctx = context.WithValue(ctx, tellingKey{}, a)
 	a.events.Add(func() {
-		if a.heldOf(ev.EventFabric()).silenced == silenced {
-			emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, id, ev, contract.EventPriorityInfo)
-		}
+		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, id, ev, contract.EventPriorityInfo)
 	})
 }
 

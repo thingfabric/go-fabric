@@ -139,7 +139,7 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 			})
 			ctx, release := h.c.detach(t.Context())
 			h.c.wg.Add(1)
-			return func() { h.c.commission(ctx, release, ReverseCommissioning{CommissioningTimeout: 5 * time.Second}) }
+			return func() { h.c.commission(ctx, release, 0, ReverseCommissioning{CommissioningTimeout: 5 * time.Second}) }
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -106,7 +106,7 @@ func (r *record[T]) add(v T) {
 }
 
 // from are the entries from index at on, and a channel closed by the next.
-func (r *record[T]) from(at int) (entries []T, more <-chan struct{}) {
+func (r *record[T]) from(at int) (entries []T, next <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.more == nil {
@@ -614,9 +614,9 @@ var reSDPMid = regexp.MustCompile(`(?m)^a=mid:(\S+)`)
 
 // sdpMids are the media sections of a description, in its order.
 func sdpMids(sdp string) []string {
-	mids := reSDPMid.FindAllStringSubmatch(sdp, -1)
-	out := make([]string, 0, len(mids))
-	for _, m := range mids {
+	found := reSDPMid.FindAllStringSubmatch(sdp, -1)
+	out := make([]string, 0, len(found))
+	for _, m := range found {
 		out = append(out, m[1])
 	}
 	return out
