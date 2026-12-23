@@ -81,6 +81,7 @@ notes/parity/matterjs_tests.md	matter.js	packages/node/src/behaviors/group-key-m
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/node/server/DeviceTypeConformanceService.ts	b7f454c2dc0d649d	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/node/server/ServerEndpointFacts.ts	3fbd50d3738e1a0a	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/src/storage/client/RemoteWriteParticipant.ts	918c19943b756bd7	the name of a matter.js test case, as the register's key
+notes/parity/matterjs_tests.md	matter.js	packages/node/test/endpoint/server/InteractionProtocolTest.ts	28030bd7874fe21d	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/test/node/ClientNodeTest.ts	d3347d087179f66b	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/protocol/src/session/pase/PaseServer.ts	5fd929bb181a8b29	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	c2cdb1b22249d613	the name of a matter.js test case, as the register's key
