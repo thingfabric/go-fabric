@@ -4,6 +4,7 @@
 package bridge
 
 import (
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -38,15 +39,13 @@ const stopSessionCloseBudget = 2500 * time.Millisecond
 // capabilities a registry may add are their own interfaces:
 // [PeerSessionLister],
 // [NewestPeerSessionFinder], [PeerActivityReader], [PeerLossOrder],
-// [SessionCounter], [GracefulCloseNotifierSetter],
-// [ReannounceTriggerSetter], [PASECloseNotifierSetter] and
-// [ReapExemptionSetter].
+// and [SessionCounter].
 type SessionRegistry interface {
 	// Close removes the session and runs the manager's close hooks
 	// (subscription cascade). Returns an error when the id is unknown.
 	Close(sessionID datatype.SessionID) error
 	// CloseAllGraceful notifies every peer (best-effort CloseSession
-	// StatusReport via the registry's graceful-close notifier) and
+	// StatusReport via operational.Owner.SendCloseSession) and
 	// closes all sessions. Notifications stop once deadline passes;
 	// local teardown always completes. Returns the sessions closed.
 	CloseAllGraceful(deadline time.Time) int
@@ -78,6 +77,12 @@ type SessionRegistry interface {
 	// ends — CommissioningComplete, a fail-safe that ends without one, a
 	// revoked commissioning window.
 	Sessions() []operational.SessionInfo
+	// Own takes what the bridge does for the sessions
+	// (operational.Manager.Own): it sends the CloseSession of one the registry
+	// ends, announces the node again when a PASE session closed or a peer has
+	// none left, and says which idle ones to keep. A registry that does not
+	// call one of the functions goes without it; an error refuses the attach.
+	Own(owner operational.Owner) (release func(), err error)
 }
 
 // operational.Manager is the module's [SessionRegistry], with every
@@ -89,10 +94,6 @@ var _ interface {
 	PeerActivityReader
 	PeerLossOrder
 	SessionCounter
-	GracefulCloseNotifierSetter
-	ReannounceTriggerSetter
-	PASECloseNotifierSetter
-	ReapExemptionSetter
 } = (*operational.Manager)(nil)
 
 // SessionCloseObservable is the session registry's close observation
@@ -106,40 +107,18 @@ type SessionCloseObservable interface {
 	OnSessionClose(fn func(sessionID datatype.SessionID)) (stop func())
 }
 
-// GracefulCloseNotifierSetter is the optional capability a
-// [SessionRegistry] implements to receive the bridge's outbound
-// CloseSession sender. The operational manager fires it once per
-// session before zeroising the keys on graceful teardown — mirrors
-// matter.js ExchangeManager.ts:767 (at effbe2151) observing
-// session.gracefulClose and shipping the report via #sendCloseSession.
-type GracefulCloseNotifierSetter interface {
-	SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session))
-}
-
-// ReannounceTriggerSetter is the optional capability a
-// [SessionRegistry] implements to receive the bridge's mDNS
-// broadcast-resume trigger, fired with the fabric index after a reap /
-// eviction leaves a (fabric, peer) pair with zero live sessions
-// (matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at effbe2151).
-type ReannounceTriggerSetter interface {
-	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
-}
-
 // AttachSessionRegistry wires the operational session manager into the
 // bridge's Secure-Channel path, a port [Bridge.Start] requires
 // ([ErrSessionRegistryMissing]). Beyond storing the registry for the
 // inbound-CloseSession and shutdown paths, it registers
 // [Bridge.SessionClosed] as an observer of every session close
-// ([SessionCloseObservable]) and self-wires the reverse hooks when the
-// registry supports them: the graceful-close notifier (outbound
-// CloseSession StatusReport before key zeroise) and the mDNS reannounce
-// trigger, the PASE close hook and the idle reaper's exemption for a
-// session that carries a live subscription. Before Start nil detaches it,
-// and a detach or a replacing attach removes the bridge's close observer
-// from the registry it was registered with; [Bridge.Stop] does too. From
-// Start on the registry is fixed: the call returns [ErrRequiredPortFixed]
-// and changes nothing.
+// ([SessionCloseObservable]) and makes the bridge the registry's owner
+// ([SessionRegistry].Own). A registry another bridge owns is refused with the
+// registry's error (operational.ErrOwned), and none is attached then. Before
+// Start nil detaches it, and a detach or a replacing attach gives up both on
+// the registry attached before; [Bridge.Stop] does too. From Start on the
+// registry is fixed: the call returns [ErrRequiredPortFixed] and changes
+// nothing.
 //
 // The close observer runs in the registry's registration order: an
 // observer the host registers before this call runs before the bridge's,
@@ -156,8 +135,8 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if isNilPort(reg) {
 		reg = nil
 	}
-	prevStop := b.registryCloseStop
-	b.registryCloseStop = nil
+	prevStop := b.registryStop
+	b.registryStop = nil
 	b.registryGen++
 	gen := b.registryGen
 	b.sessionRegistry = reg
@@ -173,51 +152,51 @@ func (b *Bridge) AttachSessionRegistry(reg SessionRegistry) error {
 	if reg == nil {
 		return nil
 	}
-	stop := reg.OnSessionClose(b.SessionClosed)
+	release, err := reg.Own(operational.Owner{
+		SendCloseSession: b.sendCloseSessionReport,
+		PASEClosed:       b.triggerCommissioningReannounce,
+		Reannounce:       b.triggerSessionReannounce,
+		KeepsIdle:        b.sessionHoldsSubscription,
+	})
+	if err != nil {
+		b.mu.Lock()
+		if b.registryGen == gen {
+			b.sessionRegistry = nil
+			b.obs.sessionCount.Store(nil)
+		}
+		b.mu.Unlock()
+		return fmt.Errorf("bridge: AttachSessionRegistry: %w", err)
+	}
+	unobserve := reg.OnSessionClose(b.SessionClosed)
+	stop := func() {
+		unobserve()
+		release()
+	}
 	b.mu.Lock()
 	current := b.registryGen == gen
 	if current {
-		b.registryCloseStop = stop
+		b.registryStop = stop
 	}
 	b.mu.Unlock()
 	if !current {
 		// A later attach (or a detach) replaced reg while it was being
-		// wired; the observer goes with it.
+		// wired; what was wired goes with it.
 		stop()
 	}
-	if setter, ok := reg.(GracefulCloseNotifierSetter); ok {
-		setter.SetGracefulCloseNotifier(b.sendCloseSessionReport)
-	}
-	if setter, ok := reg.(ReannounceTriggerSetter); ok {
-		setter.SetReannounceTrigger(b.triggerSessionReannounce)
-	}
-	if setter, ok := reg.(PASECloseNotifierSetter); ok {
-		setter.SetOnPaseSessionClose(b.triggerCommissioningReannounce)
-	}
-	b.wireReapExemption(reg)
 	return nil
 }
 
-// releaseRegistryCloseObserver removes the bridge's [Bridge.SessionClosed]
-// observer from the attached registry; the registry itself stays attached.
-// [Bridge.Stop] calls it once the sessions are torn down.
-func (b *Bridge) releaseRegistryCloseObserver() {
+// releaseSessionRegistry ends the bridge's observation and ownership of the
+// attached registry; the registry itself stays attached. [Bridge.Stop] calls
+// it once the sessions are torn down.
+func (b *Bridge) releaseSessionRegistry() {
 	b.mu.Lock()
-	stop := b.registryCloseStop
-	b.registryCloseStop = nil
+	stop := b.registryStop
+	b.registryStop = nil
 	b.mu.Unlock()
 	if stop != nil {
 		stop()
 	}
-}
-
-// PASECloseNotifierSetter is the optional capability of a
-// [SessionRegistry] to report a closed PASE session (secure/operational
-// Manager.SetOnPaseSessionClose). [Bridge.AttachSessionRegistry] sets it
-// to the commissioning re-advertisement; a registry without it leaves the
-// commissionable record as it was when a PASE session closes.
-type PASECloseNotifierSetter interface {
-	SetOnPaseSessionClose(fn func(sessionID datatype.SessionID))
 }
 
 // abortPaseOnStatusReport ends the PASE handshake in progress when the
@@ -401,7 +380,7 @@ func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) peerRoute 
 // sendCloseSessionReport ships a Secure-Channel CloseSession
 // StatusReport (GeneralCode=SUCCESS, ProtocolCode=CLOSE_SESSION) to
 // the session's peer on a fresh bridge-initiated exchange. Wired as
-// the operational manager's graceful-close notifier, so it runs while
+// the registry's [operational.Owner].SendCloseSession, so it runs while
 // the session keys are still live. Strictly best-effort: any failure
 // (unknown peer address, encrypt error, socket error) is logged at
 // debug and swallowed — matter.js wraps the same send in a

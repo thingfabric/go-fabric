@@ -245,18 +245,18 @@ func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	m := NewManager()
 	m.SetClock(clk)
-	rec := &closeRecorder{}
-	rec.wire(m)
 	spared := openReaperSession(t, m, 0xB0B)
 	reaped := openReaperSession(t, m, 0xB0C)
 	var asked []datatype.SessionID
-	m.SetReapExemption(func(id datatype.SessionID) bool {
+	subscribed := true
+	rec := &closeRecorder{keepsIdle: func(id datatype.SessionID) bool {
 		asked = append(asked, id)
 		if _, err := m.Get(id); err != nil { // re-enters the manager
 			t.Errorf("Get(%d) inside the exemption: %v", id, err)
 		}
-		return id == spared.sessionID
-	})
+		return subscribed && id == spared.sessionID
+	}}
+	rec.wire(m)
 
 	clk.Advance(reaperTestIdle + time.Second)
 	m.reapIdle(reaperTestIdle)
@@ -275,7 +275,7 @@ func TestReapIdleAsksTheExemptionOutsideTheLock(t *testing.T) {
 	}
 
 	// Without the exemption the next sweep takes it.
-	m.SetReapExemption(nil)
+	subscribed = false
 	m.reapIdle(reaperTestIdle)
 	if _, err := m.Get(spared.sessionID); err == nil {
 		t.Fatal("the idle session survived a sweep without the exemption")

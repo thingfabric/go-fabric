@@ -4,6 +4,7 @@
 package operational_test
 
 import (
+	"errors"
 	"sync"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// TestSetOnPaseSessionClose pins the hook the bridge takes for the
+// TestOwnerPASEClosed pins the function the bridge takes for the
 // commissioning re-advertisement: it fires once per closed session that
 // was established via PASE — after the OnSessionClose observers, whatever
 // closed it, and still after AddNOC adopted the session onto a fabric —
@@ -20,7 +21,7 @@ import (
 // same decision on `session.isPase` in its `sessions.deleted` observer
 // (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162 at
 // effbe2151).
-func TestSetOnPaseSessionClose(t *testing.T) {
+func TestOwnerPASEClosed(t *testing.T) {
 	t.Parallel()
 	secret := make([]byte, 16)
 	for i := range secret {
@@ -36,7 +37,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		order []string
 		pase  []uint16
 	}
-	wire := func(t *testing.T) (m *operational.Manager, c *calls) {
+	wire := func(t *testing.T) (m *operational.Manager, c *calls, release func()) {
 		t.Helper()
 		m = operational.NewManager()
 		c = &calls{}
@@ -45,18 +46,21 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 			c.order = append(c.order, "close")
 			c.mu.Unlock()
 		})
-		m.SetOnPaseSessionClose(func(id datatype.SessionID) {
+		release, err := m.Own(operational.Owner{PASEClosed: func(id datatype.SessionID) {
 			c.mu.Lock()
 			c.order = append(c.order, "pase")
 			c.pase = append(c.pase, uint16(id))
 			c.mu.Unlock()
-		})
-		return m, c
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m, c, release
 	}
 
 	t.Run("a closed PASE session fires it after the close hook", func(t *testing.T) {
 		t.Parallel()
-		m, c := wire(t)
+		m, c, _ := wire(t)
 		pase, err := openPaseFresh(m, 1, 2, 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
@@ -76,7 +80,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 
 	t.Run("a session adopted onto a fabric by AddNOC still fires it when the fabric closes", func(t *testing.T) {
 		t.Parallel()
-		m, c := wire(t)
+		m, c, _ := wire(t)
 		pase, err := openPaseFresh(m, 1, 2, 0, secret)
 		if err != nil {
 			t.Fatalf("OpenFromPase: %v", err)
@@ -94,7 +98,7 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 
 	t.Run("a CASE session never fires it", func(t *testing.T) {
 		t.Parallel()
-		m, c := wire(t)
+		m, c, _ := wire(t)
 		cs, err := openSigmaFresh(m, 2, 100, 200, keys)
 		if err != nil {
 			t.Fatalf("OpenFromSigma: %v", err)
@@ -113,10 +117,13 @@ func TestSetOnPaseSessionClose(t *testing.T) {
 		}
 	})
 
-	t.Run("nil clears it", func(t *testing.T) {
+	t.Run("one owner at a time, told nothing once released", func(t *testing.T) {
 		t.Parallel()
-		m, c := wire(t)
-		m.SetOnPaseSessionClose(nil)
+		m, c, release := wire(t)
+		if _, err := m.Own(operational.Owner{}); !errors.Is(err, operational.ErrOwned) {
+			t.Fatalf("a second Own = %v, want ErrOwned", err)
+		}
+		release()
 		if m.ClosePASESessions() != 0 {
 			t.Fatal("sessions closed before any opened")
 		}

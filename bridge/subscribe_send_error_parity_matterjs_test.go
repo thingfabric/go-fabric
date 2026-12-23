@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
-	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -171,8 +170,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: &atomic.Int32{}}
-	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { r.graceful.Add(1) })
+	r := &undeliveredReportRig{dev: dev, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), graceful: dev.farewells}
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{uint16(r.reportSID), uint16(r.siblingSID)} {

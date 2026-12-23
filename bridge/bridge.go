@@ -100,11 +100,10 @@
 //     The attach registers [Bridge.SessionClosed] as an observer of every
 //     session close ([SessionCloseObservable]) — in the registry's
 //     registration order, so a host registers the subscription manager's
-//     CloseSession before the attach — and self-wires the optional reverse
-//     hooks a registry has: the graceful-close notifier, the mDNS
-//     reannounce trigger, the PASE close hook and the idle reaper's
-//     exemption ([GracefulCloseNotifierSetter], [ReannounceTriggerSetter],
-//     [PASECloseNotifierSetter], [ReapExemptionSetter]). Commissioning
+//     CloseSession before the attach — and makes the bridge the registry's
+//     owner ([SessionRegistry].Own), which sends the farewells, announces
+//     the node again and keeps the idle sessions that carry a
+//     subscription. Commissioning
 //     needs three of its methods: AttestationChallengeFor (without a
 //     challenge AttestationRequest, CSRRequest and
 //     SignVIDVerificationRequest answer FAILURE), AdoptFabricIndex (moves
@@ -597,7 +596,7 @@ type Bridge struct {
 	caseProvider       CaseHandlerProvider // required at Start; detached, every CASE opcode is refused
 	// caseEvictStop removes [Bridge.ForgetSigma1Replied] from the attached
 	// CASE provider's eviction observers; caseProviderGen counts the
-	// attaches (see registryCloseStop). Both guarded by mu.
+	// attaches (see registryStop). Both guarded by mu.
 	caseEvictStop   func()
 	caseProviderGen uint64
 	ackTracker      *mrp.AckTracker // optional; when set the pump goroutine runs
@@ -812,13 +811,12 @@ type Bridge struct {
 	// listener goes away. nil when the daemon has not wired one (test
 	// fixtures) — both paths degrade to no-ops.
 	sessionRegistry SessionRegistry
-	// registryCloseStop removes the bridge's [Bridge.SessionClosed]
-	// observer from the attached registry ([SessionRegistry.OnSessionClose]);
-	// nil when none is registered. registryGen counts the attaches, so an
-	// attach that lost a race to a later one removes its own observer
-	// instead of storing it. Both guarded by mu.
-	registryCloseStop func()
-	registryGen       uint64
+	// registryStop ends the bridge's observation and ownership of the
+	// attached registry ([SessionRegistry]); nil when there is none.
+	// registryGen counts the attaches, so an attach that lost a race to a
+	// later one ends its own instead of storing it. Both guarded by mu.
+	registryStop func()
+	registryGen  uint64
 
 	// routes is the session route table ([sessionRoutes]): the reply
 	// route of every secure session and of every connection, a state

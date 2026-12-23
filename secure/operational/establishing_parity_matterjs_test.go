@@ -123,7 +123,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		var reannounced int
-		m.SetReannounceTrigger(func(datatype.FabricIndex) { reannounced++ })
+		own(m, Owner{Reannounce: func(datatype.FabricIndex) { reannounced++ }})
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
 		if err := m.Close(establishing.sessionID); err != nil {
 			t.Fatal(err)
@@ -303,7 +303,7 @@ func TestSessionViews(t *testing.T) {
 		t.Parallel()
 		m, _, establishing, established := sessionViews(t)
 		var told []uint16
-		m.SetGracefulCloseNotifier(func(sessionID datatype.SessionID, _ *channel.Session) { told = append(told, uint16(sessionID)) })
+		own(m, Owner{SendCloseSession: func(sessionID datatype.SessionID, _ *channel.Session) { told = append(told, uint16(sessionID)) }})
 		m.CloseAllGraceful(time.Time{})
 		slices.Sort(told)
 		if !slices.Equal(told, []uint16{uint16(establishing.sessionID), uint16(established.sessionID)}) {

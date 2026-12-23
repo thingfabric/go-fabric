@@ -249,26 +249,6 @@ func (b *Bridge) closeConnRoute(r *connRoute) {
 	}
 }
 
-// ReapExemptionSetter is the optional capability of a [SessionRegistry]
-// with an idle reaper to ask before it reaps a session
-// (secure/operational Manager.SetReapExemption).
-// [Bridge.AttachSessionRegistry] sets it to spare a session that carries a
-// live subscription; a registry without it reaps such a session too.
-type ReapExemptionSetter interface {
-	SetReapExemption(fn func(sessionID datatype.SessionID) bool)
-}
-
-// wireReapExemption hands reg, when it has an idle reaper, the bridge's
-// answer to whether a session may be reaped: not while it carries a live
-// subscription ([Bridge.sessionHoldsSubscription]). Called from
-// [Bridge.AttachSessionRegistry] beside the registry's other reverse hooks
-// (review II, R2-P2-sess-02, owner decision 43).
-func (b *Bridge) wireReapExemption(reg SessionRegistry) {
-	if setter, ok := reg.(ReapExemptionSetter); ok {
-		setter.SetReapExemption(b.sessionHoldsSubscription)
-	}
-}
-
 // sessionHoldsSubscription reports whether sessionID carries a live
 // subscription — the idle reaper spares such a session: a subscriber's
 // MinIntervalFloor can hold back every report, and with them the

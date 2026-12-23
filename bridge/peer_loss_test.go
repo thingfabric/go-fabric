@@ -61,8 +61,6 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachAckTracker(mrp.NewAckTracker(0))
 		})
-		var graceful atomic.Int32
-		dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { graceful.Add(1) })
 
 		// A peer that never answers: a bound socket nobody reads.
 		peerAddr := silentPeer(t, nw)
@@ -121,7 +119,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		if _, err := dev.sessions.Get(laterSID); err != nil {
 			t.Errorf("session established after the exchange must survive: %v", err)
 		}
-		if n := graceful.Load(); n != 0 {
+		if n := dev.farewells.Load(); n != 0 {
 			t.Errorf("CloseSession sent %d times to a lost peer, want 0", n)
 		}
 		if _, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode)); ok {
@@ -201,8 +199,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 		// while the send still waits for its StatusResponse.
 		br.reports.setChunkTimeoutOverride(2 * time.Second)
 	})
-	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
-	dev.sessions.SetGracefulCloseNotifier(func(datatype.SessionID, *channel.Session) { p.graceful.Add(1) })
+	p := &chunkedReportPeer{dev: dev, graceful: dev.farewells, reportSID: datatype.SessionID(base), siblingSID: datatype.SessionID(base + 1), otherSID: datatype.SessionID(base + 2)}
 	peerAddr := silentPeer(t, nw)
 	for _, s := range []struct {
 		sid  datatype.SessionID

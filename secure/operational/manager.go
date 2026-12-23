@@ -1636,7 +1636,7 @@ func (m *Manager) SessionCounts() []SessionCount {
 // commissioning handshakes are not torn down. A session where
 // LastActivity is the zero time (opened, no traffic yet) is measured
 // from its creation instead. A session the reap exemption spares
-// ([Manager.SetReapExemption]) — the bridge's: one that carries a live
+// ([Owner].KeepsIdle) — the bridge's: one that carries a live
 // subscription — stays however long it is idle.
 //
 // The manager owns the goroutine: [Manager.StopReaper] cancels it and
@@ -1693,7 +1693,7 @@ func (m *Manager) StopReaper() {
 // reaped one idle timeout after it was installed (review II, W1-sec-06
 // — before, such a session was exempt for good).
 //
-// A session the reap exemption spares ([Manager.SetReapExemption]) stays.
+// A session the owner keeps ([Owner].KeepsIdle) stays.
 // The exemption is asked outside the manager's lock — it reaches into
 // another component — so the idle sessions are collected first and taken
 // out of the table afterwards, each only while it is still the entry
@@ -1735,8 +1735,8 @@ func (m *Manager) reapIdle(idleTimeout time.Duration) {
 	if len(idle) == 0 {
 		return
 	}
-	if exempt, ok := m.on.reapExempt.get(); ok {
-		idle = slices.DeleteFunc(idle, func(c idleEntry) bool { return exempt(c.id) })
+	if keeps := m.on.owned().KeepsIdle; keeps != nil {
+		idle = slices.DeleteFunc(idle, func(c idleEntry) bool { return keeps(c.id) })
 	}
 	m.mu.Lock()
 	victims := make([]*Entry, 0, len(idle))
