@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12693,
+  "entry_points": 12694,
   "initializers": 426,
   "entry_packages": [
     ".",
@@ -343,8 +343,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 29877,
-    "reachable": 22828,
+    "total_exported": 29878,
+    "reachable": 22829,
     "whitelisted": 7031,
     "unreachable": 18
   },
@@ -436,7 +436,7 @@
       "package": "client/exchange",
       "identifier": "Manager.LocalFixedMrpBackoff",
       "file": "client/exchange/manager.go",
-      "line": 320,
+      "line": 319,
       "kind": "method"
     },
     {
