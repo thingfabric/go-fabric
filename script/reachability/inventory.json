@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12919,
+  "entry_points": 12923,
   "initializers": 428,
   "entry_packages": [
     ".",
@@ -345,9 +345,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30064,
-    "reachable": 22839,
-    "whitelisted": 7209,
+    "total_exported": 30071,
+    "reachable": 22845,
+    "whitelisted": 7210,
     "unreachable": 16
   },
   "by_package": [
@@ -12628,35 +12628,35 @@
       "identifier": "BlockAtReportEnd",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 155
+      "line": 156
     },
     {
       "package": "client/interaction",
       "identifier": "Blocked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 197
+      "line": 198
     },
     {
       "package": "client/interaction",
       "identifier": "DefaultSustainRetries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 188
+      "line": 189
     },
     {
       "package": "client/interaction",
       "identifier": "EstablishedCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 130
+      "line": 131
     },
     {
       "package": "client/interaction",
       "identifier": "FlushingBatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 32
+      "line": 33
     },
     {
       "package": "client/interaction",
@@ -12670,70 +12670,70 @@
       "identifier": "HoldConnect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "client/interaction",
       "identifier": "InvokeChunkCharge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 111
+      "line": 112
     },
     {
       "package": "client/interaction",
       "identifier": "MaxAssemblyBytesPerSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "client/interaction",
       "identifier": "PeerSubscription",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 192
+      "line": 193
     },
     {
       "package": "client/interaction",
       "identifier": "QueuedInvokes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 21
+      "line": 22
     },
     {
       "package": "client/interaction",
       "identifier": "RecordNetworks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 74
+      "line": 75
     },
     {
       "package": "client/interaction",
       "identifier": "RegisterPeerSubscription",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 139
+      "line": 140
     },
     {
       "package": "client/interaction",
       "identifier": "ReportChunkCharge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 102
+      "line": 103
     },
     {
       "package": "client/interaction",
       "identifier": "ReportInterrupted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 124
+      "line": 125
     },
     {
       "package": "client/interaction",
       "identifier": "SetTimedWrite",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/export_test.go",
-      "line": 37
+      "line": 38
     },
     {
       "package": "client/interaction",
@@ -12831,7 +12831,7 @@
       "identifier": "TestInferLargeMessageParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 158
+      "line": 157
     },
     {
       "package": "client/interaction",
@@ -12908,7 +12908,7 @@
       "identifier": "TestInvokeLargeMessageParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 104
+      "line": 103
     },
     {
       "package": "client/interaction",
@@ -12922,7 +12922,7 @@
       "identifier": "TestLargeMessageTransportParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/large_message_parity_matterjs_test.go",
-      "line": 70
+      "line": 69
     },
     {
       "package": "client/interaction",
@@ -13048,7 +13048,7 @@
       "identifier": "TestSustainedSubscriptionICD",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/sustained_icd_parity_matterjs_test.go",
-      "line": 289
+      "line": 287
     },
     {
       "package": "client/interaction",
@@ -13944,7 +13944,7 @@
       "identifier": "TestPeerTransportFlags",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/transport_test.go",
-      "line": 18
+      "line": 17
     },
     {
       "package": "client/peer",
@@ -14042,14 +14042,14 @@
       "identifier": "TestRebootArmerWhileTheSessionsAreAsked",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/reboot_armer_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "client/peer",
       "identifier": "TestRebootArmerWithoutTheSessionTable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/reboot_armer_test.go",
-      "line": 117
+      "line": 142
     },
     {
       "package": "client/peer",
@@ -14085,13 +14085,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/semaphore_test.go",
       "line": 127
-    },
-    {
-      "package": "client/peer",
-      "identifier": "TestSemaphoreGrantedAndClear",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "client/peer/transport_test.go",
-      "line": 68
     },
     {
       "package": "client/peer",
@@ -26751,6 +26744,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "PeerLimits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 426
+    },
+    {
+      "package": "controller/client",
       "identifier": "PeerUnreachableError",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
@@ -27630,6 +27630,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/structure_internal_test.go",
       "line": 592
+    },
+    {
+      "package": "controller/client",
+      "identifier": "TestPathLimitsOfTheImage",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/capability_minima_internal_test.go",
+      "line": 18
     },
     {
       "package": "controller/client",

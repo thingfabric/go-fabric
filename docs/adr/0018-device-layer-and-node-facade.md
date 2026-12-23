@@ -323,7 +323,10 @@ state change. matter.js references are at `db91886c`.
   above.
 - **UniqueID.** 32 random characters (`BasicInformationServer.ts:161-169`)
   with the quality `FN` (`:157-159`; for the bridged server
-  `BridgedDeviceBasicInformationServer.ts:93-95`), unchanged.
+  `BridgedDeviceBasicInformationServer.ts:93-95`), unchanged. Since
+  2026-12-23 a host may state it (`BridgedDeviceBasicInformationServer.ts:39-43`
+  creates one only where there is none); without one it stays the hash of the
+  StableKey.
 
 `notes/parity/by_design.md` withdraws
 `BD-Matter-BridgedDevice-ConfigurationVersionAlwaysServed` and

@@ -318,6 +318,12 @@ func duplicateKey(entries []surfaceEntry) (string, bool) {
 	return "", false
 }
 
+// uniqueIDOf is the UniqueID the endpoint of entries serves, its own or
+// derived; its parts serve none.
+func (n *Node) uniqueIDOf(entries []surfaceEntry) string {
+	return entries[0].spec.UniqueID(n.persisted.salt)
+}
+
 // checkSurface refuses ep when it, or one of its parts, has a reserved
 // key ([ErrReservedKey]): [AggregatorSurfaceKey], or the stable key of the
 // node's own OTA provider endpoint, which the default snapshot would hold
@@ -334,7 +340,9 @@ func duplicateKey(entries []surfaceEntry) (string, bool) {
 // part key, or a key whose String is "" — is refused first with
 // [ErrNoStableKey]: the assembly refuses a Spec without a StableKey, so
 // such a tree would fail the node's start or every later reassembly
-// (review II, R5-err-5203). It returns ep's surface entries, which the
+// (review II, R5-err-5203). A stated UniqueID that is the OTA provider
+// endpoint's is refused with [endpoint.ErrUniqueIDShared], whether the node
+// serves the provider or not, as its key is. It returns ep's surface entries, which the
 // caller hands [Node.recordWithheld] once its set accepted ep's key.
 func (n *Node) checkSurface(ep Endpoint) ([]surfaceEntry, error) {
 	entries := surfaceEntries(ep)
@@ -364,6 +372,9 @@ func (n *Node) checkSurface(ep Endpoint) ([]surfaceEntry, error) {
 		if got := e.reporter.Surface().Policies; got != n.surfaceDigest {
 			return nil, fmt.Errorf("%w: endpoint %q (policies %x…, the node's %x…)", ErrPolicyMismatch, e.key, got[:4], n.surfaceDigest[:4])
 		}
+	}
+	if uid := n.uniqueIDOf(entries); uid == (&EndpointSpec{StableKey: otaProviderKey}).UniqueID(n.persisted.salt) {
+		return nil, fmt.Errorf("%w: %s and the node's OTA provider endpoint: %q", endpoint.ErrUniqueIDShared, entries[0].key, uid)
 	}
 	return entries, nil
 }

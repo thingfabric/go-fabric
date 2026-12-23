@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
@@ -150,14 +152,14 @@ func parityCases() []parityCase {
 			// "P, [Rev >= v5]"). Production code in MatterRead and
 			// The description's Attributes already serves uint32(1) for this attribute.
 			codeAttrIDs: []datatype.AttributeID{
-				bridgedBasicInfoAttrVendorName, bridgedBasicInfoAttrVendorID,
-				bridgedBasicInfoAttrProductName, bridgedBasicInfoAttrProductID,
+				bdbidef.AttrVendorName, bdbidef.AttrVendorId,
+				bdbidef.AttrProductName, bdbidef.AttrProductId,
 				bridgedBasicInfoAttrNodeLabel,
-				bridgedBasicInfoAttrHardwareVersion, bridgedBasicInfoAttrHardwareVersionStr,
-				bridgedBasicInfoAttrSoftwareVersion, bridgedBasicInfoAttrSoftwareVersionStr,
-				bridgedBasicInfoAttrManufacturingDate, bridgedBasicInfoAttrPartNumber,
-				bridgedBasicInfoAttrProductURL, bridgedBasicInfoAttrProductLabel,
-				bridgedBasicInfoAttrSerialNumber, bridgedBasicInfoAttrReachable,
+				bdbidef.AttrHardwareVersion, bdbidef.AttrHardwareVersionString,
+				bdbidef.AttrSoftwareVersion, bdbidef.AttrSoftwareVersionString,
+				bdbidef.AttrManufacturingDate, bdbidef.AttrPartNumber,
+				bdbidef.AttrProductUrl, bdbidef.AttrProductLabel,
+				bdbidef.AttrSerialNumber, bridgedBasicInfoAttrReachable,
 				bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion,
 			},
 		},

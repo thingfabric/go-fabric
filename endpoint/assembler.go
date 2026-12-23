@@ -65,8 +65,8 @@ type Config struct {
 	// A node passes its own (node.Config.Clock).
 	Clock clock.Clock
 	// UniqueIDSalt is mixed into the UniqueID of every bridged endpoint
-	// (BridgedDeviceBasicInformation). The zero value — the default and
-	// the only production setting — keeps each endpoint's UniqueID a
+	// whose host states none ([Spec.BridgedBasicInformation]). The zero value — the default and
+	// the only production setting — keeps each such UniqueID a
 	// stable function of its [Spec.StableKey]. A non-zero salt is a
 	// development aid: a fresh one per start makes a controller see new
 	// devices every time. Never set it in production: Apple Home and
@@ -263,13 +263,13 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		ProductID: a.cfg.ProductID,
 	}
 
-	run := &assemblyRun{seen: make(map[SourceKey]struct{}), gen: gen}
+	run := &assemblyRun{seen: make(map[SourceKey]struct{}), uniqueIDs: make(map[string]uniqueIDHolder), gen: gen}
 	for _, snap := range snapshots {
 		if snap.Scope == "" {
 			return nil, errors.New("endpoint: snapshot Scope is required")
 		}
 		for i := range snap.Endpoints {
-			eps, err := a.buildEndpointTree(ctx, run, snap.Scope, &snap.Endpoints[i], 1, false, nil)
+			eps, err := a.buildEndpointTree(ctx, run, snap.Scope, &snap.Endpoints[i], 1, false, nil, "")
 			if err != nil {
 				return nil, err
 			}
@@ -373,12 +373,17 @@ const deviceTypeAggregator = 0x000E
 //
 // instance is the parent's [Spec.Instance], which a part without one of
 // its own takes.
-func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, scope string, spec *Spec, parent datatype.EndpointNumber, part bool, instance any) ([]*Endpoint, error) {
+func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, scope string, spec *Spec, parent datatype.EndpointNumber, part bool, instance any, uniqueID string) ([]*Endpoint, error) {
 	if err := run.claimKey(spec.StableKey); err != nil {
 		return nil, err
 	}
 	if err := checkBridgedInfo(spec, part); err != nil {
 		return nil, err
+	}
+	if servesBridgedInfo(spec, part) {
+		if err := run.claimUniqueID(a.cfg.UniqueIDSalt, spec); err != nil {
+			return nil, err
+		}
 	}
 	if err := checkIdentifyType(spec); err != nil {
 		return nil, err
@@ -386,7 +391,10 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if spec.Instance != nil {
 		instance = spec.Instance
 	}
-	ep, err := a.buildEndpoint(ctx, run, scope, spec, instance, part)
+	if !part {
+		uniqueID = spec.UniqueID(a.cfg.UniqueIDSalt)
+	}
+	ep, err := a.buildEndpoint(ctx, run, scope, spec, instance, uniqueID, part)
 	if err != nil {
 		return nil, err
 	}
@@ -418,7 +426,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	ep.Part = part
 	out := []*Endpoint{ep}
 	for i := range spec.Parts {
-		children, err := a.buildEndpointTree(ctx, run, scope, &spec.Parts[i], ep.ID, true, instance)
+		children, err := a.buildEndpointTree(ctx, run, scope, &spec.Parts[i], ep.ID, true, instance, uniqueID)
 		if err != nil {
 			return nil, err
 		}
@@ -439,7 +447,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 // it resolves the persisted endpoint id for the spec's stable key and
 // binds the per-identity state that has to survive a reassembly — a new
 // one's trackers for a new instance ([Spec.Instance]).
-func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope string, spec *Spec, instance any, part bool) (*Endpoint, error) {
+func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope string, spec *Spec, instance any, uniqueID string, part bool) (*Endpoint, error) {
 	id, err := a.assignOrReuseID(ctx, scope, spec.StableKey, spec.DeviceType)
 	if err != nil {
 		return nil, err
@@ -471,7 +479,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		// endpoint's per-cluster version and Identify server survive
 		// reassembly.
 		gen:   run.gen,
-		state: a.restoredState(run, spec, instance, part), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
+		state: a.restoredState(run, spec, instance, uniqueID, part), //nolint:contextcheck // the restore may close a replaced Identify (setIdentifyType); Identify.Close bounds itself and takes no ctx by contract, as at the commit
 		// Bridged endpoints are children of the Aggregator (EP 1).
 		// Mirrors chip examples/bridge-app/linux/main.cpp:265-280
 		// AddDeviceEndpoint(..., parentEndpointId=1) and matter.js
@@ -491,12 +499,13 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 }
 
 // assemblyRun is what one [Assembler.Assemble] collects while it builds:
-// the keys its specs claimed, and the installs and restores of the
+// the keys and UniqueIDs its specs claimed, and the installs and restores of the
 // per-key state that wait for the topology's commit ([Topology.Commit]).
 type assemblyRun struct {
-	seen     map[SourceKey]struct{}
-	restores []func()
-	gen      uint64 // the assembly's number, stamped on its endpoints
+	seen      map[SourceKey]struct{}
+	uniqueIDs map[string]uniqueIDHolder
+	restores  []func()
+	gen       uint64 // the assembly's number, stamped on its endpoints
 }
 
 // claimKey holds the contract of [Spec.StableKey] — every spec of the
@@ -524,11 +533,7 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 // state is private until its install, which stays in the commit, so it is
 // restored here: the topology a bridge serves before it commits it
 // already carries the restored values (P10S-fsm-7101).
-func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, part bool) *endpointState {
-	st, install, first := a.states.stateFor(spec.StableKey, instance)
-	if install != nil {
-		run.restores = append(run.restores, install)
-	}
+func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, uniqueID string, part bool) *endpointState {
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
 	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
@@ -537,6 +542,10 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, pa
 		description.Reachable = reachable()
 	} else {
 		description.Reachable = true
+	}
+	st, install, first := a.states.stateFor(spec.StableKey, instance, uniqueID)
+	if install != nil {
+		run.restores = append(run.restores, install)
 	}
 	restore := func() {
 		// The IdentifyType the Spec states, from the commit on: a new

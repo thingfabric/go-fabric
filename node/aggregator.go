@@ -412,8 +412,10 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 // (endpoint/Endpoint.ts:755-770, the insertion :774, at effbe2151) — and
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
-// endpoint of any partition already serves ([ErrDuplicateKey]). It adds
-// to the default partition.
+// endpoint of any partition already serves ([ErrDuplicateKey]), or whose
+// UniqueID, stated or derived, one of them has ([endpoint.ErrUniqueIDShared]):
+// the device that comes later is refused, and the set does not take it. It
+// adds to the default partition.
 func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 	return a.Partition(Scope).Add(ctx, ep)
 }
@@ -480,7 +482,8 @@ func (a *Aggregator) Batch(ctx context.Context, fn func(b *Batch) error) error {
 }
 
 // Add adds ep to the partition; see [Aggregator.Add]. A key added to any
-// partition is refused ([ErrDuplicateKey]).
+// partition is refused ([ErrDuplicateKey]), and so is a UniqueID
+// ([endpoint.ErrUniqueIDShared]).
 func (p *Partition) Add(ctx context.Context, ep Endpoint) error {
 	return p.Batch(ctx, func(b *Batch) error { return b.Add(ep) })
 }
@@ -542,7 +545,9 @@ func (p *Partition) Endpoints() []Endpoint {
 //   - an Add of a key the set holds, or an Add or a Replace whose device —
 //     its own key or a part key — another endpoint serves: applied if no
 //     other endpoint serves any of its keys any more, refused with
-//     [ErrDuplicateKey] otherwise (decisions 580, 584);
+//     [ErrDuplicateKey] otherwise (decisions 580, 584). A UniqueID another
+//     endpoint has is judged as a key is, and refused with
+//     [endpoint.ErrUniqueIDShared];
 //   - a Forget of a part key another endpoint serves: applied if no other
 //     endpoint serves it any more, refused with [ErrUnknownKey] otherwise
 //     (decision 567).
@@ -1217,12 +1222,16 @@ func (b *Batch) isDone() bool {
 // holds: such a take is held to the end of the batch (decision 582). a.mu
 // is held.
 func (b *Batch) collidesLocked(entries []surfaceEntry, part *partition, i int) bool {
-	if _, ok := b.a.servedOfLocked(entries, part, i); ok {
+	if b.a.collisionLocked(entries, part, i) != nil {
 		return true
 	}
+	uid := b.a.n.uniqueIDOf(entries)
 	for _, t := range b.pending {
 		if t.kind == heldForget {
 			continue
+		}
+		if b.a.n.uniqueIDOf(t.entries) == uid {
+			return true
 		}
 		for i := range t.entries {
 			for j := range entries {
@@ -1329,8 +1338,8 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 		if p, _ := a.findLocked(t.key); p != nil {
 			return true, fmt.Errorf("%w: %s", ErrDuplicateKey, t.key)
 		}
-		if k, ok := a.servedOfLocked(entries, nil, -1); ok {
-			return true, fmt.Errorf("%w: %s", ErrDuplicateKey, k)
+		if err := a.collisionLocked(entries, nil, -1); err != nil {
+			return true, err
 		}
 		return false, b.addLocked(t.seq, t.origins, t.key, t.ep, entries, read)
 	case heldReplace:
@@ -1346,8 +1355,8 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 		if err != nil {
 			return false, err
 		}
-		if k, ok := a.servedOfLocked(entries, part, i); ok {
-			return true, fmt.Errorf("%w: %s", ErrDuplicateKey, k)
+		if err := a.collisionLocked(entries, part, i); err != nil {
+			return true, err
 		}
 		err = b.replaceLocked(t.seq, t.origins, part, i, t.key, t.ep, entries, read)
 		if err != nil && len(withheldKeys(entries)) > 0 {
@@ -1381,7 +1390,7 @@ func (b *Batch) addedLocked(key string, ep Endpoint) (int, bool) {
 
 // refuseLateCollisionsLocked judges every Add and Replace the batch
 // applied once more, its device as it is at the end of fn: a part added
-// to it during fn whose key — or its own key — another endpoint serves
+// to it during fn whose key — or its own key, or its UniqueID — another endpoint serves
 // would make the batch's reassembly, and every later one, assemble two
 // Specs under one key (decision 580), and so would a tree that came to
 // hold one key twice itself (R4-api-4790, decision 617). Such a take is
@@ -1411,14 +1420,14 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 		}
 		judged[t.key] = true
 		entries := surfaceEntries(t.ep)
-		k, ok := duplicateKey(entries)
-		if !ok {
-			k, ok = a.servedOfLocked(entries, part, i)
+		err := a.collisionLocked(entries, part, i)
+		if k, twice := duplicateKey(entries); twice {
+			err = fmt.Errorf("%w: %s", ErrDuplicateKey, k)
 		}
-		if !ok {
+		if err == nil {
 			continue
 		}
-		errs = append(errs, b.calls.add(t.origins, false, fmt.Errorf("%w: %s", ErrDuplicateKey, k)))
+		errs = append(errs, b.calls.add(t.origins, false, err))
 		if d := a.detach[t.key]; d != nil {
 			b.detach = append(b.detach, d)
 		}
@@ -1490,19 +1499,33 @@ func (a *Aggregator) servesLocked(key string) bool {
 	return a.servesExceptAtLocked(key, nil, -1)
 }
 
-// servedOfLocked returns the first key of entries — an endpoint and its
-// parts — that an endpoint of the set serves, itself or as a part, with
-// the endpoint at i of part and its parts left out (part nil: none). A
-// set that took such an endpoint would assemble two Specs under one key,
-// and that assembly and every later one would fail until the endpoint
-// went (decision 580). a.mu is held.
-func (a *Aggregator) servedOfLocked(entries []surfaceEntry, part *partition, i int) (string, bool) {
+// collisionLocked is the refusal of the endpoint of entries beside the set,
+// with the endpoint at i of part and its parts left out (part nil: none);
+// nil when the set may take it. A set that took it would assemble two Specs
+// under one key — its own or a part's ([ErrDuplicateKey]) — or two bridged
+// endpoints of one UniqueID, stated or derived
+// ([endpoint.ErrUniqueIDShared]), and that assembly and every later one would
+// fail until the endpoint went (decision 580). a.mu is held.
+func (a *Aggregator) collisionLocked(entries []surfaceEntry, part *partition, i int) error {
 	for e := range entries {
 		if a.servesExceptAtLocked(entries[e].key, part, i) {
-			return entries[e].key, true
+			return fmt.Errorf("%w: %s", ErrDuplicateKey, entries[e].key)
 		}
 	}
-	return "", false
+	if uid := a.n.uniqueIDOf(entries); a.uniqueIDExceptAtLocked(uid, part, i) {
+		return fmt.Errorf("%w: %s has another endpoint's: %q", endpoint.ErrUniqueIDShared, entries[0].key, uid)
+	}
+	return nil
+}
+
+// uniqueIDExceptAtLocked reports whether an endpoint of the set other than
+// the one at i of part serves uid: the index answers for the endpoints it
+// holds, a live one's Spec is read. a.mu is held.
+func (a *Aggregator) uniqueIDExceptAtLocked(uid string, part *partition, i int) bool {
+	x := a.indexLocked()
+	return x.hasUniqueIDExceptAt(uid, part, i) || a.liveExceptAtLocked(x, part, i, func(served []surfaceEntry) bool {
+		return a.n.uniqueIDOf(served) == uid
+	})
 }
 
 // servesExceptAtLocked is servesLocked with the endpoint at i of part
@@ -1513,9 +1536,15 @@ func (a *Aggregator) servedOfLocked(entries []surfaceEntry, part *partition, i i
 // it holds ([setIndex]); a live one's Spec is read. a.mu is held.
 func (a *Aggregator) servesExceptAtLocked(key string, part *partition, i int) bool {
 	x := a.indexLocked()
-	if x.servesExceptAt(key, part, i) {
-		return true
-	}
+	return x.servesExceptAt(key, part, i) || a.liveExceptAtLocked(x, part, i, func(served []surfaceEntry) bool {
+		return slices.ContainsFunc(served, func(e surfaceEntry) bool { return e.key == key })
+	})
+}
+
+// liveExceptAtLocked reports whether holds is true of a live endpoint of the
+// set ([setIndex]) other than the one at i of part, whose Spec is read for
+// it. a.mu is held.
+func (a *Aggregator) liveExceptAtLocked(x *setIndex, part *partition, i int, holds func(served []surfaceEntry) bool) bool {
 	if x.live == 0 {
 		return false
 	}
@@ -1525,11 +1554,8 @@ func (a *Aggregator) servesExceptAtLocked(key string, part *partition, i int) bo
 			if (p == part && j == i) || !slots[j].live {
 				continue
 			}
-			served := surfaceEntries(ep)
-			for s := range served {
-				if served[s].key == key {
-					return true
-				}
+			if holds(surfaceEntries(ep)) {
+				return true
 			}
 		}
 	}

@@ -12,4 +12,4 @@ package schema
 // The TestMatterSchemaSnapshotHashMatchesEmbedded test recomputes the
 // hash at test time and fails when they diverge — catching hand-edits
 // to generated constants that did not go through the generator.
-const SchemaSnapshotSHA256 = "028ad0c771e0cc5750a4f65816b911a9c691637f7b17cc9e5b4ef218c01219f2"
+const SchemaSnapshotSHA256 = "fee6ddb4f48493868d4ac8b7645e757004a3b523bd8094273b2beda1ca959604"
