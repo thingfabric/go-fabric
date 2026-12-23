@@ -241,8 +241,8 @@ func TestParityMatterJS_CasePairing_DestinationID_Deterministic(t *testing.T) {
 // off-curve ephemeral public key in Sigma1 returns ErrInvalidPoint. Pins
 // the eph-key validation path in the responder.
 //
-// Source-Origin: derived invariant from the eph-key validation path in
-// matter.js packages/protocol/src/session/case/CaseServer.ts onSigma1.
+// Source-Origin: derived invariant; matter.js uses the peer's key in
+// packages/protocol/src/session/case/CaseServer.ts:231-251 (#generateSigma2).
 func TestParityMatterJS_CasePairing_Sigma1_BadEphPoint(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -289,9 +289,6 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 // concurrent ProcessSigma1 calls with identical bytes return the same Sigma2.
 // Apple iOS sends Sigma1 as multicast on every interface; the responder must
 // cache the first-computed Sigma2 and replay it byte-for-byte on duplicates.
-//
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:onSigma1
-// (idempotent cached Sigma2 reply on duplicate Sigma1).
 func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -336,9 +333,6 @@ func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 // Sigma3 (Apple MRP retransmit) is accepted after the session is finished:
 // the first step returns the session, the duplicate
 // sigma.ErrSigma3Retransmitted and none.
-//
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:onSigma3
-// (idempotent Sigma3 re-ack on duplicate).
 func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)

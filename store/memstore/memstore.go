@@ -181,8 +181,8 @@ func (s *Store) hasFabric(fabricIndex datatype.FabricIndex) bool {
 
 // AddFabric implements [store.Fabrics]. A record without an index takes
 // the next free index from the counter, which then moves past it, wrapping
-// after 254 and skipping occupied and held indexes (store/fabric.go AddFabric,
-// matter.js FabricManager.ts:203-214 at effbe2151).
+// after 254 and skipping occupied and held indexes (store/fabric.go AddFabric;
+// matter.js allocateFabricIndex, FabricManager.ts:203-214 at effbe2151).
 func (s *Store) AddFabric(_ context.Context, rec store.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	switch rec.Pending {
 	case store.FabricCommitted, store.FabricPendingAdd:

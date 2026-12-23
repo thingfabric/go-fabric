@@ -158,7 +158,7 @@ func (w *Watcher) Check() []string {
 
 	snap := w.snapshot()
 	if snap == nil {
-		// Not listed is not gone: keep what is known (Network.ts:174-177).
+		// Not listed is not gone: keep what is known (Network.ts:174-186).
 		return nil
 	}
 

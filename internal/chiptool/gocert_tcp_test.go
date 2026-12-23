@@ -414,7 +414,7 @@ func caseSC85() goCertCase {
 	)
 }
 
-// The bounds of readEverything (TC-SC-8.6.test.ts:30-31).
+// The bounds readEverything checks: TC-SC-8.6.test.ts:30-31.
 const (
 	tcpMinAttributes = 100
 	tcpMinClusters   = 10

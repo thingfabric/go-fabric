@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -213,7 +214,74 @@ func f() {
 			t.Errorf("%s:\n got  %s\n want %s", class, strings.Join(got, "\n      "), strings.Join(want, "\n      "))
 		}
 	}
+
+	// The gate at the pins alone: what is at another commit is not judged,
+	// and a chip sha the clone lacks is taken for one.
+	put("other.go", strings.NewReplacer(".TS", ts, ".CPP", cpp).Replace(`package x
+
+// Mirrors chip src/Setup.CPP:3 (ComputeW0) at abcdef0.
+
+// The halt of stop() (Server.TS:6-7 at `+old[:9]+`).
+`))
+	src.pinsOnly = true
+	if err := writeConstructs(root, src, out); err != nil {
+		t.Fatal(err)
+	}
+	findings := readConstructs(t, filepath.Join(out, constructsFile)).Findings
+	got := make([]string, 0, len(findings))
+	for _, f := range findings {
+		got = append(got, fmt.Sprintf("%s %s:%d", f.Class, f.File, f.Line))
+	}
+	want := []string{
+		classEmpty + " code.go:9", classMixed + " code.go:17", classElsewhere + " code.go:5", classElsewhere + " code.go:7",
+		classElsewhere + " port_test.go:11", classNowhere + " code.go:13",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("at the pins:\n got  %s\n want %s", strings.Join(got, "\n      "), strings.Join(want, "\n      "))
+	}
 	if !strings.Contains(log.String(), classNothing) {
 		t.Errorf("the summary does not count the citations that name nothing:\n%s", log.String())
+	}
+}
+
+// The ratchets of the construct check. The findings are held at none: a new
+// one is opened at the commit it is cited at, and the lines or the name
+// corrected, or the sentence. The citations that name no construct are held
+// at their count, exactly in both directions: a new citation names what its
+// lines show, and one that gains a name lowers the count in the same commit.
+const (
+	citecheckConstructRatchet    = 0
+	citecheckNamesNothingInCode  = 5715
+	citecheckNamesNothingInTests = 3518
+	citecheckNamesNothingInDocs  = 848
+)
+
+func readConstructs(t *testing.T, name string) constructArtefact {
+	t.Helper()
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatalf("read the committed %s: %v (regenerate with make cite-report)", name, err)
+	}
+	var a constructArtefact
+	if err := json.Unmarshal(data, &a); err != nil {
+		t.Fatalf("%s does not parse: %v", name, err)
+	}
+	return a
+}
+
+func TestCitecheckConstructsOnRatchet(t *testing.T) {
+	for _, name := range []string{constructsFile, constructsEarlierFile} {
+		if a := readConstructs(t, name); len(a.Findings) != citecheckConstructRatchet {
+			for _, f := range a.Findings {
+				t.Errorf("%s:%d: %s: %s, %s; it stands at %s", f.File, f.Line, f.Class, f.Citation, f.Construct, f.Right)
+			}
+			t.Errorf("%s lists %d citations whose lines do not show what the sentence names, the ratchet is %d", name, len(a.Findings), citecheckConstructRatchet)
+		}
+	}
+	nothing := readConstructs(t, constructsFile).NamesNothing
+	for area, want := range map[string]int{"code": citecheckNamesNothingInCode, "test": citecheckNamesNothingInTests, "docs": citecheckNamesNothingInDocs} {
+		if nothing[area] != want {
+			t.Errorf("%s: %d citations name no construct, the ratchet is %d: a new citation names the function, type, test or line it cites beside its lines; a drop lowers the ratchet in the same commit", area, nothing[area], want)
+		}
 	}
 }

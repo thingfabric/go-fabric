@@ -32,7 +32,7 @@ func bound(d *time.Duration) peer.Setting[time.Duration] {
 	return Interval(*d)
 }
 
-// TestIntervalBounds is the table of PhysicalDeviceProperties.ts:64-164.
+// TestIntervalBounds is the table of PhysicalDeviceProperties.ts:77-177.
 func TestIntervalBounds(t *testing.T) {
 	t.Parallel()
 	thread := Properties{SupportsThread: true}

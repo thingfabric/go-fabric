@@ -609,7 +609,8 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	}
 	// The operational key is rotated on every start, as matter.js's
 	// controller does for the fabric it keeps itself (FabricAuthority
-	// defaultFabric with rotateNoc, packages/matter.js/src/MatterController.ts:402-415
+	// defaultFabric, whose second argument is "rotate the NOC key",
+	// packages/matter.js/src/MatterController.ts:402-415
 	// at effbe2151).
 	if c.fabric, err = commissioner.NewFabricAuthority(c.authority, log).DefaultFabric(ctx, fcfg, true); err != nil {
 		return nil, err

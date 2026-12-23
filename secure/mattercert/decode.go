@@ -138,7 +138,7 @@ func (c *Certificate) PublicKeyECDSA() (*ecdsa.PublicKey, error) {
 // buffer is retained on Certificate.Raw for downstream signature
 // verification — callers must not mutate it after Decode returns.
 func Decode(raw []byte) (*Certificate, error) {
-	// Mirrors matter.js packages/protocol/src/certificate/kinds/OperationalBase.ts:19-28
+	// Mirrors matter.js packages/protocol/src/certificate/kinds/OperationalBase.ts:25-31
 	// (assertTlvSize, called first by Noc/Rcac/Icac/Vvsc.fromTlv): §6.1.3
 	// caps a Matter-TLV operational certificate at 400 bytes.
 	if len(raw) > MaxOperationalCertTLVBytes {

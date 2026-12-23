@@ -4,7 +4,7 @@
 package ca_test
 
 // A port of matter.js packages/protocol/test/certificate/CertificateAuthorityTest.ts at
-// 862ad75f, its lines here at effbe2151: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
+// effbe2151: the 2- and 3-tier CA, its stored configuration, certificate ids, SKIs and CATs.
 //
 // matter.js's CertificateAuthority takes a StorageContext, a Configuration
 // object or nothing; the Go CA takes a ca.Store, so "storage" and "an

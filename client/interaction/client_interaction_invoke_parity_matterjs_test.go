@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/ClientInteractionInvokeTest.ts at
-// 862ad75f: the controller's single-command invoke on the wire (no
+// effbe2151: the controller's single-command invoke on the wire (no
 // commandRef, abort before and during the exchange, suppressResponse, no
 // DelayReportData, a response without InteractionModelRevision) and the
 // origin of its error statuses.
@@ -29,7 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The OnOff commands of ClientInteractionInvokeTest.ts:46-48.
+// The OnOff commands of ClientInteractionInvokeTest.ts:52-54.
 const (
 	ciOnOffCluster = 0x6
 	ciOn           = 1
@@ -126,7 +126,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 	t.Run("stops a batch's own exchange once every command in it has been abandoned", func(t *testing.T) {
 		t.Parallel()
 		// The exchange the request went out on is what keeps
-		// retransmitting (ClientInteractionInvokeTest.ts:487-488): once
+		// retransmitting (ClientInteractionInvokeTest.ts:527-528): once
 		// the command is abandoned it sends nothing more.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

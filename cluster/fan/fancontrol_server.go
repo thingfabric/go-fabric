@@ -565,7 +565,7 @@ func sameFanState(a, b fandef.State) bool {
 // stepValue moves current one unit along [lowest, ceiling]. An Increase from
 // below lowest (0 without LowestOff) lands on lowest, the first speed above
 // Off, as connectedhomeip's fan delegate steps 0 to 1 whatever LowestOff is
-// (LoggingFanDelegate.cpp:116-125 at 043d5633; TC_FAN_3_5_provisional.py:973
+// (LoggingFanDelegate.cpp:116-133 at 043d5633; TC_FAN_3_5_provisional.py:973
 // expects it).
 func stepValue(current uint8, req fandef.StepRequest, ceiling uint8) uint8 {
 	lowest := uint8(1)

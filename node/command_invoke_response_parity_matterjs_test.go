@@ -532,7 +532,7 @@ func (r rawElement) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // TestCommandInvokeResponseDispatchEndpointsParity ports the describe group
 // "reports the endpoints it dispatches to before any command runs"
-// (CommandInvokeResponseTest.ts:667-790). matter.js reads the set its
+// (CommandInvokeResponseTest.ts:669-825). matter.js reads the set its
 // beforeDispatch hook receives; on the wire the set is what an
 // InvokeRequest's DelayReportData defers, so each case invokes with a
 // 1 s deferral and asserts which subscription's next report is held

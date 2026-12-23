@@ -25,7 +25,7 @@ import (
 // whichever of AttachRootClusters and AttachCommissioningWindow ran first,
 // so the next OpenCommissioningWindow is not answered BUSY. matter.js
 // DeviceCommissioner ends commissioning on failsafeContext.commissioned
-// (DeviceCommissioner.ts:160); TC-CADMIN-1.3 step 9 opens a window right
+// (DeviceCommissioner.ts:164); TC-CADMIN-1.3 step 9 opens a window right
 // after a commissioning through one.
 func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 	t.Parallel()

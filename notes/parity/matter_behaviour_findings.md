@@ -65,7 +65,7 @@ write, per the contract.
 ## Tier 2 — MEDIUM
 
 **Core clusters**
-- SetRegulatoryConfig ignores CountryCode (Location stays "XX"). `cluster/core/general_commissioning.go:629` vs `GeneralCommissioningServer.ts:210`. **Still open (2026-10-13):** deferred by batch 1 with its reason (Apple Home sent RemoveFabric after a non-empty Location); `bridge/fields_definition.go` (`decodeSetRegulatoryConfigRequest`) reads the field as octets while a UTF-8 string lands in `el.String`, so CountryCode is always empty, and `general_commissioning.go` (`handleSetRegulatoryConfig`) checks only the length. Fix package: decode the string, store it as Location, and verify against Apple Home in concept v2 phase 5 before it ships. **Review II, phase 6a (decision 127):** still true — owner decision pending (the revert's reason is Apple Home, outside matter.js); `bridge/fields_definition.go` still reads `el.Octets` for the UTF-8 field, and `handleSetRegulatoryConfig` is `cluster/core/general_commissioning.go:1133-1173` at `1a0d8ba9` (R2-P6-doc-1019). The matter.js lines of the row were not re-read at the pin (unverified).
+- SetRegulatoryConfig ignores CountryCode (Location stays "XX"). `cluster/core/general_commissioning.go:629` vs `GeneralCommissioningServer.ts:140-217`. **Still open (2026-10-13):** deferred by batch 1 with its reason (Apple Home sent RemoveFabric after a non-empty Location); `bridge/fields_definition.go` (`decodeSetRegulatoryConfigRequest`) reads the field as octets while a UTF-8 string lands in `el.String`, so CountryCode is always empty, and `general_commissioning.go` (`handleSetRegulatoryConfig`) checks only the length. Fix package: decode the string, store it as Location, and verify against Apple Home in concept v2 phase 5 before it ships. **Review II, phase 6a (decision 127):** still true — owner decision pending (the revert's reason is Apple Home, outside matter.js); `bridge/fields_definition.go` still reads `el.Octets` for the UTF-8 field, and `handleSetRegulatoryConfig` is `cluster/core/general_commissioning.go:1133-1173` at `1a0d8ba9` (R2-P6-doc-1019). The matter.js lines of the row were not re-read at the pin (unverified).
 
 ---
 
@@ -86,7 +86,7 @@ group sender in `groups/`. What remains:
 
 - **Field conformance does not hold the host's own values.** matter.js validates every commit, the host's included (`ValueValidator.ts:392-467`, `conformance.ts:19-60` at `862ad75f`). Since brief CT `spec.Instance.CheckConformance` holds a controller's write of a struct attribute on a generic server; the host's `Initial`/`Set` and the checks self-held servers call are not held, because the reference bridge's CHIP-mirrored tariff thresholds (both `O.b`) and DEM forecasts fail the check. Route: correct the samples (a chip-tool families run of SETRF and DEM decides what they publish), then hold the host path; brief CT report, question 1. (Triage 2026-10-29: wave H1, the device IM and write path.)
 - **A command response is held to field presence only.** matter.js validates the whole response payload (`ProtocolService.ts:725-740` at `862ad75f`; DoorLock switches the constraint off per response, `DoorLockServer.ts:704-707`); the Go server checks which fields a response carries, not their enum values or nested structs. Route: a response check of its own — the request check closed without it (review II, phase 4, owner decision 64), and matter.js's response relaxations (Groups' AddGroupResponse, ViewGroupResponse and RemoveGroupResponse, `GroupsServer.ts:43-49` at `db021da0`) are not in the relaxation table. (Triage 2026-10-29: wave H1, the device IM and write path.)
-- **Groupcast's membership quota does not follow a raised `MaxGroupsPerFabric`.** At `db021da0` matter.js states `MaxMembershipCount` as a constant, `override maxMembershipCount = 44;` (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:947`; the comment `:944` "Set to 2 * GKM.maxGroupsPerFabric (44)"; `GroupKeyManagementServer.ts:614` `maxGroupsPerFabric = 22`) — no derivation (review II, phase 6a, R2-P6-doc-1707: the row's "derives … from `maxGroupsPerFabric × 2`" was wrong for this pin). What remains is the module's own coherence with a raised limit. The module's `groupcastMaxMembershipCount = 44` is a constant (`cluster/core/groupcast.go:52`); since brief CC a host can set `node.Config.Limits.MaxGroupsPerFabric` above 22 and is then still held to Groupcast's quota of 22. Route: derive the Groupcast constants from the configured group limit when the Groupcast server is composed (the wave that next touches `groups/`; M5). (Triage 2026-10-29: wave H1, the device IM and write path.)
+- **Groupcast's membership quota does not follow a raised `MaxGroupsPerFabric`.** At `db021da0` matter.js states `MaxMembershipCount` as a constant, `override maxMembershipCount = 44;` (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:958`; the comment `:955` "Set to 2 * GKM.maxGroupsPerFabric (44)"; `GroupKeyManagementServer.ts:789` `maxGroupsPerFabric = 22`) — no derivation (review II, phase 6a, R2-P6-doc-1707: the row's "derives … from `maxGroupsPerFabric × 2`" was wrong for this pin). What remains is the module's own coherence with a raised limit. The module's `groupcastMaxMembershipCount = 44` is a constant (`cluster/core/groupcast.go:52`); since brief CC a host can set `node.Config.Limits.MaxGroupsPerFabric` above 22 and is then still held to Groupcast's quota of 22. Route: derive the Groupcast constants from the configured group limit when the Groupcast server is composed (the wave that next touches `groups/`; M5). (Triage 2026-10-29: wave H1, the device IM and write path.)
 - **Groupcast has not met a real controller.** The evidence is the in-process
   end-to-end test (`bridge/groupcast_e2e_test.go`) and the wire fixtures
   matter.js produced (`bridge/testdata/groupcast-wire-fixtures.json`).
@@ -150,7 +150,7 @@ Device side:. (Triage 2026-10-29: wave C1, the controller remainder two.)
 - **An empty ICAC is dropped from the CASE signed data.**
   `secure/sigma/sigma.go:811-822` `signedDataBytes` omits tag 2 when the
   ICAC is empty; matter.js re-encodes the field as received
-  (`session/case/CaseServer.ts:294-299`, `TlvSignedData.encode` with
+  (`session/case/CaseServer.ts:302-307`, `TlvSignedData.encode` with
   `responderIcac`), so a peer that sends an empty ICAC (`300200`) signs a
   TBS this side does not rebuild. (Triage 2026-10-29: wave H2, commissioning and security (Fable).)
 - **The group sender keeps its node id after UpdateNOC.**
@@ -200,7 +200,7 @@ Device side:. (Triage 2026-10-29: wave H2, commissioning and security (Fable), o
   `im/write.go:292-298` appends an AttributeStatus of INVALID_ACTION for
   the path and goes on; matter.js and chip refuse the whole interaction
   with a StatusResponse of INVALID_ACTION
-  (`action/server/AttributeWriteResponse.ts:278-285`, `:305-312`; chip
+  (`action/server/AttributeWriteResponse.ts:285-292`, `:312-319`; chip
   `WriteHandler.cpp` `GetConcreteAttributePath` → `SuccessOrExit`). (Triage 2026-10-29: wave H1, the device IM and write path.)
 - **SetRegulatoryConfig's CountryCode never reaches Location.**
   `bridge/fields_definition.go` (`decodeSetRegulatoryConfigRequest`) drops the field on decode, a deliberate
@@ -238,7 +238,7 @@ Found by the phase-19 port (brief BR, 2026-10-20). Line numbers at
 
 - **The Groupcast server has no Listener-only configuration.** The module
   builds Groupcast with Listener, Sender and PerGroup
-  (`GroupcastServer.ts:81-83` as RootEndpoint installs it); a node without
+  (`GroupcastServer.ts:122-124` as RootEndpoint installs it); a node without
   the Sender feature (`ListenerOnlyRootEndpoint`) cannot be configured, so
   one `GroupcastServerTest.ts` loop case is `missing`. (Triage 2026-10-29: wave H3, node options and the embedding layer.)
 - **The concentration servers serve NumericMeasurement only.** Every
@@ -263,7 +263,7 @@ Found by the phase-18d Binding port (brief BQ, PR #189, 2026-10-20).
 Line numbers at `862ad75f`. (Triage 2026-10-29: wave H3, node options and the embedding layer.)
 
 - **A group write leaves no log line.** matter.js logs every write at
-  info (`ClientInteraction.ts:317`); `groups.Sender.Write` logs nothing,
+  info (`ClientInteraction.ts:335`); `groups.Sender.Write` logs nothing,
   where `Invoke` does since BQ (`matter.groups.invoke`). No case asks for
   it. (Milestone 3, phase 19, with the next `groups/` fix.)
 
@@ -295,8 +295,8 @@ Line numbers at `862ad75f`. (Triage 2026-10-29: wave H3, node options and the em
   `writeAtomicAttribute`); the dispatcher then treats it as a stored
   write, bumps the Thermostat's DataVersion and announces Presets, though
   the stored presets did not change. In matter.js the setter hands the
-  value to the `AtomicWriteHandler` (`ThermostatServer.ts:1702-1716`,
-  `AtomicWriteHandler.ts:243-266`) and the write's transaction has nothing
+  value to the `AtomicWriteHandler` (`ThermostatServer.ts:3197-3211`,
+  `AtomicWriteHandler.ts:251-274`) and the write's transaction has nothing
   to commit, so neither the version nor a report moves until CommitWrite.
   Fix: a cluster server's write reports "staged, not stored" and the
   dispatcher skips the bump. (Triage 2026-10-29: wave H1, the device IM and write path.)
@@ -336,7 +336,7 @@ Found by the phase-31 port of `packages/node/test` (brief phase 31,
 - **No flushing close of a subscription.** `Manager.Close` drops the
   queued changes; matter.js's close of a subscription sends a report queued
   behind the one in flight first, despite a deferral
-  (ServerSubscriptionTest.ts:1123-1195 and :499-555 stay missing). **Review II, phase 6a (decision 127, at `16a8f6e5`):** narrowed — the flush exists for a leaving fabric and a session rollover (`Manager.FlushFabric`, `FlushSession`, `im/subscription/manager.go`). What remains: the two `ServerSubscriptionTest.ts` cases the row names; `script/testparity/register.json` holds one `partial` entry for the whole file, so the two could not be told apart (not performable from the register as it is). How the flush differs is R2-P6-par-0702.
+  (ServerSubscriptionTest.ts:1183-1255 and :559-615 stay missing). **Review II, phase 6a (decision 127, at `16a8f6e5`):** narrowed — the flush exists for a leaving fabric and a session rollover (`Manager.FlushFabric`, `FlushSession`, `im/subscription/manager.go`). What remains: the two `ServerSubscriptionTest.ts` cases the row names; `script/testparity/register.json` holds one `partial` entry for the whole file, so the two could not be told apart (not performable from the register as it is). How the flush differs is R2-P6-par-0702.
 
 ## Application cluster servers — open items. (Triage 2026-10-29: wave H1, the device IM and write path.)
 

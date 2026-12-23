@@ -152,7 +152,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 // (IPv6 temporary-address rotation, interface switch) keeps sending
 // authenticated traffic from the new address; matter.js adopts it —
 // "the new message wins" (packages/protocol/src/protocol/
-// ExchangeManager.ts:425-431) — and routes subscription reports through
+// ExchangeManager.ts:474-480) — and routes subscription reports through
 // the session's current channel (ServerSubscription.ts:823).
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()

@@ -4,7 +4,7 @@
 package btp
 
 // A port of matter.js packages/protocol/test/ble/BtpSessionHandlerTest.ts
-// at 0ceb202d, case by case and in its order. MockTime is fakeClock; a
+// at effbe2151, case by case and in its order. MockTime is fakeClock; a
 // matter.js write callback that stays pending is a Go write that blocks on
 // a channel, with the call that issued it on its own goroutine.
 
@@ -510,7 +510,7 @@ func TestBtpSessionReservesLastWindowSlot(t *testing.T) {
 	_ = c.Close()
 }
 
-// continuing is the "continuing" builder of BtpSessionHandlerTest.ts:866-878.
+// continuing is the "continuing" builder of BtpSessionHandlerTest.ts:866-881.
 func continuing(t *testing.T, seq uint8) []byte {
 	t.Helper()
 	p := Packet{Header: Header{IsContinuingSegment: seq != 0, IsBeginningSegment: seq == 0}, Payload: Payload{SequenceNumber: seq, SegmentPayload: unhex(t, "0102")}}

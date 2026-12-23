@@ -324,7 +324,7 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // failed update — its data is owed again, and the subscription ends after
 // the third (ServerSubscription.ts:569-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
-// :794-799), so every session of the subscriber stays and no CloseSession
+// :799-804), so every session of the subscriber stays and no CloseSession
 // is sent.
 func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 	t.Parallel()

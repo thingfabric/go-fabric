@@ -42,7 +42,7 @@ func newUnsecuredOn(t *testing.T, m *Manager, r route.Route) (*Session, *peer) {
 // TestExchangeIDsAreConsecutiveAndIndexedApart: initiated exchanges take
 // consecutive ids, and a message with the id of one of ours that the peer
 // marks as initiator is not routed to it (it is a different exchange,
-// ExchangeManager.ts:147, :333-335) but acknowledged as unsolicited.
+// ExchangeManager.ts:171, :397-399) but acknowledged as unsolicited.
 func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -734,7 +734,7 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 
 // TestSessionIDAllocation: ids cycle from a cursor, skip ids in use, and
 // when all are taken the least recently used session is closed and its
-// id reused (SessionManager.ts:504-557).
+// id reused (SessionManager.ts:599-652).
 func TestSessionIDAllocation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

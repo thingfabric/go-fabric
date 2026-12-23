@@ -217,8 +217,8 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 // kMaxSpeakerLevel, kMaxMicrophoneLevel).
 const maxAudioLevel = uint8(254)
 
-// chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:
-// 446-484 for the InitArguments, :401-427 for the DefaultAttributeValues)
+// chipDefaults are chip's starting values (CameraAVStreamManagementCluster.h:429-494,
+// InitArguments, and :401-427, DefaultAttributeValues)
 // of the attributes whose definition names no default; a definition's default
 // (matter.js's model) stands where it names one.
 func chipDefaults() map[datatype.AttributeID]any {

@@ -350,7 +350,7 @@ func TestCommissioningAttemptLimitParity(t *testing.T) {
 				t.Fatalf("ArmFailSafe(60) = %d", code)
 			}
 			// node.Node's stop: the server closes, then the fail-safe
-			// expires (DeviceCommissioner.ts:361-374 closes the window first).
+			// expires (DeviceCommissioner.ts:361-375 closes the window first).
 			if err := r.fs.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}

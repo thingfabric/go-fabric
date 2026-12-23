@@ -4,7 +4,7 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/action/client/InputChunkTest.ts at
-// 862ad75f: the controller's parsing of report chunks (path order, tag
+// effbe2151: the controller's parsing of report chunks (path order, tag
 // compression, chunked-array tails, events).
 //
 // matter.js InputChunk yields one chunk per value or status in wire order;

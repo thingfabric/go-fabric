@@ -455,7 +455,7 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoSt
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
 // asserts. When one fabric adds or removes, the others' capacity moves
-// (ScenesManagementServer.ts:1031-1041 #updateRemainingCapacities), which [ScenesState.update]
+// (ScenesManagementServer.ts:1035-1042 #updateRemainingCapacities), which [ScenesState.update]
 // reports. count is the fabric's own scene count.
 func (st *ScenesState) remainingCapacity(count int) int {
 	return max(min(st.fabricCapacity()-count, int(st.tableSize)-len(st.table)), 0)

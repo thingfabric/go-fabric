@@ -19,7 +19,7 @@ import (
 // TestAddressOverrideAndSetRoute: an exchange with an address override
 // sends — first transmission and retransmissions — to the override while
 // the session and its other exchanges keep the session's address
-// (MessageExchange.ts:297, :771, :953); SetRoute moves every later send
+// (MessageExchange.ts:297, :771, :1027); SetRoute moves every later send
 // (PeerAddressMonitor.ts:243).
 func TestAddressOverrideAndSetRoute(t *testing.T) {
 	t.Parallel()

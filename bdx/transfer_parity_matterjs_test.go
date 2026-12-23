@@ -3,7 +3,7 @@
 
 package bdx_test
 
-// A port of matter.js packages/protocol/test/bdx/BdxTest.ts at db91886c:
+// A port of matter.js packages/protocol/test/bdx/BdxTest.ts at effbe2151:
 // whole transfers between an initiator (Send / Receive, matter.js
 // BdxClient.asSender / asReceiver) and a [bdx.Responder] serving the "ota"
 // scope (BdxProtocol.onNewExchange), every message both sides sent

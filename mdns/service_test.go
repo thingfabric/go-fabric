@@ -303,7 +303,7 @@ func TestBuildOperationalService_TXTContainsSIISAISAT(t *testing.T) {
 		}
 	}
 	if got := keys["SAT"]; got != "4000" {
-		t.Errorf("SAT default = %q, want \"4000\" (matter.js SessionIntervals.ts:29)", got)
+		t.Errorf("SAT default = %q, want \"4000\" (matter.js SessionIntervals.ts:48)", got)
 	}
 }
 

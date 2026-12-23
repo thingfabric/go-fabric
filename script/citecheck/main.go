@@ -176,7 +176,11 @@
 // test title, a quoted line — in an outline of the cited file at the commit
 // the citation is of (outline.go), and writes one list per class of finding
 // to dir. -sample <n> -seed <s> adds as many rows of each class with the
-// lines they cite, for a reader to judge. It holds no ratchet.
+// lines they cite, for a reader to judge. The same judgement runs with the
+// check: constructs.json has the findings at the commits followed and how many
+// citations name no construct, constructs-earlier.json (-earlier) those at
+// every commit (constructgate.go); ratchets hold the findings at none, and
+// the count.
 //
 //	go run ./script/citecheck -chip ../connectedhomeip -constructs <dir> [-sample 60 -seed 1]
 package main
@@ -274,6 +278,17 @@ func main() {
 	code, err := run(*root, dir, serverDir, *chip, filepath.Join(*root, *out), *fixFile)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "citecheck:", err)
+	}
+	if *chip != "" && code != 2 {
+		from := sources{matter: dir, server: serverDir, chip: *chip, serverPin: serverPin, before: earlier, pinsOnly: true}
+		err := writeConstructs(*root, from, filepath.Join(*root, *out))
+		if from.pinsOnly = false; err == nil && *compare {
+			err = writeConstructs(*root, from, filepath.Join(*root, *out))
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "citecheck:", err)
+			code = 2
+		}
 	}
 	if *compare && code != 2 {
 		if err := writeStale(*root, dir, *chip, filepath.Join(*root, *out), earlier); err != nil {

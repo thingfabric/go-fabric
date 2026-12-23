@@ -82,7 +82,7 @@ type Node struct {
 	// moved, and an observer may call the node.
 	states outbox.Queue
 	// props are the physical properties, nil until computed after a change;
-	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:100-133).
+	// frozen while the node is stopped (ClientNodePhysicalProperties.ts:99-133).
 	props  *Properties
 	frozen bool
 	// closing: Close began; events are dropped.

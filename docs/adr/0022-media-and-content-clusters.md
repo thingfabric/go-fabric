@@ -76,7 +76,7 @@ read at the pin (`0ceb202d`, 2026-10-14) measured:
    conditions are stated by the host as the root's are.
 3. **The reference daemon** exposes a player endpoint (a
    CastingVideoPlayer — chip's tv-app endpoint 1 is
-   `ma_casting_videoplayer`, `tv-app.matter:4384-4385`, and the families
+   `ma_casting_videoplayer`, `tv-app.matter:4417-4418`, and the families
    need ContentLauncher and ApplicationLauncher there, which
    BasicVideoPlayer lists neither of; the first draft said
    BasicVideoPlayer — with a simulated transport, channel list, inputs

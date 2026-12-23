@@ -119,7 +119,7 @@ func scTransitions(trs ...tdef.ScheduleTransitionStruct) func(*tdef.ScheduleStru
 }
 
 // schedulesConfig is schedule-helpers.ts:65-98 thermostatConfig on
-// SchedulesThermostatServer (:12-18: Heating, Cooling, AutoMode, Presets,
+// SchedulesThermostatServer (:14-20: Heating, Cooling, AutoMode, Presets,
 // MatterScheduleConfiguration): preset-helpers' thermostat (the occupied
 // setpoints, MinSetpointDeadBand 2.5 °C, five Occupied presets, none
 // stored) with numberOfSchedules schedules of one Auto type supporting

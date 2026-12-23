@@ -1146,7 +1146,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 //
 // WritePrivilege: GroupKeyMap (0x0000) requires Manage (4) per Matter §11.2.6.1 (access
 // "RW F VM"). Mirrors matter.js packages/model/src/standard/elements/
-// group-key-management.element.ts:28.
+// group-key-management.element.ts:27-33.
 //
 // InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
 // §11.2.7 (access "F A"). Mirrors matter.js

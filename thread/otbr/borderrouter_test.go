@@ -87,7 +87,7 @@ func TestBorderRouterReads(t *testing.T) {
 
 // SetActiveDataset onto a border router without a dataset: PUT, enable,
 // attach after the polls; uncommitted, the fail-safe's revert clears it
-// (GenericThreadBorderRouterDelegate.cpp:127-143, :191-212).
+// (GenericThreadBorderRouterDelegate.cpp:133-149, :201-222).
 func TestBorderRouterActivationAndRevert(t *testing.T) {
 	t.Parallel()
 	br, srv := newBR(t, otbrtest.Options{AttachPolls: 3})

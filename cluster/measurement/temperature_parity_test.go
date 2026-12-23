@@ -243,7 +243,8 @@ func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 // nullable attribute — the spec allows (and requires) null for transiently
 // unavailable sensors. chip encodes the null sentinel as a dedicated
 // TypeNull element (control 0x14) per §6.6.4; matter.js uses
-// TlvNullable.encodeInternal which emits the same single-byte 0x14.
+// encodeTlvInternal of its nullable schema (TlvNullable.ts:74-80), a Null
+// tag, the same single byte 0x14.
 //
 // This test locks the (nil, true) semantic contract at the cluster layer.
 // Wire-level encoding (0x14 control byte) is enforced by

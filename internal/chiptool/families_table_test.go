@@ -893,8 +893,8 @@ var chipFamilies = []family{
 	{name: "BOOL", deviceType: dtContactSensor},
 	{name: "BOOLCFG", deviceType: dtContactSensor},
 	// The concentration families, one case each (TC-<FAM>-2.1), all on
-	// the reference AirQualitySensor. CDOCONC is CarbonDioxide and
-	// CMOCONC CarbonMonoxide (connectedhomeip
+	// the reference AirQualitySensor. CDOCONC is Carbon Dioxide and
+	// CMOCONC Carbon Monoxide (connectedhomeip
 	// src/app/tests/suites/certification/Test_TC_CDOCONC_2_1.yaml:29,
 	// Test_TC_CMOCONC_2_1.yaml:22).
 	{name: "CDOCONC", deviceType: dtAirQualitySensor},

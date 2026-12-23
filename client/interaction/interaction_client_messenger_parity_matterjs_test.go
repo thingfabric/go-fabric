@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// at 862ad75f: the client messenger's read, subscribe and write
+// at effbe2151: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
 // trimming of DataVersionFilters is im's TestMessengerParity_*; the
 // abandonSubscription group and write chunking have no Go counterpart and
@@ -109,7 +109,7 @@ func TestInteractionClientMessengerRead(t *testing.T) {
 }
 
 // TestInteractionClientMessengerSubscribe ports "subscribes attributes"
-// (InteractionClientMessengerTest.ts:199-237): the request, the priming
+// (InteractionClientMessengerTest.ts:205-245): the request, the priming
 // report answered with Success, the subscribe response finalising it.
 func TestInteractionClientMessengerSubscribe(t *testing.T) {
 	t.Parallel()
@@ -223,7 +223,7 @@ func icmRefused(t *testing.T, s *scripted, done <-chan writeResult) {
 }
 
 // TestInteractionClientMessengerWrites ports the "writes" group
-// (InteractionClientMessengerTest.ts:532-802) for a write that fits one
+// (InteractionClientMessengerTest.ts:541-958) for a write that fits one
 // message and the writes refused before anything is sent; the chunking
 // cases are TestInteractionClientMessengerWriteChunking
 // (write_chunk_parity_matterjs_test.go).

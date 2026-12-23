@@ -65,7 +65,7 @@ func vaCompatible(r csdef.VideoStreamAllocateRequest) []vaProfile {
 	return out
 }
 
-// vaCamera is fixedProfileCamera (CameraVideoAllocateTest.ts:99-122,
+// vaCamera is fixedProfileCamera (CameraVideoAllocateTest.ts:112-127,
 // matterjs-server at 0bd06f2): profiles first (DynamicConstraintError), then
 // the one encoder and the free profiles (ResourceExhausted), the reference
 // app's order.

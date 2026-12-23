@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/groupcast/GroupcastServerTest.ts
-// at 862ad75f, its lines here at effbe2151: the cases that need a commissioned node, the multicast
+// at effbe2151: the cases that need a commissioned node, the multicast
 // model of the network, a second fabric or a restart on one store. The
 // cases on the server alone are in
 // cluster/core/groupcast_parity_matterjs_test.go.

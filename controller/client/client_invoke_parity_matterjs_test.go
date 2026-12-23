@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientInvokeTest.ts at
-// 862ad75f: the controller's invokes through a client node, on fabrictest
+// effbe2151: the controller's invokes through a client node, on fabrictest
 // (the Go device's MaxPathsPerInvoke is 10). The batcher's own cases —
 // its bypasses, per-request options, lanes per network, close and abort —
 // run on the scripted rig in client/interaction

@@ -4,7 +4,7 @@
 package core_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at
-// 862ad75f: replacing a fabric (UpdateNOC) keeps its group and access
+// effbe2151: replacing a fabric (UpdateNOC) keeps its group and access
 // control state, a restore keeps group changes made meanwhile, and a
 // replacement from another root is refused.
 //
@@ -42,8 +42,8 @@ const (
 	fabricManagerKeySetID = uint16(0x1a1)            // FabricManagerTest.ts:28
 )
 
-// fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:96-101)
-// with provisionGroup (:55-70): a commissioned fabric with key set 0x1a1,
+// fabricManagerReplaceable is replaceable() (FabricManagerTest.ts:171-176)
+// with provisionGroup (:55-69): a commissioned fabric with key set 0x1a1,
 // group 0x0101 mapped to it with endpoint 1 and the IanaAddr policy.
 type fabricManagerReplaceable struct {
 	fs       *fakeStore
@@ -65,7 +65,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 	r.oc = oc
 	_, r.rootPriv, r.idx = commissionTestFabric(ctx, t, r.oc)
 	r.fabCtx = contract.WithSubject(ctx, contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: r.idx, FabricFiltered: true})
-	epoch, err := hex.DecodeString("d0d1d2d3d4d5d6d7d8d9dadbdcdddedf") // FabricManagerTest.ts:36
+	epoch, err := hex.DecodeString("d0d1d2d3d4d5d6d7d8d9dadbdcdddedf") // FabricManagerTest.ts:59
 	if err != nil {
 		t.Fatal(err)
 	}

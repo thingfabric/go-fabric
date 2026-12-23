@@ -126,7 +126,7 @@ func TestParityMatterJS_FabricSceneInfoOfAnotherFabricWithoutSensitiveFields(t *
 
 // TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields:
 // CheckInNodeId, MonitoredSubject and ClientType are "S" and the entry
-// holds no Key (icd-management.element.ts:145-152,
+// holds no Key (icd-management.element.ts:143-156,
 // IcdManagementServer.ts:572-577), so another fabric's registration reads
 // as its FabricIndex alone — not as a registration of node 0.
 func TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields(t *testing.T) {

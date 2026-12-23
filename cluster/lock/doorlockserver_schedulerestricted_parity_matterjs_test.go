@@ -110,7 +110,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	// DoorLockServerTest.ts:896-919 at effbe2151: a request without command
 	// fields is validated as {} (ProtocolService.ts:617-618), its mandatory
 	// fields missing, and the command's onValidationError answers
-	// INVALID_COMMAND (DoorLockServer.ts:1509).
+	// INVALID_COMMAND (DoorLockServer.ts:1515).
 	t.Run("answers a GetWeekDaySchedule without command fields with INVALID_COMMAND", func(t *testing.T) {
 		f := setUpScheduledLock(t, nil, scheduledUser(lockdef.UserTypeWeekDayScheduleUser, nil))
 		if se := f.refused(lockdef.CmdGetWeekDaySchedule, nil); se.Status != contract.StatusInvalidCommand {

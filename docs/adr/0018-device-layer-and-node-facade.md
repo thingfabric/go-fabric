@@ -194,7 +194,7 @@ endpoint below the composite (`DeviceTypeConformance.ts:596-613` at
 `862ad75f`, candidatesOf; only a utility device type counts on the
 composing endpoint), and its corpus test pins the missing components as
 "component endpoints are the developer's to add"
-(`StandardDeviceTypeCorpusTest.ts:310`, `:328-358`). So the rule that an
+(`StandardDeviceTypeCorpusTest.ts:307`, `:328-358`). So the rule that an
 endpoint carries one device type in the kit does not change: the
 composite and each component are endpoints of their own, the components
 the composite's parts.

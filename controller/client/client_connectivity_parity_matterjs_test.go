@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientConnectivityTest.ts at
-// 862ad75f: the client node over a device that goes away and comes back —
+// effbe2151: the client node over a device that goes away and comes back —
 // commands to an unreachable peer, the default subscription lost and
 // re-established (after a timeout and a long absence), closing and
 // disabling during reconnection, the controller restarted with an

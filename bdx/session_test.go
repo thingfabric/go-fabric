@@ -454,7 +454,7 @@ func TestReceive_UnexpectedMessage(t *testing.T) {
 }
 
 // TestReceive_IdleTimeout: the messenger gives up after its message
-// timeout (BdxMessenger.ts:38, :114-126).
+// timeout (BdxMessenger.ts:38, :114-148).
 func TestReceive_IdleTimeout(t *testing.T) {
 	t.Parallel()
 	a, _ := newPipe(1178)

@@ -383,7 +383,7 @@ func TestDecode_SerialNumber21OctetsAccepted(t *testing.T) {
 }
 
 // TestDecode_SerialNumber22OctetsRejected mirrors matter.js
-// OperationalBase.ts:48-52 generalVerify(), which throws once the
+// OperationalBase.ts:61-107 generalVerify(), which throws once the
 // serial number exceeds 21 octets.
 func TestDecode_SerialNumber22OctetsRejected(t *testing.T) {
 	t.Parallel()

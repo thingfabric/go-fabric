@@ -51,7 +51,7 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 
 // TestContextWiring: with Fabrics the commissioner answers CASE a peer
 // opens to it and the session joins the peer set (matter.js's CaseServer
-// beside the peer set, SecureChannelProtocol.ts:96-100, PeerSet.ts:113-125);
+// beside the peer set, SecureChannelProtocol.ts:95-99, PeerSet.ts:113-125);
 // Interaction binds the registry; Close removes the responder.
 func TestContextWiring(t *testing.T) {
 	t.Parallel()

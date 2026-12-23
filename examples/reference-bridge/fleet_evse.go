@@ -266,7 +266,7 @@ func (e *demoEvse) EvseChanged(ctx context.Context, change energy.EvseChange) {
 func (e *demoEvse) computeChargingSchedule(ctx context.Context) {
 	now := e.now()
 	local := now.Local()
-	dayMap := uint8(1) << uint(local.Weekday())            // GetLocalDayOfWeekNow (EnergyTimeUtils.cpp:51-66)
+	dayMap := uint8(1) << uint(local.Weekday())            // GetLocalDayOfWeekNow (EnergyTimeUtils.cpp:73-86)
 	minutesNow := uint16(local.Hour()*60 + local.Minute()) //nolint:gosec // < 1440; GetMinutesPastMidnight (EnergyTimeUtils.cpp:94-113)
 	nowEpoch := matterEpochAt(now)
 	var sched energy.ChargeSchedule

@@ -576,7 +576,7 @@ func TestMdnsAdvertisementOSHostNameVerdict(t *testing.T) {
 // TestMdnsAdvertisementInterfaceScope: an interface the advertise policy
 // excludes carries no records — nothing is announced or answered there —
 // and each interface announces its own addresses (matter.js builds the
-// record set per interface, MdnsServer.ts:62-87).
+// record set per interface, MdnsServer.ts:69-94).
 func TestMdnsAdvertisementInterfaceScope(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newWiredResponder(map[int][]string{1: {serverIPv6}, 2: {"fd00::2"}, 3: nil})

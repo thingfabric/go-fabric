@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at 862ad75f: peer loss conveyed by and spared for the failing exchange, a
+// at effbe2151: peer loss conveyed by and spared for the failing exchange, a
 // duplicate as peer activity, and inbound unsecured sessions no handler
 // adopts. The subject is the controller's Manager; matter.js's session
 // subscriptions have no Go counterpart, so "conveys the failing exchange" is

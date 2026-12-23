@@ -6,7 +6,7 @@ package bridge
 // Parity tests for graceful secure-session teardown on the
 // Secure-Channel wire path against matter.js HEAD:
 //
-//   - packages/protocol/src/securechannel/SecureChannelMessenger.ts:156
+//   - packages/protocol/src/securechannel/SecureChannelMessenger.ts:199-204
 //     sendCloseSession → StatusReport(GeneralCode=Success,
 //     ProtocolCode=CloseSession, requiresAck=false).
 //   - packages/types/src/protocol/definitions/secure-channel.ts:76

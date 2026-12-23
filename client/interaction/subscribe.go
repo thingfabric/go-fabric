@@ -183,7 +183,7 @@ func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return client
 //     SubscribeResponse (ClientInteraction.ts:1102); an attempt that fails
 //     is abandoned ([Interaction.abandonSubscription]); where the failure
 //     leaves open whether the peer has the subscription, its report is
-//     awaited and refused (ClientInteraction.ts:1103-1114);
+//     awaited and refused (ClientInteraction.ts:1104-1115);
 //     the subscription registered by (peer, id), with the maximum peer
 //     response time for the subscription processing time
 //     (ClientInteraction.ts:1117-1131) — its liveness timeout the

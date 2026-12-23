@@ -636,7 +636,7 @@ const (
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
 // effbe2151) as MessageExchange.nextMessage calls it for the CASE server's
 // read of Sigma3 (MessageExchange.ts:894-908 at effbe2151, MessageChannel.ts:231-249,
-// with expectedProcessingTime EXPECTED_CRYPTO_PROCESSING_TIME,
+// with the messenger's default expectedProcessingTime,
 // SecureChannelMessenger.ts:83-89): over UDP this node's own worst-case
 // retransmission time on its own intervals, counted active
 // (maxResponseTimeOf, MRP.ts:198-224, [maxScheduleTime]) with its fixed

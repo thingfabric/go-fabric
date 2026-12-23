@@ -54,7 +54,7 @@ var (
 	// carry: a timed request, a path naming an endpoint, an incomplete
 	// write path. Mirrors matter.js InvalidGroupOperationError as
 	// ClientGroupInteraction raises it
-	// (packages/node/src/node/client/ClientGroupInteraction.ts:34-81).
+	// (packages/node/src/node/client/ClientGroupInteraction.ts:34-80).
 	ErrInvalidGroupOperation = errors.New("groups: operation not supported on a group")
 )
 

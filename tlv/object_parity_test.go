@@ -338,8 +338,8 @@ func TestObjectParity_Array_RoundTrip(t *testing.T) {
 
 // TestObjectParity_Complex_AllFields locks the wire bytes for the complex schema
 // with all fields set, including optionalWrapperBigInt (TlvFabricId / TlvUInt64)
-// with value BigInt(1). matter.js TlvCodec.ts:encodeUnsignedInt applies
-// magnitude-driven width selection: BigInt(1) encodes as TypeUnsignedInt1 (1 byte),
+// with value BigInt(1). matter.js TlvCodec.ts:117-127 (getUIntTlvLength)
+// selects the width by magnitude: BigInt(1) encodes as TypeUnsignedInt1 (1 byte),
 // not TypeUnsignedInt8, as PutUint writes it.
 //
 // Mirrors matter.js packages/types/test/tlv/TlvComplexTest.ts:55

@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/CommissioningConnectionTest.ts at
-// 862ad75f: the PASE connection over a device's candidate addresses — the
+// effbe2151: the PASE connection over a device's candidate addresses — the
 // per-address stagger, the responder hold, the credential drop, the
 // session closes of late and losing attempts and the abort paths. The
 // credential drop and the unbounded hold are matter.js's; this module is
@@ -85,8 +85,8 @@ type ccOptions struct {
 
 func ccDelay(d time.Duration) *time.Duration { return &d }
 
-// ccDevice is CommissioningConnectionTest.ts:27-34 (device) with udp's
-// port 5540 (:23-25).
+// ccDevice is CommissioningConnectionTest.ts:30-37 (device) with udp's
+// port 5540 (:26-28).
 func ccDevice(id string, ips ...string) *candidate {
 	c := &candidate{identifier: id}
 	for _, ip := range ips {

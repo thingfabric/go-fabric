@@ -84,11 +84,11 @@ each a readable line:
 | fail-safe disarm commits it | :321 |
 | `ActiveDatasetTimestamp` / `PendingDatasetTimestamp` read from the dataset's Active Timestamp TLV | :61-75 |
 
-The delegate (`ThreadBorderRouterManagementDelegate.h:63-106`): `Init`,
+The delegate (`ThreadBorderRouterManagementDelegate.h:76-119`): `Init`,
 `GetPanChangeSupported`, `GetBorderRouterName`, `GetBorderAgentId`,
 `GetThreadVersion`, `GetInterfaceEnabled`, `GetDataset`, `SetActiveDataset`
 with an `ActivateDatasetCallback` that fires once the border router is
-attached (:41-45), `CommitActiveDataset`, `RevertActiveDataset`,
+attached (:58-62), `CommitActiveDataset`, `RevertActiveDataset`,
 `SetPendingDataset`. The certification cases are in the harness checkout:
 `src/app/tests/suites/certification/Test_TC_TBRM_2_1.yaml` … `2_4` and
 `3_1_Simulated`. chip's own CI builds an `otbr-agent` with the simulation
@@ -130,7 +130,7 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
 3. **Three servers, one delegate.** `cluster/threadbr/` holds
    - `ThreadBorderRouterManagement` with chip's rules from the table
      above, cited per line, against a `BorderRouter` interface that is
-     `ThreadBorderRouterManagementDelegate.h:63-106` in Go: name, agent
+     `ThreadBorderRouterManagementDelegate.h:76-119` in Go: name, agent
      id, Thread version, interface state, dataset read, active-dataset
      activation with completion, commit, revert, pending-dataset write;
    - `ThreadNetworkDiagnostics` read-only from the same interface: the

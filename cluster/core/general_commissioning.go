@@ -771,8 +771,8 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// at effbe2151 (completeCommission), which
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
 		// awaits before :268 builds the response. Its step 4 at :156-157 (the
-		// PASE sessions left are ended) calls :191-196 (closePaseSession →
-		// initiateForceClose, no current exchange).
+		// PASE sessions left are ended) calls closePaseSession
+		// (FailsafeContext.ts:191-196: initiateForceClose, no current exchange).
 		if sessions != nil {
 			defer sessions.CloseCommissioningSessions()
 			defer sessions.EndCommissioning()

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientEventNotificationTest.ts
-// at 862ad75f: the delivery of a peer's events to the controller's
+// at effbe2151: the delivery of a peer's events to the controller's
 // observers and the event number the client node stores. matter.js's
 // observers are peer.eventsOf(...) and the ChangeNotificationService; the
 // Go client node has one event, OnEvent, whose observers receive every event

@@ -15,7 +15,7 @@ import (
 // window type (W5-api-01): a commissioned node opens its own window,
 // CloseWindow ends it whoever opened it, and OpenOwnWindow reopens it —
 // matter.js DeviceCommissioner.allowBasicCommissioning / endCommissioning
-// (DeviceCommissioner.ts:129-136, :315-325).
+// (DeviceCommissioner.ts:129-136, :354-359).
 func TestNodeOpenCloseReopenOwnWindow(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

@@ -49,22 +49,22 @@ of this module.
 
 The client side already has the rule, in `client/`: matter.js infers
 `largeMessage` from the command's schema when the caller left it open and
-then requires TCP (`packages/protocol/src/action/client/ClientInteraction.ts:111-125`,
-`:716-719`, `:1235`, `:1255`); a required transport is the only one tried
+then requires TCP (`packages/protocol/src/action/client/ClientInteraction.ts:130-146`,
+`:726-729`, `:1260`, `:1281`); a required transport is the only one tried
 and `Peer.connect` first reuses the newest live session of it
-(`packages/protocol/src/peer/Peer.ts:369-376`, `:440-448`, `:449-460`), newest
+(`packages/protocol/src/peer/Peer.ts:374-381`, `:430-438`, `:439-450`), newest
 meaning the highest `activeTimestamp` among the sessions neither closing nor
-peer-lost (`:582-602`), a stamp that moves only on a received message
+peer-lost (`:572-592`), a stamp that moves only on a received message
 (`session/Session.ts:142-147`). The peer's session set holds every fabric
 session whoever opened it (`peer/PeerSet.ts:104`, `:108-110`, `:116-125`).
 connectedhomeip's camera sends its signals with
 `TransportPayloadCapability::kLargePayload`
 (`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:860-861`,
-`:887-888`, `:914-915`, `:941-942`), attaching first to an existing CASE
+`:887-888`, `:914-915`, `:941-942` at `6170af84`), attaching first to an existing CASE
 session with that capability (`src/app/OperationalSessionSetup.cpp:75-94`).
 matter.js's OTA requestor reaches its provider through the node's peers
 (`OtaSoftwareUpdateRequestorServer.ts:553-565`), and keeps one resumption
-record per peer for both roles (`session/SessionManager.ts:261`, `:896-908`;
+record per peer for both roles (`session/SessionManager.ts:263`, `:988-1000`;
 read by the client `case/CaseClient.ts:128` and the responder
 `case/CaseServer.ts:115`, saved by both `CaseClient.ts:379`,
 `CaseServer.ts:219`, `:344`).
@@ -129,8 +129,8 @@ note `peer`, Shape 2).
   one record per peer — and a session the node opens serves the node's
   endpoint tree under the same gates as one the peer opened, as matter.js
   serves every session of the node whoever opened it
-  (`packages/protocol/src/protocol/ExchangeManager.ts:331`, `:446`,
-  `:463-467`; `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:375-378`).
+  (`packages/protocol/src/protocol/ExchangeManager.ts:330`, `:440`,
+  `:457-461`; `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:375-378`).
   Except: on such a session a SubscribeRequest is refused, a read reports no
   events, and a request names no session to the clusters (the client stack
   does not share the bridge's session-id space). Behind it in structure:

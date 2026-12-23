@@ -420,8 +420,9 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 // TestAdmComm_Invoke_OpenWindow_PASEReturnsErrBusy guards that
 // OpenCommissioningWindow is rejected when called over a PASE session
 // (fabricIndex == 0). Multi-Admin commissioning windows may only be opened
-// over a CASE session per chip AdministratorCommissioningCluster.cpp
-// VerifyOrExit(session.IsSecureSession(), ...).
+// over a CASE session: chip looks the accessing fabric up and answers
+// PAKEParameterError when there is none
+// (AdministratorCommissioningLogic.cpp:48-52).
 func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()

@@ -141,8 +141,8 @@ func eqChange(a, b bindingChange) bool {
 
 // TestBindingFabricScopedWrite: a write on a session replaces that
 // fabric's entries only, each stamped with the accessing fabric whatever it
-// carried (AttributeWriteResponse.ts:461-467); a session without a fabric
-// is UNSUPPORTED_ACCESS (:246-249); a fabric-filtered read lists the
+// carried (AttributeWriteResponse.ts:473-478); a session without a fabric
+// is UNSUPPORTED_ACCESS (:255-258); a fabric-filtered read lists the
 // accessing fabric's entries, an unfiltered one every fabric's.
 func TestBindingFabricScopedWrite(t *testing.T) {
 	t.Parallel()

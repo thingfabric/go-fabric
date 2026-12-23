@@ -28,7 +28,7 @@ func statusBody(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode)
 // TestPeerCloseSession: an initial StatusReport Success / CloseSession on a
 // secure session loses the session with PeerInitiatedCloseError; the
 // exchange that carried it is acknowledged at once and closed
-// (SecureChannelProtocol.ts:54-83, NodeSession.ts:305-309).
+// (SecureChannelProtocol.ts:54-83, NodeSession.ts:406-410).
 func TestPeerCloseSession(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder

@@ -1091,7 +1091,7 @@ func TestBleScannerForgetCommissionedDevice(t *testing.T) {
 }
 
 // TestBleScannerReachabilityCases covers the rest of "reachability"
-// (BleScannerTest.ts:582-771).
+// (BleScannerTest.ts:603-792).
 func TestBleScannerReachabilityCases(t *testing.T) {
 	d1737 := discovery.ByLongDiscriminator(1737)
 	t.Run("refuses to hand out a peripheral the transport can no longer reach", func(t *testing.T) {

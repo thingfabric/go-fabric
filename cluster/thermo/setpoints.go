@@ -467,8 +467,8 @@ func userLimits(heat bool, setpoints ...datatype.AttributeID) []datatype.Attribu
 	return append(setpoints, minID, maxID)
 }
 
-// fixSetpointRange is matter.js #fixSetpointRange (chip FixRange,
-// ThermostatServer.ts:1601-1642 at effbe2151) for the occupied or the
+// fixSetpointRange is matter.js #fixSetpointRange (ThermostatServer.ts:1601-1642 at
+// effbe2151; chip's FixRange) for the occupied or the
 // unoccupied setpoints.
 func (st *setpointState) fixSetpointRange(unoccupied bool, changed changedSet) {
 	heat, cool := st.setpoint(true, unoccupied), st.setpoint(false, unoccupied)

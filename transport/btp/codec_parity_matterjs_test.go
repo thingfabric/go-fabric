@@ -246,7 +246,7 @@ func TestBtpCodecAdvertisement(t *testing.T) {
 }
 
 // BleConsts.ts:23-26 and the segment-size derivation of
-// BtpSessionHandlerTest.ts:1506-1517.
+// BtpSessionHandlerTest.ts:1557-1568.
 func TestBtpConsts(t *testing.T) {
 	for _, u := range []string{"fff6", "FFF6", "0000fff6-0000-1000-8000-00805f9b34fb", "0000FFF6-0000-1000-8000-00805F9B34FB"} {
 		if !IsServiceUUID(u) {

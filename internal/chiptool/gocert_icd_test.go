@@ -53,7 +53,7 @@ const icdCheckInTimeout = 90 * time.Second
 
 // icdRun is an ICD case's DUT controller and the node it commissioned the
 // TH as, with the ICD client's events in arrival order (matter.js
-// InProcessIcdClient's #events, InProcessControllerAdapter.ts:1321-1354, :1451-1456).
+// InProcessIcdClient's #events, InProcessControllerAdapter.ts:1321-1354, :1448-1453).
 type icdRun struct {
 	ctrl *gocontroller.Controller
 	n    *client.Node

@@ -134,8 +134,8 @@ func TestCommissioningWindow_OpenWindow_DurationTooLong_ReturnsInvalid(t *testin
 // TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand
 // verifies that ErrCommissioningWindowDurationInvalid implements
 // im.StatusCodeError returning InvalidCommand (0x85). Mirrors matter.js
-// AdministratorCommissioningServer.ts:#assertCommissioningWindowRequirements
-// (lines 199-209) which throws Status.InvalidCommand for out-of-range timeouts.
+// AdministratorCommissioningServer.ts:229-239 (#windowTimeout), which throws
+// Status.InvalidCommand for out-of-range timeouts.
 func TestParityMatterJS_CommissioningWindow_DurationInvalidReturnsInvalidCommand(t *testing.T) {
 	t.Parallel()
 

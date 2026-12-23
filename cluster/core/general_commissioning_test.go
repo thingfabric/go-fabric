@@ -879,7 +879,7 @@ func TestGencomm_CommissioningComplete_FabricMismatch_Rejected(t *testing.T) {
 }
 
 func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
-	// Locks D-56: matter.js GeneralCommissioningServer.ts:255
+	// Locks D-56: matter.js GeneralCommissioningServer.ts:258
 	// `this.state.breadcrumb = BigInt(0)` on success.
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{

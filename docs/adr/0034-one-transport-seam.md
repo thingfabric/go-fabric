@@ -187,7 +187,7 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
   returned again until its record expires (`BD-Matter-OperationalResolveKnownFirst`);
   and the two stacks of ADR 0032 remain.
 - **Than connectedhomeip**: its resolver queries anew for every request
-  (`src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:201-214`), the
+  (`src/lib/address_resolve/AddressResolve_DefaultImpl.cpp:203-216`), the
   ICD check-in included (`src/app/icd/server/ICDCheckInSender.cpp:106-111`);
   here a lookup the cache can answer costs no mDNS round. The CloseSession
   check is the same as its own.

@@ -326,8 +326,8 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 // TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex
 // verifies that RemoveFabric on a non-existent index returns NodeOperationalCertStatusInvalidFabricIndex.
 //
-// Mirrors matter.js packages/protocol/src/fabric/FabricManager.ts removeFabric
-// error path (InvalidFabricIndex status code).
+// Mirrors matter.js OperationalCredentialsServer.ts:410-420 (removeFabric:
+// InvalidFabricIndex for an index that has no fabric).
 func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

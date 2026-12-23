@@ -117,7 +117,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 	t.Parallel()
 	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))
 
-	// InteractionProtocolTest.ts:1605-1665.
+	// InteractionProtocolTest.ts:1619-1679.
 	t.Run("answers BUSY to another exchange's write of an attribute while a chunked write holds it", func(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()
@@ -150,7 +150,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1733-1781: between the first chunk's write
+	// InteractionProtocolTest.ts:1790-1838: between the first chunk's write
 	// and its answer another exchange writes the attribute through a
 	// wildcard-endpoint path; the hold makes it skip the attribute, with no
 	// status.
@@ -193,7 +193,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1825-1877: the second chunk writes nodeLabel
+	// InteractionProtocolTest.ts:1882-1934: the second chunk writes nodeLabel
 	// and moves on to location; nodeLabel stays held until the chunk's
 	// writes are done, so a write fired from nodeLabel's change is BUSY.
 	t.Run("holds an attribute until the writes of its chunk are done when the chunk moves to another one", func(t *testing.T) {
@@ -215,7 +215,7 @@ func TestChunkedWriteHoldParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// InteractionProtocolTest.ts:1879-1916.
+	// InteractionProtocolTest.ts:1936-1973.
 	t.Run("does not hold the attribute of a write that fits one message", func(t *testing.T) {
 		t.Parallel()
 		d, exchange := newHoldNode()

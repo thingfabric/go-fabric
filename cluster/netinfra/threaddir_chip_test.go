@@ -18,13 +18,13 @@ import (
 )
 
 // A port of connectedhomeip src/app/clusters/thread-network-directory-server/tests/
-// TestThreadNetworkDirectoryCluster.cpp at 6170af84 (:123-507), case by
+// TestThreadNetworkDirectoryCluster.cpp at 043d5633 (:124-557, without TestPreferredExtendedPanIdWriteNotifiesChange), case by
 // case by meaning: chip's FakeThreadNetworkDirectoryStorage (capacity 4 by
 // default) is a MemoryThreadNetworkStore, a network the chip case adds
 // "directly to storage" is saved to the store and taken in with
 // ReloadNetworks — this server serves its table, chip reads the storage
 // on every read (ThreadNetworkDirectoryCluster.cpp:153-183). The
-// migration case (TestThreadNetworkDirectoryCluster.cpp:514 at 6170af84) tests chip's
+// migration case (TestThreadNetworkDirectoryCluster.cpp:564 at 043d5633) tests chip's
 // SafeAttributePersistenceProvider migration, a storage format this module never had, and is left out.
 
 // tlvSuffix is chip's kDataset1 behind its Extended PAN ID

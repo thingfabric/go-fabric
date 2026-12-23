@@ -62,7 +62,7 @@ type RequestorConfig struct {
 // node installs the Operate entry the peer needs in the fabrics its host
 // grants (node.WebRTCRequestorConfig.GrantFabric,
 // node/webrtc_requestor_acl.go; matter.js
-// WebRtcTransportRequestorServer.ts:118-129 and :142-180 write it into the
+// WebRtcTransportRequestorServer.ts:117-128 and :142-180 write it into the
 // first fabric its own controller administers).
 type Requestor struct {
 	*specserver.Elements
@@ -105,7 +105,7 @@ type Requestor struct {
 	// recheck is closed, and replaced, when a held signal's wait may have
 	// ended: a committed change of the table, a released hold, a quiesce
 	// (matter.js internal.recheck,
-	// WebRtcTransportRequestorServer.ts:418-422).
+	// WebRtcTransportRequestorServer.ts:417-421).
 	recheck chan struct{}
 	// heldForTests, nil in production, runs under pub once a change is
 	// stored: a test that blocks in it holds the table as a transaction
@@ -632,7 +632,7 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // peer, after the signal's wait for its registration: a command without a
 // remote node session behind it (a local call, a group message) fails, as
 // matter.js's assertRemoteActor and NodeSession.assert throw (#peer,
-// WebRtcTransportRequestorServer.ts:339-343). A signal for an untracked
+// WebRtcTransportRequestorServer.ts:338-342). A signal for an untracked
 // session of a held peer waits — at most [EarlySignalHoldTime] from its
 // arrival, a timer started once and not restarted — until its session is
 // tracked (a committed change tracked it, even if a later one removed it

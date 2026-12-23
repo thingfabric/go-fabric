@@ -20,7 +20,8 @@ import (
 // (packages/protocol/src/advertisement/PairingHintBitmap.ts at effbe2151):
 // powerCycle 0, customInstruction 4, deviceManual 5, pressResetButton 6,
 // pressResetButtonForNumberOfSeconds 8, pressSetupButtonForNumberOfSeconds
-// 15. The throw for a hint object with every flag false (:110-112) has no
+// 15. The throw for a hint object with every flag false
+// (CommissionableMdnsAdvertisement.ts:110-112) has no
 // form in Go, where Hints 0 means "no hint given".
 func TestPairingInstructionsParity(t *testing.T) {
 	t.Parallel()

@@ -216,7 +216,7 @@ func TestParityMatterJS_BridgedServer_ReachableChangedPayload(t *testing.T) {
 // BridgedNode (0x0013) as a secondary device type alongside the primary
 // application type.
 //
-// Mirrors matter.js packages/node/test/endpoints/BridgeTest.ts:16-31
+// Mirrors matter.js packages/node/test/endpoints/BridgeTest.ts:18-33
 // (expectBridgedLight — descriptor.deviceTypeList includes BridgedNode
 // as a second entry alongside OnOffLight). This ensures Apple Home
 // correctly routes the endpoint to the "bridged" category.

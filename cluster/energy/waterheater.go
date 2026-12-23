@@ -328,7 +328,7 @@ func (s *WaterHeaterManagementServer) checkBoost(info whm.WaterHeaterBoostInfoSt
 // succeeds and does nothing — no host call, no event — as chip's
 // water-heater app answers it (WaterHeaterDelegateImpl.cpp:270-296: only
 // an Active boost is cancelled, SUCCESS either way) and as the
-// certification case expects (TC_EWATERHTR_2_2.py:196-197, :470-473:
+// certification case expects (TC_EWATERHTR_2_2.py:195-196, :469-472:
 // "status SUCCESS(0x00) and no event sent"). With one, the host cancels
 // it; on success BoostState is Inactive and BoostEnded is emitted
 // (WaterHeaterDelegateImpl.cpp:272, :287).

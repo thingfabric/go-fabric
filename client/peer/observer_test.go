@@ -76,7 +76,7 @@ func TestObserve(t *testing.T) {
 }
 
 // TestObserveEstablishmentUnresponsive: every observer learns of an
-// unresponsive establishment, in registration order (Peer.ts:197-204,
+// unresponsive establishment, in registration order (Peer.ts:197-205,
 // InitialContactSchedule.ts:171-176).
 func TestObserveEstablishmentUnresponsive(t *testing.T) {
 	t.Parallel()

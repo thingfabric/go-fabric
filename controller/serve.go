@@ -50,7 +50,7 @@ import (
 // [CameraControllerEndpoint] with the Camera Controller device type and a
 // WebRtcTransportRequestor the cameras of the fabric reach (matter.js
 // packages/node/src/devices/camera-controller.ts:133 mandates the requestor; the entry that lets a
-// camera reach it mirrors WebRtcTransportRequestorServer.ts:118-129 and :143-181). The
+// camera reach it mirrors WebRtcTransportRequestorServer.ts:117-128 and :142-180). The
 // stream management over it is the camera service (controller/camera).
 type CameraConfig struct{}
 
@@ -213,7 +213,7 @@ func rootDescriptor(root *endpoint.Endpoint) *mattercore.Descriptor {
 // servedACL is the ACL the tree is served under: on our fabric, the
 // administrator is RootNodeID — ourselves — and every node of the fabric
 // may operate the requestor over CASE, the entry matter.js's requestor
-// adds for itself (WebRtcTransportRequestorServer.ts:168-177: Operate, CASE,
+// adds for itself (WebRtcTransportRequestorServer.ts:167-176: Operate, CASE,
 // no subject, the requestor's endpoint and cluster) and node/ adds on the
 // device side (node/webrtc_requestor_acl.go). Another fabric holds nothing.
 type servedACL struct {

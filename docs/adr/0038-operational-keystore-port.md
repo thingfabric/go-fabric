@@ -24,8 +24,8 @@ process (review E14, owner decision B-O5).
 matter.js has no seam here. The fabric holds its key pair
 (`readonly #keyPair: Key`, `packages/protocol/src/fabric/Fabric.ts:75` at
 `db91886c`), signs with it in the process (`sign`, `:355-357`) and
-persists it with the fabric's configuration (`get config()`, `:163`,
-`:172`; "we currently use this for persistence", `:161`;
+persists it with the fabric's configuration (`get config()`, `:164`,
+`:172`; "we currently use this for persistence", `:162`;
 `FabricManager.persistFabrics`, `packages/protocol/src/fabric/FabricManager.ts:216-228`).
 The pair is drawn in the process, `FabricBuilder.create` →
 `crypto.createKeyPair()` (`Fabric.ts:546-548`), once per fail-safe context

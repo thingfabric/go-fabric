@@ -228,7 +228,7 @@ func tree(n *Node) string {
 }
 
 // TestStructureBridge: a bridge's report installs the tree with its owners
-// (ClientStructure.ts:851-1009, :1300-1403): the aggregator's full-family
+// (ClientStructure.ts:1005-1120, :1300-1403): the aggregator's full-family
 // list makes it the plugs' parent; the root keeps its RootNode type with
 // an unknown revision (:1034-1050); the root's clusters are announced, an
 // endpoint's come with it (:1332-1368).

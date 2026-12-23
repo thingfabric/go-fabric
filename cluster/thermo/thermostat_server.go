@@ -1504,7 +1504,7 @@ func (s *ThermostatServer) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 //
 // The new setpoints are computed first; with a [Sink] what moves goes to
 // it in one call before anything is stored; in matter.js the
-// assignments pass occupied*Setpoint$Changing (ThermostatServer.ts:1068-1075), where a host
+// assignments pass occupied*Setpoint$Changing (ThermostatServer.ts:1068-1077), where a host
 // refuses. A refusal answers the command and stores neither setpoint.
 func (s *ThermostatServer) handleSetpointRaiseLower(ctx context.Context, fields any) error {
 	req, err := setpointRaiseLowerRequest(fields)

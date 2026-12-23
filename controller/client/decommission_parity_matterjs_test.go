@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DecommissionTest.ts at
-// 862ad75f: the controller decommissioning a peer — without a structure
+// effbe2151: the controller decommissioning a peer — without a structure
 // read or subscription, with the fabric index recorded or read, with
 // RemoveFabric never acknowledged, one fabric operation at a time, a node
 // deleted or deleted by a leave, and nothing left in the store.
@@ -67,7 +67,7 @@ func (cp *clientPair) deviceCommissioned(t *testing.T) bool {
 	return len(f) > 0
 }
 
-// unstructured is DecommissionTest.ts:56-79 unstructuredPeer: commissioned
+// unstructured is DecommissionTest.ts:66-89 unstructuredPeer: commissioned
 // without the initial read and without a subscription.
 func unstructured(t *testing.T, def *client.SubscribeOptions) *clientPair {
 	t.Helper()
@@ -111,7 +111,7 @@ func TestDecommissionUnstructuredParity(t *testing.T) {
 		cp.expectRemoved(t)
 	})
 
-	// readFabricsOnly is DecommissionTest.ts:81-94: only
+	// readFabricsOnly is DecommissionTest.ts:91-103: only
 	// OperationalCredentials.Fabrics read, so the image has the cluster but
 	// no CurrentFabricIndex.
 	readFabricsOnly := func(t *testing.T, cp *clientPair) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/ota/OtaTest.ts at
-// 862ad75f: the requestor's cases, on two devices of one site.
+// effbe2151: the requestor's cases, on two devices of one site.
 //
 // matter.js hosts the OTA provider endpoint and its SoftwareUpdateManager
 // on the controller and the requestor on the device (initOtaSite,
@@ -18,7 +18,7 @@
 // provider device, forceUpdate the AnnounceOTAProvider command it sends
 // (reason UpdateAvailable). The image travels over BDX on the site. The
 // requestor's StateTransition events are the node's event log, its stored
-// update the store's requestor state (ota-utils.ts storageFor, the key
+// update the store's requestor state (its key
 // updateInProgressDetails). A device restart into a version is
 // Device.Stop, the version the next start's BasicInformation carries, and
 // Device.Start on the same store (restartDeviceFromStorage,
@@ -397,7 +397,7 @@ func transitionsOf(evs []otadef.StateTransitionEvent) []otaTransition {
 var errSimulatedApply = errors.New("simulated apply failure")
 
 // TestOtaParityMatterJS ports the requestor's cases of the describe "Ota"
-// (OtaTest.ts:60-2819).
+// (OtaTest.ts:240-6745).
 func TestOtaParityMatterJS(t *testing.T) {
 	holdSite(t)
 
@@ -655,7 +655,7 @@ func (b *otaBusyConsent) answeredAt() []time.Time {
 }
 
 // TestOtaBusyParityMatterJS ports the describe "with a provider that
-// answers Busy" (OtaTest.ts:581-705). The first query is the requestor's
+// answers Busy" (OtaTest.ts:764-887). The first query is the requestor's
 // own, 30 s after its commissioning (#scheduleInitialQuery), as in
 // matter.js.
 func TestOtaBusyParityMatterJS(t *testing.T) {

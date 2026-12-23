@@ -319,7 +319,7 @@
     {
       "file": "cluster/closure/closurecontrol_features_chip_test.go",
       "tree": "connectedhomeip",
-      "line": 367,
+      "line": 372,
       "citation": "ClosureControlCluster.cpp:347-365",
       "resolved": "src/app/clusters/closure-control-server/ClosureControlCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

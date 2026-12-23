@@ -238,7 +238,7 @@ func confCluster(t *testing.T, features []struct{ Name, Title string }, fields [
 }
 
 // selection is the FeatureMap of supports: a feature named by its code or
-// its camelized title (FeatureSet, validation-test-utils.ts:94).
+// its camelized title (FeatureSet, given to the cluster at validation-test-utils.ts:84).
 func selection(def *spec.Cluster, supports []string) uint32 {
 	var mask uint32
 	for _, want := range supports {

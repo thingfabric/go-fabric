@@ -5,7 +5,7 @@
 // 0020, stages 2 and 3), with the behaviour of matter.js
 // packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts,
 // subscription/) and the client half of interaction/InteractionMessenger.ts
-// at 0ceb202d: Invoke (one command), Read with events and filters, Write,
+// at effbe2151: Invoke (one command), Read with events and filters, Write,
 // Subscribe with the registry of subscriptions and their liveness, the
 // handler of the reports a peer pushes, and sustained subscriptions. An
 // [Interaction] is bound to an exchange [Provider]: one session, or a peer

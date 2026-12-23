@@ -485,7 +485,7 @@ func (b *Bridge) runCASEInitiator(ctx context.Context, addr *net.UDPAddr, init *
 	// → session/Session.ts:142-148 notifyActivity; isPeerActive :150-152,
 	// MRP.ts:181), and the CASE error report goes on the same unsecured
 	// exchange (session/case/CaseClient.ts:85-94,
-	// securechannel/SecureChannelMessenger.ts:170-171, :218-245).
+	// securechannel/SecureChannelMessenger.ts:170-171, :222-249).
 	rxAt := b.clk().Now()
 	answered := newHandshakePeerTiming(&clampedPeer, rxAt)
 	switch reply.opcode {

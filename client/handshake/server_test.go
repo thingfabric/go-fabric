@@ -202,7 +202,7 @@ func statusCount(reports []mrp.StatusReport, general mrp.GeneralStatusCode, code
 // TestCASEServerFullAndResumed: the node opens CASE to the controller —
 // a full handshake (Sigma1, Sigma2, Sigma3, Success; CaseServer.ts:231-370),
 // then a second one resumed from the record both sides saved
-// (Sigma2_Resume, the initiator's Success; :148-222). Both sessions reach
+// (Sigma2_Resume, the initiator's Success; :157-229). Both sessions reach
 // OnSession, carry traffic in both directions, and the record moves to the
 // resumption id Sigma2_Resume issued.
 func TestCASEServerFullAndResumed(t *testing.T) {

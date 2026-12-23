@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodeLifecycleSeededTest.ts at
-// 862ad75f: when the client node considers its structure seeded, and the
+// effbe2151: when the client node considers its structure seeded, and the
 // warning for a node of its root only (Peers.ts #evaluateSeeded); at
 // db91886c the placement cases of a7ac64f19 and 097e5a8da — an
 // aggregator's devices reported before the root's PartsList, and describe

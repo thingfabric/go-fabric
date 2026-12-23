@@ -20,7 +20,7 @@ import (
 )
 
 // The BDX-liveness and reboot-armer cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at 862ad75f) on the
+// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) on the
 // manager rig. matter.js replaces BdxProtocol.sessionFor with a session of
 // its own whose transferredBytes and dataLength the case moves
 // (OtaTest.ts:2411-2418, :2452-2459 at effbe2151); the manager's bdxSession

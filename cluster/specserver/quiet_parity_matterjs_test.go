@@ -23,8 +23,8 @@ import (
 // reach the change listeners at once and the wire once, when the interval
 // has passed. Each stored change advances the DataVersion at the change —
 // matter.js advances it at the commit for every noted property
-// (Datasource.ts:1446-1457) and on the quiet emit only for a dynamic one
-// (ServerBehaviorBacking.ts:262 → Datasource.ts:679-688) — so the emit adds
+// (Datasource.ts:1662-1673) and on the quiet emit only for a dynamic one
+// (ServerBehaviorBacking.ts:262 → Datasource.ts:845-854) — so the emit adds
 // none; a Source-computed change (MarkQuietChanged) advances it at the
 // emit. MatterClose drops a held report (R2-P5-apispec-03,
 // F-db021da0-22).

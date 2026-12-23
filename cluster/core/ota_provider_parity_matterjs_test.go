@@ -208,7 +208,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 	})
 
 	// The C-24 regression of F-b25ed960-57: the removal of the consent of
-	// an applying update no longer stops it (OtaTest.ts:1962).
+	// an applying update no longer stops it (OtaTest.ts:5227-5251).
 	t.Run("lets an applying update apply again once its consent is removed, which hasConsent() no longer reports", func(t *testing.T) {
 		t.Parallel()
 		f := newOTAFixture(t, nil)
@@ -271,7 +271,7 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 // OtaTest.ts at effbe2151 ("admits a new query of a node with a running
 // attempt", the rows of 91df584ef included) on the default manager: the
 // rows that read the attempts and the transfer
-// (SoftwareUpdateManager.admitQuery, :1801-1897 at effbe2151). The linked-update half (stillLinked, the suppressed
+// (admitQuery, SoftwareUpdateManager.ts:1826-1897 at effbe2151). The linked-update half (stillLinked, the suppressed
 // startUp) is controller/softwareupdate's; "answers busy and keeps the
 // attempt when the transfer of a node that restarted cannot be cancelled"
 // needs a failing cancel, which the BDX responder's forced close never

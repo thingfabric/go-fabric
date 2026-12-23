@@ -230,8 +230,8 @@ func (s *blockingStore) Save(ctx context.Context, nodeID string, ep datatype.End
 // TestPersisterStopWaitsForTheRunningFlush: a flush the timer started
 // finishes before stop returns, so the erase that follows a stop cannot be
 // overwritten by it — ClientCacheBuffer.close awaits the timer loop and
-// drains the mutex the flushes run through (ClientCacheBuffer.ts:94-101,
-// :159-173). The flush writes outside the node's lock, which is where
+// drains the mutex the flushes run through (ClientCacheBuffer.ts:101-108,
+// :166-180). The flush writes outside the node's lock, which is where
 // TestRegistryDecommission saw the erased node stored again.
 func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	t.Parallel()

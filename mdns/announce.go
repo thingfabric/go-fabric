@@ -162,7 +162,7 @@ func (r *Responder) announceLocked(keys []string, all bool) {
 
 // sendAnnouncementLocked publishes the pending announcement on every
 // listed interface (#sendAnnouncement and #publishOnListedInterfaces,
-// MdnsServer.ts:243-282 at effbe2151); nothing after Close. Caller holds r.mu.
+// MdnsServer.ts:254-291 at effbe2151); nothing after Close. Caller holds r.mu.
 func (r *Responder) sendAnnouncementLocked(p *pendingAnnouncement) {
 	if r.pending == p {
 		r.pending = nil

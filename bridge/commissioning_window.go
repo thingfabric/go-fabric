@@ -870,7 +870,7 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 // disarmed it, and the bridge clears the PASE sessions once the command's
 // response is out (pase_close.go). No-op when no window is open. Mirrors matter.js
 // DeviceCommissioner.endCommissioning, which failsafeContext.commissioned
-// triggers (DeviceCommissioner.ts:160). Without it a second
+// triggers (DeviceCommissioner.ts:164). Without it a second
 // OpenCommissioningWindow right after a commissioning answered BUSY
 // (TC-CADMIN-1.3 step 9, TC-ACL-2.8).
 func (w *CommissioningWindow) EndCommissioning() {

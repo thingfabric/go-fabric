@@ -26,7 +26,7 @@ func TestMarshalPacketGroupConstraint(t *testing.T) {
 		t.Errorf("MarshalPacket % X != Marshal % X", b, good.marshal())
 	}
 	// Message Flags S|DSIZ=group, Security Flags P|Group (matter.js
-	// encodePacketHeader MessageCodec.ts:490-495).
+	// encodePacketHeader MessageCodec.ts:483-506).
 	if b[0] != 0x06 || b[3] != 0x81 || len(b) != 18 {
 		t.Errorf("group header % X: flags %#x, security flags %#x, %d bytes", b, b[0], b[3], len(b))
 	}

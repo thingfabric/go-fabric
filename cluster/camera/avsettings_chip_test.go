@@ -356,7 +356,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 
 // TestAvSettingsRules holds chip's rules no case of that file reaches
 // (CameraAvSettingsUserLevelManagementLogic.cpp at 043d5633): the feature
-// gates and limits of MPTZSetPosition (CameraAvSettingsUserLevelManagementLogic.cpp:739-786), BUSY while a
+// gates and limits of MPTZSetPosition (CameraAvSettingsUserLevelManagementLogic.cpp:727-789), BUSY while a
 // movement runs (CameraAvSettingsUserLevelManagementLogic.cpp:794), the clamp of MPTZRelativeMove (CameraAvSettingsUserLevelManagementLogic.cpp:855-863), the
 // preset id range and RESOURCE_EXHAUSTED (CameraAvSettingsUserLevelManagementLogic.cpp:1054, CameraAvSettingsUserLevelManagementLogic.cpp:1078), the next free
 // preset id (CameraAvSettingsUserLevelManagementLogic.cpp:599-635) and its start past a restored preset

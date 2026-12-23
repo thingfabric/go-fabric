@@ -14,7 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
-// The set of matter.js's TestCertificates.ts certificatesOwnSet stands for,
+// The set of matter.js's TestCertificates.ts that certificatesOwnSet stands for,
 // and one certificate of it: its TLV and, for the root, its ASN1.
 var (
 	certificatesPinnedSet  = regexp.MustCompile(`(?s)"Matter 1\.2 Specification Certificates": \{(.*?)\n    \},`)

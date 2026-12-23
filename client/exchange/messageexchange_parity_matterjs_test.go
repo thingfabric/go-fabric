@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/MessageExchangeTest.ts
-// at 862ad75f: peer-loss declaration, the unacked state, the BDX liveness
+// at effbe2151: peer-loss declaration, the unacked state, the BDX liveness
 // kick and retransmission cap, timers that outlive their message, activity,
 // close, cross-protocol StatusReports and the ack-wait abort; at b25ed960
 // the onTransmitted hook of a send (TestMessageExchangeOnTransmitted).
@@ -526,7 +526,7 @@ func TestMessageExchangeCrossProtocolStatusReport(t *testing.T) {
 		t.Parallel()
 		e := mxNew(t, false, nil)
 		x := e.exchange(t, bdxProtocolID)
-		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:619
+		report := []byte{0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x00} // MessageExchangeTest.ts:657
 		msg := inbound(x, 1, mrp.SecureChannelProtocolID, uint8(mrp.SCOpcodeStatusReport))
 		msg.Payload = report
 		x.onMessageReceived(msg, false)

@@ -769,7 +769,7 @@ func (s *Server) judgeWrite(ctx context.Context, attrID datatype.AttributeID, va
 	}
 	// A struct's fields are held to their conformance as well (matter.js
 	// validates the written state,
-	// packages/node/src/behavior/state/validation/ValueValidator.ts:392-467).
+	// packages/node/src/behavior/state/validation/ValueValidator.ts:375-453).
 	if err := s.CheckConformance(attrID, value, peers); err != nil {
 		return nil, err
 	}

@@ -222,7 +222,7 @@ func TestFlowRefusesAnInfoWithoutTheMaximum(t *testing.T) {
 }
 
 // TestFlowCumulativeTimeout: past the maximum cumulative failsafe a step's
-// success is a CommissioningTimeoutError (ControllerCommissioningFlow.ts:429-439), and the failsafe is
+// success is a CommissioningTimeoutError (ControllerCommissioningFlow.ts:430-439), and the failsafe is
 // disarmed (:477).
 func TestFlowCumulativeTimeout(t *testing.T) {
 	t.Parallel()

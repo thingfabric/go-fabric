@@ -172,7 +172,7 @@ var serverRelaxations = []struct {
 		// matter.js answers more than ten targets with the model's "max 10"
 		// (CONSTRAINT_ERROR); chip's handler counts them and answers
 		// RESOURCE_EXHAUSTED, which TC-EEVSE-2.3 step 19 expects
-		// (TC_EEVSE_2_3.py:411-439). The server's check is
+		// (TC_EEVSE_2_3.py:410-438). The server's check is
 		// cluster/energy/evse.go's evseMaxTargetsPerDay.
 		{kind: relaxStructField, key: "EnergyEvse.ChargingTargetScheduleStruct.ChargingTargets", ref: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (owner decision 2026-11-03, BD-chip-EVSE-TargetsServerHeld)"},
 	}},

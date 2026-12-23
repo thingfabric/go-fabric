@@ -160,7 +160,7 @@ func TestPqcAttestationCertificatesAnnexHExamples(t *testing.T) {
 			e[6] = pqcSPKI(t, pqcOIDUnknown, pqcOIDPrime256v1, key)
 		})
 		// Dac.fromAsn1 refuses the key when it constructs the DAC
-		// (AttestationCertificates.ts:66-71); Go parses the certificate and
+		// (AttestationCertificates.ts:241-247); Go parses the certificate and
 		// refuses the key where it reads it, P256Key.
 		dac, err := parseAttCert(der, kindPAI, true)
 		if err != nil {

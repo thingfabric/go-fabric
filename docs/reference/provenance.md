@@ -163,6 +163,21 @@ references whose lines still fit the old commit, with the line the code has now.
 The weekly job
 `upstream-text` (`make header-upstream`) says what the next lift will bring.
 
+## Citations and records
+
+A citation names the file, the lines and what stands there: a function, a type,
+the title of a test, a line of code. `script/citecheck` reads it at the commit it
+names, else at the pin (matter.js), the harness commit (connectedhomeip) or the
+commit `script/testparity` follows (matterjs-server), and fails when the lines
+do not show what the sentence names. A pin lift moves the citations of the code,
+the tests, `docs/` and the parity registers.
+
+Not moved are the records of a day: the briefs, reads, reports and reviews
+under `notes/`, `notes/parity/pin-lifts.md`,
+`notes/parity/matter_behaviour_findings_closed.md` and `docs/history/`. Their
+line numbers hold at the commit they name; where they name none, at the pin of
+their date.
+
 ## Limits
 
 - **Thresholds.** A run of six words or fewer in a comment is not counted, nor

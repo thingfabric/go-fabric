@@ -954,8 +954,8 @@ func (th *goTH) write(n *client.Node, p im.ConcreteAttributePath, v spec.Encodab
 
 // invoke invokes a command and fails on any status but Success; with
 // statusField it also holds the response's status field (tag 0) to 0, as
-// tc-support.ts invokeCommand does for a response that carries one
-// (:1646-1659).
+// matter.js's invokeWithResponseChecks does for a response that carries one
+// (tc-support.ts:1633-1685).
 func (th *goTH) invoke(n *client.Node, p im.ConcreteCommandPath, fields spec.Encodable, statusField bool, opts client.InvokeOptions) (client.Result, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 	defer cancel()

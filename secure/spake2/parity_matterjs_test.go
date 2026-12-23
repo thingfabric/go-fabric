@@ -301,7 +301,7 @@ func testPBKDF(t *testing.T, v matterJSVector) {
 //
 // The test verifies Y computation and hBX computation separately from the
 // context-hash step — the context-hash parity is covered by the
-// Spake2pTest.ts:65-86 "context hash test" vector in golden_test.go
+// Spake2pTest.ts:87-110 "context hash test" vector (`computeHash`) in golden_test.go
 // context-binding instead.
 func testComputeYAndVerifier(t *testing.T, v matterJSVector) {
 	t.Helper()

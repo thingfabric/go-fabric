@@ -70,7 +70,7 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 // the MRP budget of the session's parameters and drops the session (every
 // session of the peer created before the exchange — matter.js
 // MessageExchange.ts:656-667 → ExchangeManager.ts:622-644 →
-// SessionManager.ts:727-746); the next one establishes CASE again by
+// SessionManager.ts:742-748); the next one establishes CASE again by
 // itself (PeerExchangeProvider.ts:74-83, Peer.ts:423-453); the failed
 // interaction itself is not sent again. A sustained subscription comes back
 // on a new session by itself (ClientInteraction.ts:1156-1159,

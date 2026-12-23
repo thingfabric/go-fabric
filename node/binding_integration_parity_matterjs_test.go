@@ -188,7 +188,7 @@ func TestBindingIntegrationParityMatterJS(t *testing.T) {
 }
 
 // TestBindingIntegrationGroupSendsParityMatterJS ports the describe
-// "Binding integration, group sends" (BindingIntegrationTest.ts:602-857).
+// "Binding integration, group sends" (BindingIntegrationTest.ts:639-894).
 func TestBindingIntegrationGroupSendsParityMatterJS(t *testing.T) {
 	holdSite(t)
 

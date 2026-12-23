@@ -207,7 +207,7 @@ func (m *Manager) Decode(ctx context.Context, datagram []byte) (*Message, error)
 			return nil, fmt.Errorf("%w: group id missing", ErrMalformed)
 		}
 		// The first candidate that opens the message owns the id it
-		// names (GroupSession.ts:429, `group ??=`).
+		// names (GroupSession.ts:430, `group ??=`).
 		if !rejected.HasGroupID {
 			rejected.GroupID, rejected.HasGroupID, rejected.GroupFabricIndex = datatype.GroupID(msg.Header.DestGroupID), true, c.fabric.index
 		}

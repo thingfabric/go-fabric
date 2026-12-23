@@ -758,7 +758,7 @@ func (e *Engine) tick(gen uint64) {
 
 // step advances every transition to now, applies what changed and ends the
 // transitions that reached their targets (matter.js step, determineUpdates
-// and settleReachedTargets, Transitions.ts:653-853 at effbe2151). The caller
+// and settleReachedTargets, Transitions.ts:657-854 at effbe2151). The caller
 // holds op.
 func (e *Engine) step(now time.Time) {
 	var reached []datatype.AttributeID
