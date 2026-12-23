@@ -39,7 +39,7 @@ func TestSemaphorePauses(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1, 0))
-			s := NewSemaphore(clk, "t", 9, delay, 0)
+			s := NewSemaphore(clk, 9, delay, 0)
 			if _, err := s.Obtain(t.Context()); err != nil {
 				t.Fatal(err)
 			}
@@ -62,7 +62,7 @@ func TestSemaphorePauses(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1, 0))
-			s := NewSemaphore(clk, "t", 1, delay, 0)
+			s := NewSemaphore(clk, 1, delay, 0)
 			first, err := s.Obtain(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -84,7 +84,7 @@ func TestSemaphorePauses(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1, 0))
-			s := NewSemaphore(clk, "t", 1, delay, 0)
+			s := NewSemaphore(clk, 1, delay, 0)
 			first, _ := s.Obtain(t.Context())
 			clk.Advance(delay)
 			first.Close()
@@ -100,7 +100,7 @@ func TestSemaphorePauses(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(1, 0))
-			s := NewSemaphore(clk, "t", 2, delay, 0)
+			s := NewSemaphore(clk, 2, delay, 0)
 			_, _ = s.Obtain(t.Context())
 			ctx, cancel := context.WithCancel(t.Context())
 			gone := obtainAsync(ctx, s)
@@ -128,12 +128,15 @@ func TestSemaphoreClosing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		clk := clocktest.New(time.Unix(1, 0))
-		s := NewSemaphore(clk, "t", 0, time.Second, time.Minute)
+		s := NewSemaphore(clk, 0, time.Second, time.Minute)
 		first, err := s.Obtain(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		w := obtainAsync(t.Context(), s)
+		if n := s.Granted(); n != 1 {
+			t.Errorf("%d slots granted", n)
+		}
 		s.Close()
 		if sl := <-w; sl != nil {
 			t.Fatal("a closed semaphore granted a slot")

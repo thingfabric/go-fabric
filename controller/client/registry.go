@@ -459,6 +459,7 @@ func (r *Registry) bindPeer(h *held, p *peer.Peer) {
 	// (packages/node/src/behavior/system/network/NetworkClient.ts:71 at
 	// effbe2151).
 	p.SetMedium(func() peer.Medium { return n.Properties().Medium() })
+	p.SetPathLimits(n.pathLimits)
 	follow := func() {
 		d := p.Descriptor()
 		n.warnUnsaved(n.updateRecord(r.ctx, func(rec *Record) { rec.applyPeer(d) }))

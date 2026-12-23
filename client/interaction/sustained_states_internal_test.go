@@ -68,7 +68,7 @@ func TestSustainedForgetsASubscriptionClosedAtOnce(t *testing.T) {
 			return nil
 		})
 		attempt := r.c.attemptHook
-		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts clientpeer.ExchangeOptions) (*Subscription, error) {
 			inner, err := attempt(ctx, req, opts)
 			if err == nil {
 				inner.Close()
@@ -112,7 +112,7 @@ func TestSustainedAttemptRequests(t *testing.T) {
 			return nil
 		})
 		attempt := r.c.attemptHook
-		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts ExchangeOptions) (*Subscription, error) {
+		r.c.attemptHook = func(ctx context.Context, req SubscribeRequest, opts clientpeer.ExchangeOptions) (*Subscription, error) {
 			got = append(got, asked{len(req.Attributes), opts.Network, r.prov.probeCount()})
 			return attempt(ctx, req, opts)
 		}

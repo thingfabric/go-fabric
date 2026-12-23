@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/peer"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -62,7 +63,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		})
 		// matter.js's SessionClosedError "No existing session to <address>"
 		// (PeerExchangeProvider.ts:116-118 at effbe2151) is ErrNoSession.
-		if !errors.Is(err, interaction.ErrNoSession) {
+		if !errors.Is(err, peer.ErrNoSession) {
 			t.Fatalf("read without a session: %v, want ErrNoSession", err)
 		}
 		if s := lv.peer.NewestSession(); s != nil && !s.IsClosed() {

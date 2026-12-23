@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -27,7 +30,7 @@ import (
 
 // TestSessionProvider: the session-bound provider (DedicatedChannelExchangeProvider,
 // ExchangeProvider.ts:123-165) names no peer address for a session without
-// a fabric, reports reachable, the base path floors, and the maximum
+// a fabric, reports reachable, and the maximum
 // response time of the session; an exchange on a closed session fails.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
@@ -39,7 +42,7 @@ func TestSessionProvider(t *testing.T) {
 	if _, ok := interaction.SessionProvider(s.mgr, paseLike(t, s)).PeerAddress(); ok {
 		t.Fatal("a session without a fabric index has a peer address")
 	}
-	if !p.VerifyReachability(context.Background()) || p.ReadPathsSupported() != 9 || p.SubscribePathsSupported() != 3 {
+	if !p.VerifyReachability(context.Background()) {
 		t.Fatal("base provider answers")
 	}
 	if p.Session() != s.session || p.Manager() != s.mgr {
@@ -57,7 +60,7 @@ func TestSessionProvider(t *testing.T) {
 		t.Fatal("including the sending time does not lengthen the wait")
 	}
 	s.session.Close()
-	if _, err := p.InitiateExchange(context.Background(), interaction.ExchangeOptions{}); !errors.Is(err, exchange.ErrSessionClosed) {
+	if _, err := p.InitiateExchange(context.Background(), peer.ExchangeOptions{}); !errors.Is(err, exchange.ErrSessionClosed) {
 		t.Fatalf("exchange on a closed session: %v", err)
 	}
 }
@@ -138,16 +141,16 @@ func TestPeerProvider(t *testing.T) {
 	if addr, ok := prov.PeerAddress(); !ok || addr != p.Address() || prov.Manager() != s.mgr || c.Session() != session {
 		t.Fatalf("peer address %+v, session %v", addr, c.Session())
 	}
-	if prov.ReadPathsSupported() != 9 || prov.SubscribePathsSupported() != 3 || prov.MaximumPeerResponseTime(0, true) <= prov.MaximumPeerResponseTime(0, false) {
+	if prov.Limits().ResponseTime(0, true) <= prov.Limits().ResponseTime(0, false) {
 		t.Fatal("provider answers")
 	}
-	x, err := prov.InitiateExchange(context.Background(), interaction.ExchangeOptions{RequireExistingSession: true})
+	x, err := prov.InitiateExchange(context.Background(), peer.ExchangeOptions{RequireExistingSession: true})
 	if err != nil || x.Session() != session {
 		t.Fatalf("exchange %v, %v", x, err)
 	}
 	x.Close()
 	session.Close()
-	if _, err := prov.InitiateExchange(context.Background(), interaction.ExchangeOptions{RequireExistingSession: true}); !errors.Is(err, interaction.ErrNoSession) {
+	if _, err := prov.InitiateExchange(context.Background(), peer.ExchangeOptions{RequireExistingSession: true}); !errors.Is(err, peer.ErrNoSession) {
 		t.Fatalf("without a session: %v", err)
 	}
 	if prov.VerifyReachability(context.Background()) {
@@ -156,7 +159,7 @@ func TestPeerProvider(t *testing.T) {
 }
 
 // TestMaximumPeerResponseTimeCarriesLocalPad (W4-ctlim-07): with a local
-// MRP margin configured, the provider's MaximumPeerResponseTime — the
+// MRP margin configured, the interaction's MaximumPeerResponseTime — the
 // subscription liveness timeout's term — pads our own retransmissions,
 // as matter.js passes localAdditionalMrpDelay and localFixedMrpBackoff
 // (PeerExchangeProvider.ts:146-156, ExchangeManager.ts:607-619).
@@ -231,7 +234,7 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 	}{
 		{"the newest session", false, true, nil},
 		{"the newest session, an existing one required", true, true, nil},
-		{"none, an existing one required", true, false, interaction.ErrNoSession},
+		{"none, an existing one required", true, false, peer.ErrNoSession},
 		{"none: connected again", false, false, context.Canceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,7 +267,7 @@ func TestPeerExchangeAfterTheSlot(t *testing.T) {
 			defer cancel()
 			done := make(chan result, 1)
 			go func() {
-				x, err := interaction.PeerProvider(p).InitiateExchange(ctx, interaction.ExchangeOptions{RequireExistingSession: tc.existing, ConnectionTimeout: -1})
+				x, err := interaction.PeerProvider(p).InitiateExchange(ctx, peer.ExchangeOptions{RequireExistingSession: tc.existing, ConnectionTimeout: -1})
 				done <- result{x, err}
 			}()
 			until(t, func() bool { return slots.Count() == 1 })
@@ -316,5 +319,58 @@ func until(t *testing.T, cond func() bool) {
 		if time.Now().After(end) {
 			t.Fatal("timed out")
 		}
+	}
+}
+
+// TestPathLimitsOfThePeer: a read or a subscription with more paths than the
+// peer is known to take says so in the log; what the peer states goes before
+// the default (PeerExchangeProvider.ts:35-41, ClientInteraction.ts:334-337,
+// :1033-1036 at effbe2151).
+func TestPathLimitsOfThePeer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		stated      *peer.PathLimits
+		read, subsc int // the limits that hold
+	}{
+		{"nothing known", nil, interaction.DefaultReadPathsSupported, interaction.DefaultSubscribePathsSupported},
+		{"nothing stated", &peer.PathLimits{}, interaction.DefaultReadPathsSupported, interaction.DefaultSubscribePathsSupported},
+		{"both stated", &peer.PathLimits{Read: 12, Subscribe: 5}, 12, 5},
+		{"one stated", &peer.PathLimits{Subscribe: 20}, interaction.DefaultReadPathsSupported, 20},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := newScripted(t)
+			p, err := peerSet(t, s).AddKnownPeer(peer.Descriptor{Address: exchange.PeerAddress{FabricIndex: 1, NodeID: 0x2222}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.stated != nil {
+				p.SetPathLimits(func() peer.PathLimits { return *tc.stated })
+			}
+			var log bytes.Buffer
+			c := interaction.ForPeer(p, interaction.Config{Logger: slog.New(slog.NewTextHandler(&log, nil)), Subscriptions: interaction.NewSubscriptions(interaction.SubscriptionsConfig{})})
+			existing := interaction.ClientRequest{RequireExistingSession: true} // the request ends before it is sent
+			told := func(event string, send func(paths []im.ConcreteAttributePath) error, limit int) {
+				t.Helper()
+				for _, n := range []int{limit, limit + 1} {
+					log.Reset()
+					if err := send(make([]im.ConcreteAttributePath, n)); !errors.Is(err, peer.ErrNoSession) {
+						t.Fatalf("%d paths: %v", n, err)
+					}
+					if got := strings.Contains(log.String(), event); got != (n > limit) {
+						t.Errorf("%d paths, limit %d: %s in the log is %v", n, limit, event, got)
+					}
+				}
+			}
+			told("interaction.read_paths", func(paths []im.ConcreteAttributePath) error {
+				_, err := c.Read(t.Context(), interaction.ReadRequest{ClientRequest: existing, Attributes: paths})
+				return err
+			}, tc.read)
+			told("interaction.subscribe_paths", func(paths []im.ConcreteAttributePath) error {
+				_, err := c.Subscribe(t.Context(), interaction.SubscribeRequest{ClientRequest: existing, Attributes: paths})
+				return err
+			}, tc.subsc)
+		})
 	}
 }

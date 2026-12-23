@@ -70,6 +70,8 @@ type Peer struct {
 	litOperating atomic.Pointer[func() bool]
 	// mediumOf reports the peer's network medium (SetMedium).
 	mediumOf atomic.Pointer[func() Medium]
+	// pathLimitsOf reports what the peer states of itself (SetPathLimits).
+	pathLimitsOf atomic.Pointer[func() PathLimits]
 	// preferTCP is the TCP transport preference (SetTransportPreference),
 	// guarded by mu.
 	preferTCP bool
@@ -159,6 +161,29 @@ func (p *Peer) medium() *Medium {
 	}
 	m := (*fn)()
 	return &m
+}
+
+// PathLimits are the numbers of paths a peer says it takes in one request; 0
+// is a number it does not state.
+type PathLimits struct{ Read, Subscribe int }
+
+// SetPathLimits sets the report of what the peer states in its
+// BasicInformation's CapabilityMinima. nil removes it.
+func (p *Peer) SetPathLimits(fn func() PathLimits) {
+	if fn == nil {
+		p.pathLimitsOf.Store(nil)
+		return
+	}
+	p.pathLimitsOf.Store(&fn)
+}
+
+// PathLimits are the numbers of paths the peer states, 0 while unknown
+// (packages/protocol/src/peer/Peer.ts:243-249 at effbe2151).
+func (p *Peer) PathLimits() PathLimits {
+	if fn := p.pathLimitsOf.Load(); fn != nil {
+		return (*fn)()
+	}
+	return PathLimits{}
 }
 
 // Networks are the network profiles of the peer's set.

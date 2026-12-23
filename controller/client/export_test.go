@@ -421,3 +421,12 @@ func StoredAsLeft(st Store, id string) (bool, error) {
 	rec, err := decodeRecord(values)
 	return rec.leaving, err
 }
+
+// PeerLimits are the limits n's interaction has of its peer.
+func PeerLimits(n *Node) (interaction.PeerLimits, error) {
+	ia, err := n.interaction()
+	if err != nil {
+		return interaction.PeerLimits{}, err
+	}
+	return ia.Provider().Limits(), nil
+}

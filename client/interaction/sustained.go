@@ -609,7 +609,7 @@ func (s *Subscription) wakefulness() *icd.PeerWakefulness {
 
 // tracedAttempt is one sustained attempt's subscribe, a
 // matter.im.subscribe client span of its own (concept v16 §E).
-func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, opts ExchangeOptions) (sub *Subscription, err error) {
+func (c *Interaction) tracedAttempt(ctx context.Context, peer exchange.PeerAddress, req SubscribeRequest, opts clientpeer.ExchangeOptions) (sub *Subscription, err error) {
 	ctx, sp := c.trace().Start(ctx, contract.SpanIMSubscribe, contract.SpanClient)
 	defer func() { endSubscribe(sp, sub, err) }()
 	traceSubscribeRequest(sp, req)
