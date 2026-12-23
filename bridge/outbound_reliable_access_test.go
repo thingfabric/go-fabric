@@ -15,7 +15,7 @@ import (
 // The tests' short forms of the outbound tracker's calls.
 
 // newTestTracker is a tracker on its own.
-func newTestTracker(baseInterval func(datatype.SessionID, time.Time) time.Duration, clk clock.Clock) *outboundReliableTracker {
+func newTestTracker(baseInterval func(datatype.SessionID) time.Duration, clk clock.Clock) *outboundReliableTracker {
 	return newOutboundReliableTracker(outboundConfig{clock: clk, baseInterval: baseInterval})
 }
 
