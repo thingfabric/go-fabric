@@ -83,7 +83,7 @@ func TestSignalStatusResponseRX_NoPendingWait_IsNoop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// No wait is registered — must not panic.
-		b.signalStatusResponseRX(0, 7, true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 0, ExchangeID: 7, Initiator: true}, contract.StatusSuccess)
 	})
 }
 
@@ -97,7 +97,7 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 		)
 		ch := make(chan statusAnswer, 1)
 		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, ch)
-		b.signalStatusResponseRX(datatype.SessionID(sess), datatype.ExchangeID(exch), true, contract.StatusInvalidSubscription)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: datatype.SessionID(sess), ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusInvalidSubscription)
 		// The channel should carry the status and be closed.
 		select {
 		case answer, open := <-ch:
@@ -129,11 +129,11 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		b := newStartedBridge(t)
 		const exch = uint16(5)
 
-		waitCh := b.armStatusResponseWait(10, datatype.ExchangeID(exch), true)
+		waitCh := b.armStatusResponseWait(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true})
 
 		// A StatusResponse for a different session on the same exchange ID
 		// must not release the waiter.
-		b.signalStatusResponseRX(20, datatype.ExchangeID(exch), true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 20, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
@@ -142,7 +142,7 @@ func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 		}
 
 		// The StatusResponse for the actual owning session releases it.
-		b.signalStatusResponseRX(10, datatype.ExchangeID(exch), true, contract.StatusSuccess)
+		b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: 10, ExchangeID: datatype.ExchangeID(exch), Initiator: true}, contract.StatusSuccess)
 		select {
 		case <-waitCh:
 			// OK — closed.
@@ -452,31 +452,31 @@ func TestEndpointCount_StartedBridgeWithoutSources_IsZero(t *testing.T) {
 	})
 }
 
-// ─── replyTimedStatus ────────────────────────────────────────────────────────
+// ─── replyStatus ────────────────────────────────────────────────────────
 
-// TestReplyTimedStatus_NilSrc_DoesNotPanic verifies that replyTimedStatus
+// TestReplyStatus_NilSrc_DoesNotPanic verifies that replyStatus
 // does not panic when src is nil (send fails; error is returned).
-func TestReplyTimedStatus_NilSrc_DoesNotPanic(t *testing.T) {
+func TestReplyStatus_NilSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 1}
 		// nil src → sendReply will fail; function must not panic.
-		_ = b.replyTimedStatus(nil, hdr, proto, "test", contract.StatusSuccess)
+		_ = b.replyStatus(inbound{src: nil, hdr: hdr, proto: proto}, "test", contract.StatusSuccess)
 	})
 }
 
-// TestReplyTimedStatus_WithSrc_DoesNotPanic verifies that replyTimedStatus
+// TestReplyStatus_WithSrc_DoesNotPanic verifies that replyStatus
 // returns without panicking when src is a valid loopback address (reply goes
 // out on the wire; session=0 so no encryption needed).
-func TestReplyTimedStatus_WithSrc_DoesNotPanic(t *testing.T) {
+func TestReplyStatus_WithSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		hdr := &message.Header{SessionID: 0, MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{ExchangeID: 2}
-		_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", contract.StatusSuccess)
+		_ = b.replyStatus(inbound{src: loopbackSrc(), hdr: hdr, proto: proto}, "test", contract.StatusSuccess)
 	})
 }
 
@@ -539,7 +539,7 @@ func TestHandleDatagram_TooShortDoesNotPanic(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Must not panic; errors are silently dropped by handleDatagram.
-		b.handleDatagram([]byte{0x00}, loopbackSrc())
+		b.handleDatagram([]byte{0x00}, loopbackSrc().UDPAddr)
 	})
 }
 

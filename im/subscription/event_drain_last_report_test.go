@@ -70,7 +70,7 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 			if !last.Equal(t0) {
 				t.Fatalf("the last report moved to %v after a drain that sent nothing, want %v", last, t0)
 			}
-			sub.markDirty(attrPath)
+			sub.markDirty([]im.ConcreteAttributePath{attrPath})
 			if work, due := sub.drainDue(now, src, false); !due || len(work.paths) != 1 || len(work.events) != 0 {
 				t.Fatalf("the dirty attribute past its floor is held back: due=%v, work %+v, want its 1 path", due, work)
 			}

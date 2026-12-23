@@ -446,17 +446,17 @@ func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 		lookup := &harnessLookup{session: sess}
 		b.AttachSessionLookup(lookup)
 		sid := harnessLocalSessionID
-		udpA := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1}
-		udpB := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 2}
+		udpA := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1}}
+		udpB := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 2}}
 		route := b.routeFor(&fakeConn{})
 
 		b.bindSessionRoute(sid, udpA)
 		b.bindSessionRoute(sid, udpB)
-		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != udpB {
 			t.Fatalf("UDP rebinding lost: %v", got)
 		}
 		b.bindSessionRoute(sid, route)
-		if got, _ := b.routes.loadPeer(sid); got != net.Addr(udpB) {
+		if got, _ := b.routes.loadPeer(sid); got != udpB {
 			t.Fatalf("UDP session moved to TCP: %v", got)
 		}
 
@@ -512,32 +512,26 @@ func TestRouteHelpers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
 		var nilUDP *net.UDPAddr
-		if !isNilRoute(nil) || !isNilRoute(nilUDP) || !isNilRoute((*connRoute)(nil)) || isNilRoute(&net.TCPAddr{}) {
-			t.Fatal("isNilRoute")
+		if routeOf(nil) != nil || routeOf(nilUDP) != nil || routeOf(&net.TCPAddr{}) != nil {
+			t.Fatal("a route without a UDP peer address")
 		}
 		if b.routeFor(nil) != nil || b.routeFor(b.udpConn(nil)) != nil {
 			t.Fatal("routeFor on nil connection")
 		}
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
-		if got := b.routeFor(b.udpConn(src)); got != net.Addr(src) {
+		src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}}
+		if got := b.routeFor(b.udpConn(src.UDPAddr)); got != src {
 			t.Fatalf("UDP adapter route = %v", got)
 		}
 		c := &fakeConn{}
 		r := b.routeFor(c)
-		if b.routeFor(c) != r || r.Network() != "tcp" || r.String() == "" || routeUsesMRP(r) || !routeUsesMRP(src) {
+		if b.routeFor(c) != r || r.Network() != "tcp" || r.String() == "" || usesMRP(r) || !usesMRP(src) {
 			t.Fatal("connection route identity / reliability")
 		}
 		if err := sendVia(nil, src, []byte{1}); !errors.Is(err, errNoRoute) {
 			t.Fatalf("UDP without listener: %v", err)
 		}
-		if err := sendVia(nil, nilUDP, []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("nil UDP: %v", err)
-		}
-		if err := sendVia(nil, (*connRoute)(nil), []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("nil conn route: %v", err)
-		}
-		if err := sendVia(nil, &net.TCPAddr{}, []byte{1}); !errors.Is(err, errNoRoute) {
-			t.Fatalf("foreign addr: %v", err)
+		if err := sendVia(nil, nil, []byte{1}); !errors.Is(err, errNoRoute) {
+			t.Fatalf("no route: %v", err)
 		}
 		if b.evictConn(&fakeConn{}) != nil {
 			t.Fatal("evicting a connection that never carried a message")
@@ -600,13 +594,11 @@ func TestHandshakeHoldNeedsAConnection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		r := &connRoute{}
-		b.holdHandshake(r, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false)
-		b.holdHandshake((*connRoute)(nil), HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}, false) // a nil route: nothing to hold, no panic
-		b.routes.lock()
-		defer b.routes.unlock()
-		if len(r.handshakes) != 0 {
-			t.Fatalf("a route without a connection holds %d handshakes", len(r.handshakes))
+		key := HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 1}
+		for _, src := range []peerRoute{nil, loopbackSrc()} {
+			b.holdHandshake(src, key, false)
+			b.releaseHandshake(src, key)
 		}
+		b.releaseCASEHandshakeEverywhere(key) // nothing held, and nothing to look at
 	})
 }

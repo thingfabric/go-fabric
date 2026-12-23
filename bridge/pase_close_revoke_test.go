@@ -71,7 +71,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev.br.bindSessionRoute(e.SessionID(), conn.LocalAddr())
+	dev.br.bindSessionRoute(e.SessionID(), routeOf(conn.LocalAddr()))
 	w = NewDisarmedWindowForTest()
 	dev.br.AttachCommissioningWindow(w)
 	return dev, w, e.SessionID(), peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[datatype.SessionID]*channel.Session{peerSessionID: peerSess}}

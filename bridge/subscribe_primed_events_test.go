@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // TestEventInThePrimingReportIsNotReportedAgain (review II,
@@ -49,8 +50,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 			MaxIntervalCeiling: 60,
 			KeepSubscriptions:  true,
 		}
-		var stamp im.ReportData
-		sub, err := b.registerSubscription(src, hdr, req, b.sessionSubject(hdr.SessionID, false), &stamp)
+		sub, err := b.registerSubscription(inbound{src: src, hdr: hdr}, req, b.sessionSubject(hdr.SessionID, false), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,8 +61,8 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 		if len(primed.EventReports) != 1 {
 			t.Fatalf("the priming report carries %d events, want the one fired", len(primed.EventReports))
 		}
-		primed.HasSubscription, primed.SubscriptionID = stamp.HasSubscription, stamp.SubscriptionID
-		if err := b.sendSubscribeResponse(context.Background(), src, hdr, proto, req, sub.ID, primed); err != nil {
+		primed.HasSubscription, primed.SubscriptionID = true, sub.ID
+		if err := b.sendSubscribeResponse(context.Background(), inbound{src: src, hdr: hdr, proto: proto}, req, sub.ID, primed); err != nil {
 			t.Fatalf("sendSubscribeResponse: %v", err)
 		}
 		subscriptionseam.Of(mgr).Tick(context.Background(), b.clk().Now().Add(2*time.Second))
@@ -136,7 +136,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 				}
 				rproto, _, err := message.UnmarshalProtocolHeader(plain)
 				if err == nil && rproto.Opcode == im.OpcodeReportData {
-					b.signalStatusResponseRX(hdr.SessionID, rproto.ExchangeID, rproto.Initiator, contract.StatusSuccess)
+					b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: hdr.SessionID, ExchangeID: rproto.ExchangeID, Initiator: rproto.Initiator}, contract.StatusSuccess)
 				}
 			}
 		}()

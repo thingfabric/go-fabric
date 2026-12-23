@@ -52,7 +52,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 		}
 		return len(r.Attributes)
 	}
-	wildcardEndpoint := func(cluster datatype.ClusterID, flags uint32) im.ConcreteAttributePath {
+	wildcardEndpoint := func(cluster datatype.ClusterID, flags im.WildcardPathFlags) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Cluster: cluster, HasCluster: true, WildcardPathFlags: flags}
 	}
 
@@ -61,7 +61,7 @@ func TestWildcardPathFlagsParityMatterJS(t *testing.T) { //nolint:tparallel // t
 	cases := []struct {
 		name    string
 		cluster datatype.ClusterID
-		flags   uint32
+		flags   im.WildcardPathFlags
 		count   int
 	}{
 		{"no", basicinfo.ClusterID, 0, 23 + goBasicInformationExtra},

@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"reflect"
 	"sync"
 	"sync/atomic"
@@ -40,7 +39,7 @@ import (
 type subTarget struct {
 	// src is where the peer is reached; a *foreignRoute when another
 	// stack of the node keeps the session (foreign_session.go).
-	src                 net.Addr
+	src                 peerRoute
 	hasPeerSourceNodeID bool
 	peerSourceNodeID    datatype.NodeID
 	sessionID           datatype.SessionID
@@ -830,12 +829,6 @@ func (b *Bridge) recordOngoingReport(st *reportState, sub *subscription.Subscrip
 	}
 }
 
-// reportAnswerBoundForTests, when set, replaces the bound of
-// [Bridge.awaitReportAnswer] — set by this package's tests only, so the
-// many that leave a report unanswered do not wait out the production bound.
-// Zero in production.
-var reportAnswerBoundForTests time.Duration
-
 // awaitReportAnswer waits for the peer's StatusResponse to an ongoing
 // report's last message, armed by [Bridge.sendInitiatedReportArmed]:
 // answered with its status, or not — the wait ran out, or it was disarmed
@@ -853,12 +846,9 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 	// BD-Matter-Subscription-ReportWaitBound); whether it can come out
 	// shorter than matter.js's is not established.
 	timeout := b.chunkStatusResponseTimeout(target.src, target.sessionID)
-	if reportAnswerBoundForTests > 0 && b.reports.chunkTimeoutOverride == 0 {
-		timeout = reportAnswerBoundForTests
-	}
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
-	defer b.disarmStatusResponseWait(target.sessionID, exchangeID, true)
+	defer b.disarmStatusResponseWait(reportExchangeKey(target.sessionID, exchangeID))
 	select {
 	case st, ok := <-wait:
 		if !ok {
@@ -867,7 +857,7 @@ func (b *Bridge) awaitReportAnswer(target reportSend, exchangeID datatype.Exchan
 				slog.String("hint", "wait ended without an answer"))
 			return statusAnswer{}, false, false
 		}
-		b.expediteDuplicateAck(target.sessionID, exchangeID, true)
+		b.expediteDuplicateAck(reportExchangeKey(target.sessionID, exchangeID))
 		b.runAckPumpOnce(b.clk().Now())
 		return st, true, false
 	case <-target.abort:
@@ -912,7 +902,7 @@ func (b *Bridge) noteReportUndelivered(sessionID datatype.SessionID, exchangeID 
 		b.noteSubscriptionSendError(sub, "report_undelivered", mrp.ErrMaxRetransmissionsReached)
 		owed.requeue(sub)
 	}
-	b.disarmStatusResponseWait(sessionID, exchangeID, true)
+	b.disarmStatusResponseWait(reportExchangeKey(sessionID, exchangeID))
 }
 
 // closeSubscriptionByExchange ends the subscription whose latest ongoing
@@ -1027,7 +1017,7 @@ func (b *Bridge) reportSubject(target subTarget) (s contract.Subject, ok bool) {
 	case s.Fabric != subscriber.Fabric || s.NodeID != subscriber.NodeID:
 		return contract.Subject{}, false
 	}
-	s.LargeMessage = routeCarriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
+	s.LargeMessage = carriesLargeMessages(b.currentPeerAddr(target.sessionID, target.src))
 	return s, true
 }
 
@@ -1066,7 +1056,7 @@ func (b *Bridge) nextOutboundExchangeID() datatype.ExchangeID {
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484
 // sendDataReport at effbe2151).
 //
-// Like [Bridge.streamPrimingChunks] it waits for the peer's IM
+// Like [Bridge.streamChunks] it waits for the peer's IM
 // StatusResponse to each chunk but the last before sending the next — the
 // Matter chunking handshake (§10.2.3), and what matter.js does for an
 // ongoing report too (InteractionMessenger.ts sendDataReport →
@@ -1099,7 +1089,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 	}
 	leg := chunkLeg{
 		op: op, src: target.src,
-		sessionID: target.sessionID, exchangeID: target.exchangeID, role: true, opcode: im.OpcodeReportData,
+		exchange: reportExchangeKey(target.sessionID, target.exchangeID), opcode: im.OpcodeReportData,
 		send: func(i int, body []byte) (datatype.MessageCounter, error) {
 			if i > 0 {
 				// Chunk N+1 piggybacks the ack of the peer's StatusResponse
@@ -1184,7 +1174,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 // [Bridge.awaitFlushedReport], which disarms it. A failed send disarms
 // it here.
 func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportData, arm bool) (counters []datatype.MessageCounter, exchangeID datatype.ExchangeID, wait <-chan statusAnswer, err error) {
-	if r, ok := target.src.(*foreignRoute); ok {
+	if r := foreignOf(target.src); r != nil {
 		return b.sendForeignReport(r, target, report, arm)
 	}
 	freshExchangeID := b.nextOutboundExchangeID()
@@ -1196,7 +1186,7 @@ func (b *Bridge) sendInitiatedReportArmed(target reportSend, report im.ReportDat
 	counters, wait, err = b.sendReportChunksNotify(freshTarget, report, arm)
 	if err != nil {
 		if arm {
-			b.disarmStatusResponseWait(target.sessionID, freshExchangeID, true)
+			b.disarmStatusResponseWait(reportExchangeKey(target.sessionID, freshExchangeID))
 		}
 		return nil, 0, nil, err
 	}
@@ -1233,10 +1223,10 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 	timeout := flushStatusResponseTimeout
 	timer := b.clk().NewTimer(timeout)
 	defer timer.Stop()
-	defer b.disarmStatusResponseWait(sessionID, exchangeID, true)
+	defer b.disarmStatusResponseWait(reportExchangeKey(sessionID, exchangeID))
 	select {
 	case answer, answered = <-wait:
-		b.expediteDuplicateAck(sessionID, exchangeID, true)
+		b.expediteDuplicateAck(reportExchangeKey(sessionID, exchangeID))
 		b.runAckPumpOnce(b.clk().Now())
 		b.logger.DebugContext(ctx, "matter.tx."+op+".flush_answered",
 			slog.Int("exchange_id", int(exchangeID)),
@@ -1259,7 +1249,7 @@ func (b *Bridge) awaitFlushedReport(ctx context.Context, op string, sessionID da
 // does not also send it standalone. target is returned unchanged when
 // nothing is owed or no tracker is wired.
 func (b *Bridge) piggybackOwedAck(target reportSend) reportSend {
-	if counter, ok := b.takeOwedAck(target.sessionID, target.exchangeID, true); ok {
+	if counter, ok := b.takeOwedAck(reportExchangeKey(target.sessionID, target.exchangeID)); ok {
 		target.hasAck = true
 		target.ackCounter = counter
 	}
@@ -1285,12 +1275,12 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// route on every new counter, connectedhomeip's rule (the route
 	// comment in receive.go; by_design BD-chip-SessionRouteByNewCounter).
 	dest := b.currentPeerAddr(target.sessionID, target.src)
-	if listener == nil && !isConnRoute(dest) {
+	if dest != nil && listener == nil && dest.needsListener() {
 		return 0, ErrUnsolicitedListenerMissing
 	}
 	// Over a reliable connection MRP is off: no R flag, no piggybacked
 	// acknowledgement (matter.js MessageExchange.ts:706, :685-691).
-	usesMRP := routeUsesMRP(dest)
+	usesMRP := usesMRP(dest)
 
 	// sendUnsolicitedIM is the low-level primitive that ships an IM
 	// datagram on whichever exchange the caller has prepared in `target`.
@@ -1368,12 +1358,12 @@ func (b *Bridge) sendUnsolicitedIM(target reportSend, opcode uint8, payload []by
 	// sendDataReportMessage sets for a closed subscription's report
 	// (InteractionMessenger.ts:813-858, `disableMrpLogic: !waitForAck`).
 	// The peer's ack then finds no
-	// entry, a no-op ([outboundReliableTracker.Ack]).
+	// entry, a no-op ([outboundReliableTracker.AckOnExchange]).
 	track := tracker != nil && respProto.NeedsAck && !target.flush
 	if track {
 		// Not sent while an earlier message of the exchange waits for its
-		// acknowledgement ([outboundReliableTracker.TrackOnExchange]; hs 4b).
-		if err := tracker.TrackOnExchange(counter, target.sessionID, target.exchangeID, true, datagram, dest, b.clk().Now()); err != nil {
+		// acknowledgement ([outboundReliableTracker.track]; hs 4b).
+		if err := tracker.track(outboundMessage{exchange: reportExchangeKey(target.sessionID, target.exchangeID), counter: counter, datagram: datagram, dest: dest}, b.clk().Now()); err != nil {
 			return 0, err
 		}
 	}

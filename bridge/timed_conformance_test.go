@@ -97,7 +97,7 @@ func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(
 		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}}) // AdministratorCommissioning
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003C, Command: 0x0}) // AdministratorCommissioning.OpenCommissioningWindow on the root, which serves it here

@@ -244,7 +244,7 @@ func (x *fakeForeignExchange) Close() {
 type ownEnd struct {
 	id   datatype.SessionID
 	conn *memnet.Conn
-	addr *net.UDPAddr
+	addr udpRoute
 	peer *channel.Session
 }
 
@@ -441,7 +441,7 @@ func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.Excha
 			if m.meanwhile != nil {
 				m.meanwhile()
 			}
-			_ = r.b.handleIMOpcode(t.Context(), on.addr, hdr, message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}, m.payload)
+			_ = r.b.handleIMOpcode(t.Context(), inbound{src: on.addr, hdr: hdr, proto: message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: m.opcode, ExchangeID: exchangeID, Initiator: true}}, m.payload)
 		}
 	}()
 	var got []stackMessage
@@ -476,7 +476,7 @@ func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.Excha
 		}
 		got = append(got, stackMessage{opcode: p.Opcode, payload: plain[pl:], exchange: p.ExchangeID})
 		if p.Opcode == im.OpcodeReportData {
-			r.b.signalStatusResponseRX(on.id, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+			r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: on.id, ExchangeID: p.ExchangeID, Initiator: p.Initiator}, contract.StatusSuccess)
 		}
 	}
 }
@@ -1004,7 +1004,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.b.signalStatusResponseRX(stackOwnID, p.ExchangeID, p.Initiator, contract.StatusSuccess)
+		r.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: stackOwnID, ExchangeID: p.ExchangeID, Initiator: p.Initiator}, contract.StatusSuccess)
 		return p.Opcode
 	}
 	t.Run("from the other stack to the bridge", func(t *testing.T) {

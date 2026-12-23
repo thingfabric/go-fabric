@@ -42,12 +42,6 @@ type icdPorts struct {
 // (fixedBackoff). Zero, the default, pads nothing.
 func (b *Bridge) SetLocalFixedMRPBackoff(d time.Duration) {
 	b.icd.fixedBackoff.Store(int64(d))
-	b.mu.RLock()
-	t := b.outboundReliable
-	b.mu.RUnlock()
-	if t != nil {
-		t.fixedBackoff.Store(int64(d))
-	}
 }
 
 // LocalFixedMRPBackoff is the pad SetLocalFixedMRPBackoff set.
@@ -156,11 +150,11 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 	var found *net.UDPAddr
 	udp := func(id datatype.SessionID) bool {
 		raw, _ := b.routes.peerAddr(id)
-		addr, ok := raw.(*net.UDPAddr)
-		if !ok || addr == nil {
+		addr, ok := raw.(udpRoute)
+		if !ok {
 			return false
 		}
-		found = addr
+		found = addr.UDPAddr
 		return true
 	}
 	if f, ok := reg.(NewestPeerSessionFinder); ok {
@@ -178,15 +172,15 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 		}
 		return nil
 	}
-	b.routes.rangePeers(func(sid datatype.SessionID, v net.Addr) bool {
-		addr, ok := v.(*net.UDPAddr)
-		if !ok || addr == nil {
+	b.routes.rangePeers(func(sid datatype.SessionID, v peerRoute) bool {
+		addr, ok := v.(udpRoute)
+		if !ok {
 			return true
 		}
 		if d, known := b.describeSession(sid); !known || d.Fabric != fabricIndex || d.PeerNodeID != nodeID {
 			return true
 		}
-		found = addr
+		found = addr.UDPAddr
 		return false
 	})
 	return found
@@ -196,9 +190,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID dat
 // the attached operational resolver (AttachOperationalResolver); nil
 // without a resolver or an answer.
 func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (*net.UDPAddr, error) {
-	b.resumption.mu.Lock()
-	r := b.resumption.resolver
-	b.resumption.mu.Unlock()
+	_, r := b.initiations.ports()
 	if r == nil {
 		return nil, nil
 	}

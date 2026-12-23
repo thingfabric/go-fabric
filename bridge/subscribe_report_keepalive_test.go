@@ -109,7 +109,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		}))
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		const subID uint32 = 4242
 		b.plantTarget(subID, subTarget{

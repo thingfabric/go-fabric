@@ -161,30 +161,28 @@ func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	return s.sessionID
 }
 
-// markDirty records that an attribute path has a pending change. The
-// caller wakes the engine ([Manager.wake]).
-func (s *Subscription) markDirty(path im.ConcreteAttributePath) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return
+// covered is which of the changed paths the subscription asked for.
+func (s *Subscription) covered(changed []im.ConcreteAttributePath) []im.ConcreteAttributePath {
+	var out []im.ConcreteAttributePath
+	for _, path := range changed {
+		if slices.ContainsFunc(s.AttributePaths, func(p im.ConcreteAttributePath) bool { return pathMatches(p, path) }) {
+			out = append(out, path)
+		}
 	}
-	if s.pendingDirty == nil {
-		s.pendingDirty = make(map[im.ConcreteAttributePath]struct{})
-	}
-	s.pendingDirty[path] = struct{}{}
+	return out
 }
 
 // maxReportLinks bounds the links one report keeps
-// ([Subscription.markDirtyLinked]): the first changes since the last
+// ([Subscription.markDirty]): the first changes since the last
 // report, so a burst of changes costs a bounded span, not one link each
 // (concept v16 §E).
 const maxReportLinks = 8
 
-// markDirtyLinked is [Subscription.markDirty] for every path of one
-// change, made under link: link is kept for the next report's span while
-// fewer than [maxReportLinks] are. A nil link is kept by none.
-func (s *Subscription) markDirtyLinked(link context.Context, paths []im.ConcreteAttributePath) {
+// markDirty records that the paths of one change have a value to report. Each of
+// links, the contexts the change was made under, is kept for the next report's
+// span while fewer than [maxReportLinks] are. The caller wakes the engine
+// ([Manager.wake]).
+func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -196,8 +194,10 @@ func (s *Subscription) markDirtyLinked(link context.Context, paths []im.Concrete
 	for _, p := range paths {
 		s.pendingDirty[p] = struct{}{}
 	}
-	if link != nil && len(s.pendingLinks) < maxReportLinks {
-		s.pendingLinks = append(s.pendingLinks, link)
+	for _, link := range links {
+		if link != nil && len(s.pendingLinks) < maxReportLinks {
+			s.pendingLinks = append(s.pendingLinks, link)
+		}
 	}
 }
 

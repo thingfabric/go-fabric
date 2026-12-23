@@ -18,7 +18,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -44,7 +43,7 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 	t.Helper()
 	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 
-	if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+	if err := b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req); err != nil {
 		t.Fatalf("handleSubscribeRequest: %v", err)
 	}
 
@@ -59,11 +58,11 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 
 // newSubscribeTestPeer opens a socket on n, the bridge's network,
 // standing in for the commissioner, closed via t.Cleanup.
-func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
+func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, udpRoute) {
 	t.Helper()
 	peerConn := memPeer(t, n)
 	addr := peerConn.UDPAddr()
-	return peerConn, addr
+	return peerConn, udpRoute{addr}
 }
 
 // decodeSubscribeStatusResponse asserts got is a StatusResponse and
@@ -249,7 +248,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 			MaxIntervalCeiling: 60,
 		}
 		_, peerAddr := newSubscribeTestPeer(t, nw)
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+		_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
 		if n := mgr.Active(); n != 0 {
 			t.Fatalf("mgr.Active() = %d, want 0", n)
 		}

@@ -55,7 +55,7 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 		b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
 		peerConn := memPeer(t, nw)
-		peerAddr := peerConn.UDPAddr()
+		peerAddr := udpRoute{peerConn.UDPAddr()}
 
 		buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
 			encodeReliabilityTestTimedRequest(t, 5000),

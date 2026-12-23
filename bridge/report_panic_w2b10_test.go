@@ -115,7 +115,9 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 
 		opcodes := answerReportChunks(b, peerConn)
 		done := make(chan error, 1)
-		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		go func() {
+			done <- b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: hdr, proto: proto}, req)
+		}()
 		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
 			t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
 		}

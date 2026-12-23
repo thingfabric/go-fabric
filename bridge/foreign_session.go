@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -125,9 +126,8 @@ type ForeignSendOptions struct {
 	Abort <-chan struct{}
 }
 
-// foreignRoute is the route of a [ForeignSession]: it stands wherever
-// the bridge names where a message goes, as a *net.UDPAddr or a [connRoute]
-// does for a session of its own. The one a subscription keeps names the
+// foreignRoute is the route of a [ForeignSession]: the [peerRoute]
+// of a session another stack keeps. The one a subscription keeps names the
 // session; the one a request or a report runs on carries its exchange too.
 type foreignRoute struct {
 	session ForeignSession
@@ -147,7 +147,7 @@ type foreignLeg struct {
 	once bool
 }
 
-var _ net.Addr = (*foreignRoute)(nil)
+var _ peerRoute = (*foreignRoute)(nil)
 
 // Network implements [net.Addr].
 func (r *foreignRoute) Network() string { return "session" }
@@ -188,16 +188,6 @@ func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 		return fmt.Errorf("%w: %w", ErrReplySend, err)
 	}
 	return nil
-}
-
-// reportRoute is the route a subscription made over src keeps for its
-// reports: a [foreignRoute] without the request's exchange, src itself
-// otherwise.
-func reportRoute(src net.Addr) net.Addr {
-	if r, ok := src.(*foreignRoute); ok {
-		return &foreignRoute{session: r.session, added: r.added}
-	}
-	return src
 }
 
 // AddForeignSession makes s, a session another stack of the node keeps,
@@ -256,9 +246,9 @@ func (b *Bridge) AddForeignSession(s ForeignSession) (remove func(), err error) 
 // sub or this look finds the table without the session. A session of the
 // bridge needs none of it: its turn keeps its close behind the request. A
 // subscription that moved to a newer session since is that session's.
-func (b *Bridge) foreignGone(src net.Addr, sub *subscription.Subscription) bool {
-	r, ok := src.(*foreignRoute)
-	return ok && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
+func (b *Bridge) foreignGone(src peerRoute, sub *subscription.Subscription) bool {
+	r := foreignOf(src)
+	return r != nil && sub.CurrentSessionID() == r.session.ID() && !b.keeps(r)
 }
 
 // keeps reports whether the bridge still knows the session of r, a request's or
@@ -303,7 +293,7 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 	// told, and a sweep collects it.
 	defer b.endForeignExchange(key)
 	for {
-		if err := b.handleIMOpcode(ctx, route, hdr, proto, payload); err != nil || !b.expectsMore(key) {
+		if err := b.handleIMOpcode(ctx, inbound{src: route, hdr: hdr, proto: proto}, payload); err != nil || !b.expectsMore(key) {
 			return err
 		}
 		var err error
@@ -318,7 +308,7 @@ func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID,
 // timed interaction whose write or invoke has not come.
 func (b *Bridge) expectsMore(key mrp.ExchangeKey) bool {
 	_, timed := b.routing.timedDeadlines.Load(key)
-	return timed || b.writeContinues(key)
+	return timed || b.routing.writeOpen(key, clock.MonotonicOf(b.clk()))
 }
 
 // nextForeignMessage waits for the next message of the interaction on key's
@@ -354,12 +344,12 @@ func (b *Bridge) endForeignExchange(key mrp.ExchangeKey) {
 // from the registry, for one of another stack from the session itself. The
 // ids are of one space, so the id names one session of the node whichever
 // stack keeps it.
-func (b *Bridge) withInvokeSession(ctx context.Context, src net.Addr, sessionID datatype.SessionID) context.Context {
+func (b *Bridge) withInvokeSession(ctx context.Context, src peerRoute, sessionID datatype.SessionID) context.Context {
 	// The operational session id, so OperationalCredentials.handleAddNOC can
 	// verify it matches the session that issued the CSRRequest (matter.js
 	// OperationalCredentialsServer.ts session-ID binding guard).
 	ctx = core.WithInvokeSessionID(ctx, sessionID)
-	if r, ok := src.(*foreignRoute); ok {
+	if r := foreignOf(src); r != nil {
 		// Its stack hands the messages of one exchange on past a handler
 		// that waits on another: there is no turn to leave.
 		ctx = core.WithInvokeBDX(ctx, func(context.Context) (bdx.Exchange, error) { return r.session.InitiateBDX() })
@@ -407,12 +397,12 @@ func (b *Bridge) logSharedSessionID(sessionID datatype.SessionID) {
 // sessionID from the route former: the session's own when another stack
 // keeps it, else the address the peer last used on it — and while the peer
 // has sent nothing on it yet, the address it had on the session before.
-func (b *Bridge) routeOnSession(sessionID datatype.SessionID, former net.Addr) net.Addr {
+func (b *Bridge) routeOnSession(sessionID datatype.SessionID, former peerRoute) peerRoute {
 	if r := b.routes.foreignSession(sessionID); r != nil {
 		return r
 	}
-	if r, ok := former.(*foreignRoute); ok {
-		former = r.session.PeerAddr()
+	if r := foreignOf(former); r != nil {
+		former = routeOf(r.session.PeerAddr())
 	}
 	return b.currentPeerAddr(sessionID, former)
 }
@@ -448,7 +438,7 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 		return chunkSent{}, ErrUnsolicitedSessionMissing
 	}
 	b.load.imSent.Add(1)
-	b.countIMRun(contract.MetricIMSent, leg.sessionID, false)
+	b.countIMRun(contract.MetricIMSent, leg.exchange.SessionID, false)
 	// A chunk nobody waits for is answered with its acknowledgement only.
 	if err := r.exchange.send(leg.opcode, body, ForeignSendOptions{Last: wait == chunkNoWait, Once: r.exchange.once, Abort: leg.abort}); err != nil {
 		if leg.ended() {
@@ -462,13 +452,13 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 	}
 	opcode, payload, err := r.exchange.receive(leg.timeout, leg.abort)
 	if err != nil && leg.ended() {
-		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, leg.exchangeID, i)
+		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkWaitAborted, leg.exchange.ExchangeID, i)
 	}
 	if err != nil {
 		b.logger.Debug("matter.tx."+leg.op+".chunk_unanswered",
 			slog.String("src", srcString(r)),
 			slog.Int("chunk", i),
-			slog.Int("exchange_id", int(leg.exchangeID)),
+			slog.Int("exchange_id", int(leg.exchange.ExchangeID)),
 			slog.Any("err", err))
 	}
 	if wait == chunkWaitCaller {
@@ -482,11 +472,11 @@ func (b *Bridge) sendForeignChunk(r *foreignRoute, leg chunkLeg, i int, body []b
 		return out, nil
 	}
 	if err != nil {
-		return out, fmt.Errorf("%w: exchange %d chunk %d: %w", errChunkUnanswered, leg.exchangeID, i, err)
+		return out, fmt.Errorf("%w: exchange %d chunk %d: %w", errChunkUnanswered, leg.exchange.ExchangeID, i, err)
 	}
 	switch answer := statusAnswerOf(opcode, payload); {
 	case answer.undecodable:
-		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkAnswerUndecodable, leg.exchangeID, i)
+		return out, fmt.Errorf("%w: exchange %d chunk %d", errChunkAnswerUndecodable, leg.exchange.ExchangeID, i)
 	case !answer.status.IsSuccess():
 		return out, &chunkRejectedError{status: answer.status}
 	}

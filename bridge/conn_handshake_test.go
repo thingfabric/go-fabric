@@ -36,10 +36,6 @@ func (h *handshakeCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error)
 	return mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)}, nil
 }
 
-func (h *handshakeCaseHandler) ProcessSigma2Resume([]byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, errors.New("not a resume")
-}
-
 func (h *handshakeCaseHandler) establishedSession() (datatype.SessionID, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

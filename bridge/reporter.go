@@ -7,7 +7,6 @@ import (
 	"iter"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -32,12 +31,6 @@ type reporter struct {
 	// due.
 	emitMu sync.Mutex
 
-	// chunkTimeoutOverride pins the per-chunk
-	// StatusResponse wait bound ([Bridge.chunkStatusResponseTimeout])
-	// for tests that must not sit through the derived MRP worst case;
-	// zero (production) derives it.
-	chunkTimeoutOverride time.Duration
-
 	// manager holds the subscriptions, nil before one is attached.
 	manager atomic.Pointer[subscription.Manager]
 }
@@ -59,10 +52,6 @@ func (r *reporter) targets() iter.Seq[subTarget] {
 		}
 	}
 }
-
-// chunkTimeout returns the per-chunk bound a test pinned, zero when none
-// is ([Bridge.chunkStatusResponseTimeout]).
-func (r *reporter) chunkTimeout() time.Duration { return r.chunkTimeoutOverride }
 
 // withEmitLock runs f under emitMu, which makes an event's append and its
 // subscription fan-out one step ([Bridge.recordAndFanOut]).

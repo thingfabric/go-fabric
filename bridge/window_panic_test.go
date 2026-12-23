@@ -115,7 +115,7 @@ func TestPaseHandlerThatPanicsEndsItsPairing(t *testing.T) {
 				t.Error("the panic is swallowed")
 			}
 		}()
-		_, _ = b.inPaseStep(nil, key, paseAwaitRequest, &panickingPaseHandler{})(nil)
+		_, _ = b.takePaseStep(nil, key, paseAwaitRequest, &panickingPaseHandler{}, nil)
 	}()
 	if n := b.gate.attempts(); n != 1 {
 		t.Errorf("%d failed attempts, want 1", n)

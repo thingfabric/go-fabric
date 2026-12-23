@@ -204,17 +204,6 @@ type AuxiliaryACLSource interface {
 	OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex))
 }
 
-// AuxiliaryAccessUpdatedEvent is the payload of AuxiliaryAccessUpdated
-// (event 0x0003, conformance AUX, access "S A"): [0] AdminNodeID (nullable),
-// [0xFE] FabricIndex. Mirrors access-control.element.ts.
-type AuxiliaryAccessUpdatedEvent struct {
-	AdminNodeID *datatype.NodeID
-	FabricIndex datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
-
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
 // and writes. ReplaceACL is the post-CASE write path Apple Home uses
 // to install HomePod / AppleTV edge controllers as additional
@@ -243,15 +232,8 @@ const (
 	accessControlEntriesPerFabricLimit uint16 = 4
 )
 
-// What access_control_auxiliary.go names of the generated definition, and
-// the most entries AuxiliaryAcl takes.
-const (
-	accessControlClusterID               = acldef.ClusterID
-	accessControlEventAuxiliaryAccessUpd = acldef.EventAuxiliaryAccessUpdated
-	accessControlFeatureExtension        = uint32(acldef.FeatureExtension)
-	accessControlFeatureAuxiliary        = uint32(acldef.FeatureAuxiliary)
-	accessControlAuxiliaryACLMaxEntries  = 2000
-)
+// accessControlAuxiliaryACLMaxEntries is the most entries AuxiliaryAcl takes.
+const accessControlAuxiliaryACLMaxEntries = 2000
 
 // AccessControlConfig drives [NewAccessControl].
 type AccessControlConfig struct {
@@ -1409,7 +1391,7 @@ func describeAccessControlAttributes(auxiliary bool) []datatype.AttributeID {
 func describeAccessControlEvents(auxiliary bool) []datatype.EventID {
 	events := []datatype.EventID{acldef.EventAccessControlEntryChanged, acldef.EventAccessControlExtensionChanged}
 	if auxiliary {
-		events = append(events, accessControlEventAuxiliaryAccessUpd)
+		events = append(events, acldef.EventAuxiliaryAccessUpdated)
 	}
 	return slices.Clip(events)
 }
@@ -1459,7 +1441,7 @@ var accessControlDescriptions = [2]contract.ClusterDescription{describeAccessCon
 // describeAccessControl builds one of [accessControlDescriptions].
 func describeAccessControl(auxiliary bool) contract.ClusterDescription {
 	return contract.ClusterDescription{
-		ID:           accessControlClusterID,
+		ID:           acldef.ClusterID,
 		FilteredRead: true,
 		Attributes:   describeAccessControlAttributes(auxiliary),
 		Events:       describeAccessControlEvents(auxiliary),
@@ -1667,7 +1649,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 	// module-to-module seam without a context (concept v15 §C, B-int);
 	// the bridge's hook gives the host the run's values for it
 	// (hostcall.NoRequest).
-	emitter.MatterEmitEvent(hostcall.NoRequest(), endpoint, accessControlClusterID, acldef.EventAccessControlEntryChanged,
+	emitter.MatterEmitEvent(hostcall.NoRequest(), endpoint, acldef.ClusterID, acldef.EventAccessControlEntryChanged,
 		acldef.AccessControlEntryChangedEvent{
 			AdminNodeId:     spec.NullOf[datatype.NodeID](),
 			AdminPasscodeId: spec.ValueOf(uint16(0)),

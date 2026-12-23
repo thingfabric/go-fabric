@@ -89,7 +89,7 @@ func TestICDSeams(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			b := &Bridge{}
-			if err := b.SendUnsecured(loopbackSrc(), mrp.SCOpcodeIcdCheckIn, []byte{1}); !errors.Is(err, ErrNoUnsecuredRoute) {
+			if err := b.SendUnsecured(loopbackSrc().UDPAddr, mrp.SCOpcodeIcdCheckIn, []byte{1}); !errors.Is(err, ErrNoUnsecuredRoute) {
 				t.Fatal(err)
 			}
 		})
@@ -99,7 +99,7 @@ func TestICDSeams(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
 			before := b.unsecuredCounter.Load()
-			if err := b.SendUnsecured(loopbackSrc(), mrp.SCOpcodeIcdCheckIn, []byte{1, 2, 3}); err != nil {
+			if err := b.SendUnsecured(loopbackSrc().UDPAddr, mrp.SCOpcodeIcdCheckIn, []byte{1, 2, 3}); err != nil {
 				t.Fatal(err)
 			}
 			if b.unsecuredCounter.Load() == before {
@@ -130,8 +130,8 @@ func TestICDSeams(t *testing.T) {
 			b.sessions = icdLookup{}
 			b.mu.Unlock()
 			addr := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-			b.routes.storePeer(datatype.SessionID(7), addr)
-			b.routes.storePeer(datatype.SessionID(8), &net.UDPAddr{IP: net.IPv6loopback, Port: 5541})
+			b.routes.storePeer(datatype.SessionID(7), routeOf(addr))
+			b.routes.storePeer(datatype.SessionID(8), routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5541}))
 			if got := b.PeerSessionAddress(1, 0x1234); got != addr {
 				t.Fatalf("address %v", got)
 			}
@@ -188,11 +188,11 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
 		b := &Bridge{}
-		b.routes.storePeer(datatype.SessionID(7), a1)
-		b.routes.storePeer(datatype.SessionID(8), a2)
+		b.routes.storePeer(datatype.SessionID(7), routeOf(a1))
+		b.routes.storePeer(datatype.SessionID(8), routeOf(a2))
 		for id := uint16(20); id < 36; id++ {
 			table[datatype.SessionID(id)] = tableSession{2, node}
-			b.routes.storePeer(datatype.SessionID(id), (*net.UDPAddr)(nil))
+			b.routes.storePeer(datatype.SessionID(id), routeOf((*net.UDPAddr)(nil)))
 		}
 		b.sessions = table
 		if got := b.PeerSessionAddress(1, node); got != a1 {

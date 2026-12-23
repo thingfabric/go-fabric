@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // logBufferW2B2b is a log sink safe for the bridge's goroutines.
@@ -187,7 +188,7 @@ func (*udpLikeConnW2B2b) Remote() net.Addr { return &net.UDPAddr{IP: net.IPv6loo
 
 func (c *udpLikeConnW2B2b) Send(msg []byte) error {
 	_ = c.fakeConn.Send(msg)
-	c.b.signalStatusResponseRX(paseTestSessionID, c.exchange, false, contract.StatusSuccess)
+	c.b.signalStatusResponseRX(mrp.ExchangeKey{SessionID: paseTestSessionID, ExchangeID: c.exchange}, contract.StatusSuccess)
 	return nil
 }
 
@@ -238,7 +239,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 			c := &udpLikeConnW2B2b{b: b, exchange: datatype.ExchangeID(exchange)}
 			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: datatype.MessageCounter(300 + i)}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: datatype.ExchangeID(exchange), Initiator: true}
-			err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
+			err := b.handleSubscribeRequest(context.Background(), inbound{src: &connRoute{conn: c}, hdr: hdr, proto: proto}, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
 			if err != nil {
 				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
 			}

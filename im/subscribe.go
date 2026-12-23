@@ -63,7 +63,7 @@ var (
 type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
 	// filter applies only to the node with this operational node id
-	// (eventFiltersFor, through [NewEventReports]).
+	// (eventFloor, through [NewEventReports]).
 	NodeID    datatype.NodeID
 	HasNodeID bool
 	// EventMin is the minimum event number (INCLUSIVE lower bound): the

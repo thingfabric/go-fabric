@@ -854,14 +854,15 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// Companion fabric grafts onto the existing exchange).
 	//
 	// S2K and its salt, which carries the IPK, end with this step; so
-	// does the new shared secret when the step fails.
+	// does the new shared secret when the step fails or the host's signer
+	// panics: only the commit below takes it over.
 	var (
 		sc     scrub
 		shared []byte
 	)
 	defer func() {
 		sc.wipe()
-		if err != nil && shared != nil {
+		if shared != nil {
 			secretHook("sharedSecret", shared)
 			zero(shared)
 		}
@@ -1085,19 +1086,24 @@ func (r *Responder) ProcessSigma3(sigma3Bytes []byte) (*Established, error) {
 	if r.state != responderStateSigma2Sent {
 		return nil, fmt.Errorf("%w: ProcessSigma1 must run first", ErrSessionState)
 	}
+	// A Sigma3 that does not authenticate ends the handshake, as does a panic of
+	// the host's verifier.
+	// Leaving the responder in Sigma2Sent would let a second Sigma3
+	// be verified against the same Sigma2 — the shape that turns any
+	// per-attempt state into cross-attempt state. matter.js has no
+	// such path: CaseServer reads exactly one Sigma3 and the first
+	// failure ends the exchange
+	// (packages/protocol/src/session/case/CaseServer.ts:275-309).
+	// Only a fresh Sigma1 restarts this responder, and it derives its
+	// own shared secret: this one ends with the handshake ([zero]).
+	r.state = responderStateFailed
+	defer func() {
+		if r.state == responderStateFailed {
+			r.dropSharedLocked()
+			r.keys = SessionKeys{}
+		}
+	}()
 	if err := r.verifySigma3Locked(sigma3Bytes); err != nil {
-		// A Sigma3 that does not authenticate ends the handshake.
-		// Leaving the responder in Sigma2Sent would let a second Sigma3
-		// be verified against the same Sigma2 — the shape that turns any
-		// per-attempt state into cross-attempt state. matter.js has no
-		// such path: CaseServer reads exactly one Sigma3 and the first
-		// failure ends the exchange
-		// (packages/protocol/src/session/case/CaseServer.ts:275-309).
-		// Only a fresh Sigma1 restarts this responder, and it derives its
-		// own shared secret: this one ends with the handshake ([zero]).
-		r.dropSharedLocked()
-		r.keys = SessionKeys{}
-		r.state = responderStateFailed
 		return nil, err
 	}
 	digest := sha256.Sum256(sigma3Bytes)

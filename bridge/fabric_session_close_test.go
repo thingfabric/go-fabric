@@ -65,7 +65,7 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 				t.Fatal(err)
 			}
 			if s.sid != datatype.SessionID(unrouted) {
-				dev.br.bindSessionRoute(s.sid, peerAddr)
+				dev.br.bindSessionRoute(s.sid, routeOf(peerAddr))
 			}
 		}
 
@@ -107,7 +107,7 @@ func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
-			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)
+			dev.br.bindSessionRoute(datatype.SessionID(sid), routeOf(peerAddr))
 		}
 		after := &im.AfterResponse{}
 		ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), datatype.SessionID(invoking))
@@ -131,7 +131,7 @@ func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 		if _, err := openAt(dev.sessions, datatype.SessionID(lone), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), datatype.SessionID(lone+0x100), nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.bindSessionRoute(datatype.SessionID(lone), peerAddr)
+		dev.br.bindSessionRoute(datatype.SessionID(lone), routeOf(peerAddr))
 		dev.br.EmitFabricRemoved(context.Background(), resumeFabricIndex)
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != lone+0x100 {
 			t.Fatalf("CloseSession outside a command on %#x, want [%#x]", got, lone+0x100)
@@ -190,7 +190,7 @@ func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T
 			if _, err := openAt(dev.sessions, datatype.SessionID(sid), false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode+uint64(sid)), datatype.SessionID(sid+0x100), nil, peerLossKeys(t)); err != nil {
 				t.Fatal(err)
 			}
-			dev.br.bindSessionRoute(datatype.SessionID(sid), peerAddr)
+			dev.br.bindSessionRoute(datatype.SessionID(sid), routeOf(peerAddr))
 		}
 		dev.br.CloseFabricSessionsAfterUpdate(mattercore.WithInvokeSessionID(context.Background(), datatype.SessionID(invoking)), resumeFabricIndex)
 		if got := readCloseSessionTargets(t, peer); len(got) != 1 || got[0] != sibling+0x100 {
@@ -222,7 +222,7 @@ func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
-		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
+		src := udpRoute{&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}}
 		ok := secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusSuccess)
 		dev.br.settleHandshake(src, onExchange(0x51), resultOf(mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: ok}, nil, establishedReporter(0x0D01)), nil)
 		if got := dev.br.resolveSessionPeerAddr(0x0D01); got == nil || got.String() != src.String() {

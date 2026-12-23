@@ -311,7 +311,9 @@ func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttribu
 		p.ListIndex, err = uint16Field(el)
 	case tagAttrPathWildcardPathFlags:
 		// TlvBitmap(TlvUInt32, WildcardPathFlagsBitmap), TlvAttributePath.ts:27.
-		p.WildcardPathFlags, err = uint32Field(el)
+		var flags uint32
+		flags, err = uint32Field(el)
+		p.WildcardPathFlags = WildcardPathFlags(flags)
 	case tagAttrPathWildcardFilterCfgVer:
 		// TlvUInt32, TlvAttributePath.ts:28.
 		p.WildcardFilterConfigurationVersion, err = uint32Field(el)
@@ -625,38 +627,24 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.Nod
 	return out
 }
 
-// eventFiltersFor returns the one EventFilterIB that applies to the node
-// whose operational node id on the accessing fabric is localNodeID: the
-// first filter without a NodeID or with NodeID == localNodeID, as a
-// one-element slice, or nil when none applies. The rest are ignored. Pass
-// 0 for a session without a fabric. A filter addressed to another node
-// (a controller managing several sends one per node) does not lower the
-// floor. Mirrors matter.js
+// eventFloor is the lowest event number a request asks for of the node whose
+// operational node id on the accessing fabric is localNodeID (0 without a
+// fabric): the EventMin of the first EventFilterIB without a NodeID or with this
+// one, 0 when none applies. The others are ignored: one addressed to
+// another node (a controller managing several sends one per node) does not
+// lower the floor. Mirrors matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:68-77 (the
 // first matching filter sets #eventMinVersion, then break; nodeId is
-// UNSPECIFIED_NODE_ID without a fabric). Review 2026-11 W2-wire-05.
-func eventFiltersFor(filters []EventMinimumNumber, localNodeID datatype.NodeID) []EventMinimumNumber {
+// UNSPECIFIED_NODE_ID without a fabric), a value that alone bounds the query
+// (packages/protocol/src/events/OccurrenceManager.ts:250-254). Review 2026-11
+// W2-wire-05.
+func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datatype.EventNumber {
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
-			return []EventMinimumNumber{f}
+			return f.EventMin
 		}
 	}
-	return nil
-}
-
-// minEventNumberFromFilters returns the event-number floor of filters: the
-// EventMin of the first entry, 0 (no filtering) when filters is empty. The
-// caller selects the entry for this node with eventFiltersFor; any event
-// whose Number is below the floor is already known to the controller
-// (EventMin is an inclusive lower bound — see [EventLog.Query]). Mirrors
-// matter.js EventReadResponse.ts:68-77 (one filter applies) and
-// packages/protocol/src/events/OccurrenceManager.ts:250-254 (that single
-// value bounds the query).
-func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumber {
-	if len(filters) == 0 {
-		return 0
-	}
-	return filters[0].EventMin
+	return 0
 }
 
 // buildEventReports evaluates paths against log and returns a slice of
@@ -674,21 +662,17 @@ func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumbe
 // de-duplicated by [EventRecord].Number before returning so a wildcard
 // path that overlaps with a concrete path does not produce duplicates.
 //
-// filters carries the EventFilterIB minimum-event-number constraint for
-// this node (Matter §10.6.6), selected from the request's with
-// eventFiltersFor. Pass nil to return all buffered events. The first
-// entry's EventMin is the INCLUSIVE lower bound — events with Number <
-// minNumber are excluded.
+// floor is the lowest event number returned (Matter §10.6.6; [eventFloor]), 0
+// for all buffered events.
 // The returned [EventReport].Timestamp is sourced from
 // [EventRecord].EpochMS (POSIX milliseconds — Matter §7.14.1.2
 // EpochTimestamp, encoded at tag 3), matching the millisecond timestamp
 // the subscribe path emits so the same event reads identically live and
 // out-of-band. [NewEventReports] is its one caller.
-func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []EventMinimumNumber) []EventReport {
+func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.EventNumber) []EventReport {
 	if log == nil || len(paths) == 0 {
 		return nil
 	}
-	minNumber := minEventNumberFromFilters(filters)
 	seen := make(map[datatype.EventNumber]struct{})
 	var out []EventReport
 	for _, path := range paths {
@@ -696,7 +680,7 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 		// 0xFFFF / 0xFFFFFFFF names that id and selects no other
 		// (R2-C2-wire-0553), where [EventLog.Query]'s sentinels would
 		// read it as "any".
-		records := log.queryPath(path, minNumber)
+		records := log.queryPath(path, floor)
 		for _, rec := range records {
 			if _, dup := seen[rec.Number]; dup {
 				continue
@@ -757,7 +741,7 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 //     a path naming this node is cleared ([EventPathsForNode]), this
 //     node's id being auth.Subject.LocalNodeID;
 //  2. the filter: the one EventFilterIB that applies to this node
-//     (eventFiltersFor);
+//     ([eventFloor]);
 //  3. the build: the log's records the paths select from that floor on,
 //     de-duplicated and in ascending event-number order
 //     (buildEventReports);
@@ -790,7 +774,7 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
-	floor := eventFiltersFor(filters, localNodeID)
+	floor := eventFloor(filters, localNodeID)
 	events = AuthorizeEventReports(ctx, auth, buildEventReports(selected, log, floor))
 	statuses = deniedEventPathStatuses(ctx, auth, paths)
 	return statuses, events
@@ -1027,19 +1011,12 @@ func DedupAttributePaths(paths []ConcreteAttributePath) []ConcreteAttributePath 
 // and authorizes the concrete path at them (:220-225), so the status and
 // the records cannot disagree.
 func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath) []EventReport {
-	return deniedEventPathStatusesIn(ctx, auth, paths, eventScope)
-}
-
-// deniedEventPathStatusesIn is [deniedEventPathStatuses] with the event
-// scope a parameter, so a test can state a cluster whose events differ in
-// read privilege — the model has none (schema.ClusterEventScope).
-func deniedEventPathStatusesIn(ctx context.Context, auth EventReadAuthorizer, paths []ConcreteEventPath, scope func(datatype.ClusterID, datatype.EventID) schema.EventScope) []EventReport {
 	var out []EventReport
 	for _, p := range paths {
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		if status := eventPathVerdict(ctx, auth, p, scope(p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, eventScope(p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}

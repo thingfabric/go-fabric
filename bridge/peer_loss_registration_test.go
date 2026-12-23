@@ -56,7 +56,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		if _, err := openAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		dev.br.routes.storePeer(ownSID, silent.LocalAddr())
+		dev.br.routes.storePeer(ownSID, routeOf(silent.LocalAddr()))
 		link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if !ok {
 			t.Fatal("no session to reuse")
@@ -214,7 +214,7 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		t.Parallel()
 		reg, ex := open(t)
 		ex.received.Add(1) // as noteInitiatedReceived counts it
-		if !ex.enqueue(bdxTestMessage(), nil) {
+		if !ex.enqueue(bdxTestMessage()) {
 			t.Fatal("not queued")
 		}
 		if _, err := ex.Receive(context.Background()); err != nil {

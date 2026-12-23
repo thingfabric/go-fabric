@@ -90,7 +90,7 @@ func encodeInvokeRequestWithRefs(t *testing.T, paths ...im.ConcreteCommandPath) 
 func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte, timeout time.Duration) ([]byte, bool) {
 	t.Helper()
 	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+	peerAddr := udpRoute{peerConn.UDPAddr()}
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)

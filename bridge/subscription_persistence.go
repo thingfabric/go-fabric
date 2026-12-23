@@ -101,19 +101,8 @@ type resumptionState struct {
 	// empty, so whoever sees it set may leave its subscription there.
 	writing bool
 
-	caseInitiator CaseInitiatorProvider
-	resolver      OperationalResolver
 	// block is non-nil while ReestablishFormerSubscriptions runs.
 	block *peerBlockList
-
-	// handshakes routes the Secure Channel replies on the exchanges this node
-	// opened as CASE initiator, by its ephemeral node id and the exchange id.
-	handshakes table[HandshakeKey, *initiatedExchange]
-
-	// initiating are the CASE initiations this node runs ([Bridge.connectPeer]),
-	// each with its fabric, so a fabric update aborts the ones on its
-	// fabric ([Bridge.abortFabricInitiations]). Guarded by mu.
-	initiating map[*caseInitiating]struct{}
 }
 
 // persistedRow is the key of one persisted subscription row.
@@ -144,13 +133,6 @@ func (r *resumptionState) noteDeletedLocked(del func(persistedRow) bool) {
 // store may hold what they do not say.
 func (r *resumptionState) forgetRowsLocked() {
 	r.rows, r.rowsKnown = nil, false
-}
-
-// caseInitiating is one CASE initiation of [Bridge.connectPeer]: its fabric
-// and the cancel of its context.
-type caseInitiating struct {
-	fabricIndex datatype.FabricIndex
-	cancel      context.CancelCauseFunc
 }
 
 // persistence returns the store and whether subscriptions are recorded.
@@ -366,13 +348,7 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 		return
 	}
 	b.resumption.noteSavedLocked(persistedRow{subscriptionID: rec.SubscriptionID, fabricIndex: rec.FabricIndex, peerNodeID: rec.PeerNodeID})
-	b.boundPersistedSubscriptionsLocked(saveCtx, m, rec, sub.KeepSubscriptions, persistedRowQuota(m))
-}
-
-// persistedRowQuota is the number of rows a fabric may keep: the
-// manager's subscription quota (owner decision 175).
-func persistedRowQuota(m *subscription.Manager) int {
-	return m.MaxSubscriptionsPerFabric()
+	b.boundPersistedSubscriptionsLocked(saveCtx, m, rec, sub.KeepSubscriptions, m.MaxSubscriptionsPerFabric())
 }
 
 // boundPersistedSubscriptionsLocked keeps the persisted rows of rec's
@@ -384,7 +360,8 @@ func persistedRowQuota(m *subscription.Manager) int {
 //
 //   - a peer that subscribes with KeepSubscriptions=false gives up its
 //     former subscriptions: its rows whose subscription is not live go;
-//   - a fabric keeps at most quota rows: beyond it the oldest whose
+//   - a fabric keeps at most quota rows, the manager's subscription quota
+//     (owner decision 175): beyond it the oldest whose
 //     subscription is not live go first, in the store's order, the least
 //     recently saved first (store.ServerSubscriptions). A live
 //     subscription's row is never dropped.
@@ -484,8 +461,8 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription
 	for i, rec := range former {
 		formerIndex[rec.SubscriptionID] = i
 	}
-	orderOf := func(rec subscription.PeerSubscription) int {
-		if i, ok := formerIndex[rec.SubscriptionID]; ok {
+	orderOf := func(subscriptionID uint32) int {
+		if i, ok := formerIndex[subscriptionID]; ok {
 			return i
 		}
 		return len(former)
@@ -509,7 +486,7 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription
 		// when the order does not hold (review II, R2-C2-bound-0501).
 		known := b.resumption.rows
 		sorted := slices.IsSortedFunc(known, func(x, y persistedRow) int {
-			return cmp.Compare(orderOf(subscription.PeerSubscription{SubscriptionID: x.subscriptionID}), orderOf(subscription.PeerSubscription{SubscriptionID: y.subscriptionID}))
+			return cmp.Compare(orderOf(x.subscriptionID), orderOf(y.subscriptionID))
 		})
 		if sorted {
 			return
@@ -534,7 +511,9 @@ func (b *Bridge) restoreCreationOrder(ctx context.Context, former []subscription
 		saved = append(saved, savedRow{rec: rec, payload: row})
 	}
 	ordered := slices.Clone(saved)
-	slices.SortStableFunc(ordered, func(x, y savedRow) int { return cmp.Compare(orderOf(x.rec), orderOf(y.rec)) })
+	slices.SortStableFunc(ordered, func(x, y savedRow) int {
+		return cmp.Compare(orderOf(x.rec.SubscriptionID), orderOf(y.rec.SubscriptionID))
+	})
 	if slices.EqualFunc(ordered, saved, func(x, y savedRow) bool { return x.rec.SubscriptionID == y.rec.SubscriptionID }) {
 		return
 	}

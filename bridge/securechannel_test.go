@@ -78,11 +78,6 @@ func (h *recordingCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, erro
 	return mrp.HandshakeReply{}, nil
 }
 
-func (h *recordingCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
-	h.sigma2ResumeCalls.Add(1)
-	return mrp.HandshakeReply{Opcode: h.sigma2ResumeRespCode, Payload: h.sigma2ResumeResp}, h.sigma2ResumeErr
-}
-
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 // scProto builds a ProtocolHeader for the SecureChannel protocol with the
@@ -673,7 +668,7 @@ func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
 		// Resolve but Sigma3 never came).
 		provider.mu.Lock()
-		provider.entries[onExchange(datatype.ExchangeID(exch))] = &caseEntry{adapter: NewCaseAdapter(CaseConfig{}), lastTouched: time.Now().Add(-10 * time.Minute)}
+		provider.entries[onExchange(datatype.ExchangeID(exch))] = &caseEntry{provider: provider, key: onExchange(datatype.ExchangeID(exch)), adapter: NewCaseAdapter(CaseConfig{}), lastTouched: time.Now().Add(-10 * time.Minute)}
 		provider.mu.Unlock()
 
 		// Trigger the reaper with an immediate TTL (1 ms).
@@ -713,10 +708,6 @@ func (h *errorCaseHandler) ProcessSigma1(_ []byte) (mrp.HandshakeReply, error) {
 }
 
 func (h *errorCaseHandler) ProcessSigma3(_ []byte) (mrp.HandshakeReply, error) {
-	return mrp.HandshakeReply{}, h.err
-}
-
-func (h *errorCaseHandler) ProcessSigma2Resume(_ []byte) (mrp.HandshakeReply, error) {
 	return mrp.HandshakeReply{}, h.err
 }
 
@@ -1031,7 +1022,7 @@ func TestSigma3EstablisherNamesTheStepsSession(t *testing.T) {
 		var completed []datatype.SessionID
 		a.setOnCompletion(func(id datatype.SessionID, ok bool) bool { completed = append(completed, id); return ok })
 		hdr, proto := r.request(mrp.SCOpcodeSigma3, 0x3303)
-		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
+		if err := r.b.handleCase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, caseAwaitSigma3, func([]byte) (stepResult, error) {
 			return stepResult{
 				reply:   mrp.HandshakeReply{Opcode: mrp.SCOpcodeStatusReport, Payload: caseEstablishedReport()},
 				outcome: stepEstablished, session: sid, adapter: a,

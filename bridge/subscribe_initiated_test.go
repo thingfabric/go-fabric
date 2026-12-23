@@ -74,10 +74,10 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
 		const peerExchangeID datatype.ExchangeID = 7
-		target := reportSend{subTarget: subTarget{src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: peerExchangeID}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), hasPeerSourceNodeID: true, peerSourceNodeID: peerNodeID, sessionID: sessionID}, exchangeID: peerExchangeID}
 
 		report := im.ReportData{
 			HasSubscription: true,
@@ -192,9 +192,9 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 			}
 			return nil, false
 		})
-		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.outboundReliable = newTestTracker(nil, nil)
 
-		target := reportSend{subTarget: subTarget{src: peerAddr, sessionID: sessionID}, exchangeID: 42}
+		target := reportSend{subTarget: subTarget{src: routeOf(peerAddr), sessionID: sessionID}, exchangeID: 42}
 
 		payload := im.ReportData{HasSubscription: true, SubscriptionID: 1}
 

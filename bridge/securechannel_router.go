@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"log/slog"
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -148,7 +147,7 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
 // failure is counted against the window (:118-120,
 // DeviceCommissioner.ts:251); review II, R2-P6-sec-0304 (decision 65).
-func (b *Bridge) endRepeatedPairing(src net.Addr, requestHdr *message.Header, proto message.ProtocolHeader) {
+func (b *Bridge) endRepeatedPairing(src peerRoute, requestHdr *message.Header, proto message.ProtocolHeader) {
 	key := handshakeKeyOf(requestHdr, proto.ExchangeID)
 	t, ended := b.sc.releasePase(key)
 	if !ended {
@@ -445,11 +444,7 @@ func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Durat
 // effbe2151). A completed handshake's record ends here once nothing of it
 // waits ([Bridge.endSigma1RecordIfOver]).
 func (b *Bridge) unsecuredReplyAcknowledged(key HandshakeKey) {
-	// A resumed session's wait for the initiator's Success runs from its
-	// Sigma2_Resume's acknowledgement ([Bridge.armResumeDeadline]).
-	if a := b.awaitingResumeAdapter(key); a != nil {
-		b.armResumeDeadline(a, key, false, false)
-	}
+	b.resumeAcknowledged(key)
 	d := b.caseSigma3Wait(false)
 	b.sc.sigma2Acked(b, key, d)
 	b.endSigma1RecordIfOver(key)
@@ -485,7 +480,7 @@ func stopSigma1Deadline(rec *sigma1Record) {
 // ends unless a reply of it still waits for its acknowledgement — whose own
 // give-up follows — or a resumed session still waits for the initiator's
 // Success, whose own deadline ends that wait and the record with it
-// ([Bridge.armResumeDeadline]).
+// ([Bridge.awaitResume]).
 func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 	rec, ok := b.sc.record(key)
 	if !ok || rec.seq != seq {
@@ -515,7 +510,7 @@ func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 // nothing of it waits any more: no reply of it waits for its
 // acknowledgement ([outboundReliableTracker.holdsUnsecuredExchange]), and
 // no resumed session waits on it for the initiator's Success
-// ([CaseAdapter.awaitsResume]; a host that installs established has no such
+// ([scRouter.awaitsSuccess]; a host that installs established has no such
 // wait). A handshake in progress ends only at its deadline
 // ([Bridge.sigma1DeadlineExpired]). Mirrors matter.js: the CASE server's
 // run ends when the success report was acknowledged or its wait given up —
@@ -536,7 +531,7 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 	if tracker != nil && tracker.holdsUnsecuredExchange(key) {
 		return
 	}
-	if rec.adapter != nil && rec.adapter.awaitsResume(key) {
+	if b.sc.awaitsSuccess(key) {
 		return
 	}
 	b.endSigma1Record(key, rec)
@@ -584,14 +579,14 @@ func (b *Bridge) endSigma1RecordFor(key HandshakeKey, rec sigma1Record, cause er
 // [Bridge.Stop] — but the record of a resumption whose session still waits
 // for the initiator's Success: that wait outlives Stop and fails the
 // session at its own deadline, which ends the record then
-// ([Bridge.armResumeDeadline]); only the record's deadline stops. The span
+// ([Bridge.awaitResume]); only the record's deadline stops. The span
 // of a handshake in progress ends failed, the PASE one's too, whose claim
 // stays (concept v16 §E).
 func (b *Bridge) endSigma1RecordsForStop() {
 	b.sc.takeAnyPaseTrace().end(errHandshakeStopped)
 	candidates := b.sc.records()
 	for _, c := range candidates {
-		if !c.rec.completed || c.rec.adapter == nil || !c.rec.adapter.awaitsResume(c.key) {
+		if !c.rec.completed || !b.sc.awaitsSuccess(c.key) {
 			b.endSigma1RecordFor(c.key, c.rec, errHandshakeStopped)
 			continue
 		}
@@ -630,7 +625,7 @@ const (
 // Sigma2 was acknowledged — over TCP (overConn) once it was sent: the
 // deadline of a handshake's record ([Bridge.unsecuredReplyAcknowledged],
 // [Bridge.sigma1BeganHandshake]) and the wait for a resumed session's
-// Success ([Bridge.armResumeDeadline]), which runs for the same timeout. Mirrors matter.js
+// Success ([Bridge.awaitResume]), which runs for the same timeout. Mirrors matter.js
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
 // effbe2151) as MessageExchange.nextMessage calls it for the CASE server's
 // read of Sigma3 (MessageExchange.ts:894-908 at effbe2151, MessageChannel.ts:231-249,
@@ -642,7 +637,7 @@ const (
 // direction is left out (includeMaximumSendingTime undefined,
 // MessageChannel.ts:240), and the additional delay is zero as the
 // unsecured session's replies are tracked without a margin
-// ([outboundReliableTracker.trackUnsecured]); over TCP the 30 s base or the
+// ([outboundMessage]); over TCP the 30 s base or the
 // expected processing time, whichever is longer, plus the buffer
 // (MRP.ts:90-92).
 func (b *Bridge) caseSigma3Wait(overConn bool) time.Duration {

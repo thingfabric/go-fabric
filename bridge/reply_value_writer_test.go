@@ -141,13 +141,13 @@ func TestDefaultAttributeValueWriter_ByteSlice(t *testing.T) {
 	verifyNonEmpty(t, "[]byte", callAttributeWriter(im.AttributeValue{Value: []byte{0xDE, 0xAD}}))
 }
 
-func TestDefaultAttributeValueWriter_BasicCommissioningInfoStruct(t *testing.T) {
+func TestDefaultAttributeValueWriter_BasicCommissioningInfo(t *testing.T) {
 	t.Parallel()
-	v := mattercore.BasicCommissioningInfoStruct{
+	v := gencommdef.BasicCommissioningInfo{
 		FailSafeExpiryLengthSeconds:  900,
 		MaxCumulativeFailsafeSeconds: 1800,
 	}
-	verifyNonEmpty(t, "BasicCommissioningInfoStruct", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "BasicCommissioningInfo", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_CapabilityMinimaStruct(t *testing.T) {
@@ -188,38 +188,38 @@ func TestDefaultAttributeValueWriter_UnknownType_IsUnencodable(t *testing.T) {
 	}
 }
 
-func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableNil(t *testing.T) {
+func TestDefaultAttributeValueWriter_NetworkInterface_NullableNil(t *testing.T) {
 	t.Parallel()
 	// OffPremiseServicesReachableIPv4/IPv6 are nil (nullable).
-	v := []mattercore.NetworkInterfaceStruct{
+	v := spec.List[gendiagdef.NetworkInterface]{
 		{
-			Name:            "eth0",
-			IsOperational:   true,
-			HardwareAddress: []byte{0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E},
-			IPv4Addresses:   [][]byte{{192, 168, 1, 1}},
-			IPv6Addresses:   [][]byte{{0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
-			InterfaceType:   gendiagdef.InterfaceTypeEthernet,
+			Name:                            "eth0",
+			IsOperational:                   true,
+			HardwareAddress:                 []byte{0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E},
+			IPv4Addresses:                   [][]byte{{192, 168, 1, 1}},
+			IPv6Addresses:                   [][]byte{{0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
+			Type:                            gendiagdef.InterfaceTypeEthernet,
+			OffPremiseServicesReachableIPv4: spec.NullOf[bool](),
+			OffPremiseServicesReachableIPv6: spec.NullOf[bool](),
 		},
 	}
-	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable nil)", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "[]NetworkInterface (nullable nil)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
-func TestDefaultAttributeValueWriter_NetworkInterfaceStruct_NullableSet(t *testing.T) {
+func TestDefaultAttributeValueWriter_NetworkInterface_NullableSet(t *testing.T) {
 	t.Parallel()
 	// OffPremiseServicesReachableIPv4/IPv6 non-nil to exercise both branches.
-	trueBool := true
-	falseBool := false
-	v := []mattercore.NetworkInterfaceStruct{
+	v := spec.List[gendiagdef.NetworkInterface]{
 		{
 			Name:                            "wlan0",
 			IsOperational:                   false,
-			OffPremiseServicesReachableIPv4: &trueBool,
-			OffPremiseServicesReachableIPv6: &falseBool,
+			OffPremiseServicesReachableIPv4: spec.ValueOf(true),
+			OffPremiseServicesReachableIPv6: spec.ValueOf(false),
 			HardwareAddress:                 []byte{0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF},
-			InterfaceType:                   gendiagdef.InterfaceTypeWiFi,
+			Type:                            gendiagdef.InterfaceTypeWiFi,
 		},
 	}
-	verifyNonEmpty(t, "[]NetworkInterfaceStruct (nullable set)", callAttributeWriter(im.AttributeValue{Value: v}))
+	verifyNonEmpty(t, "[]NetworkInterface (nullable set)", callAttributeWriter(im.AttributeValue{Value: v}))
 }
 
 func TestDefaultAttributeValueWriter_FabricDescriptorSlice(t *testing.T) {

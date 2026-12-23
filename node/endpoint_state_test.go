@@ -46,9 +46,9 @@ func sceneStatus(r im.InvokeResult) contract.Status {
 	switch resp := r.Response.(type) {
 	case scenesdef.AddSceneResponse:
 		return resp.Status
-	case scenesdef.ViewSceneResponse:
-		return resp.Status
 	case scenesdef.StoreSceneResponse:
+		return resp.Status
+	case scenesdef.ViewSceneResponse:
 		return resp.Status
 	}
 	return r.Status

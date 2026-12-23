@@ -329,6 +329,9 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			})
 			r := f.query(t, 7, bdxQuery())
 			var done chan struct{}
+			if tc.stale {
+				f.holdTransfers()
+			}
 			if tc.download {
 				_, done = f.startDownload(t, 7, *r.ImageUri)
 			}

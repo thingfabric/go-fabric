@@ -59,7 +59,7 @@ func TestCaseInitiatorProviderHandsTheRecordsParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if idle, active, _, _ := e.PeerMRPSchedule(); idle != 7*time.Second || active != time.Second {
-		t.Errorf("session schedule idle %v active %v, want the known 7s / 1s", idle, active)
+	if s := e.PeerMRPSchedule(); s.Idle != 7*time.Second || s.Active != time.Second {
+		t.Errorf("session schedule idle %v active %v, want the known 7s / 1s", s.Idle, s.Active)
 	}
 }

@@ -90,7 +90,7 @@ func (r *deferredRevokeRig) revokeOverPASE(t *testing.T, tracked bool) {
 // responder exchange in the retransmit table, unacknowledged.
 func (r *deferredRevokeRig) trackResponse(t *testing.T) {
 	t.Helper()
-	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, r.sink, r.dev.br.clk().Now()); err != nil {
+	if err := r.outbound.TrackOnExchange(datatype.MessageCounter(r.responseCount), r.sid, datatype.ExchangeID(r.responseExch), false, []byte{0}, routeOf(r.sink), r.dev.br.clk().Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -115,7 +115,7 @@ func (r *deferredRevokeRig) ackResponse(t *testing.T) {
 		Initiator: true, HasAck: true, AckCounter: datatype.MessageCounter(r.responseCount),
 		Opcode: uint8(mrp.StandaloneAckOpcode), ExchangeID: datatype.ExchangeID(r.responseExch), ProtocolID: mrp.SecureChannelProtocolID,
 	}, nil)
-	if err := r.dev.br.dispatch(context.Background(), d, r.peerAddr); err != nil {
+	if err := r.dev.br.dispatch(context.Background(), d, routeOf(r.peerAddr)); err != nil {
 		t.Fatalf("dispatch ack: %v", err)
 	}
 }
@@ -291,7 +291,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 		before := r.fromPeer(t, message.ProtocolHeader{
 			Initiator: true, NeedsAck: true, Opcode: im.OpcodeStatusResponse, ExchangeID: 0x0101, ProtocolID: im.InteractionModelProtocolID,
 		}, []byte{0x15, 0x24, 0x00, 0x00, 0x24, 0xFF, 0x0C, 0x18})
-		if err := r.dev.br.dispatch(context.Background(), before, r.peerAddr); err != nil {
+		if err := r.dev.br.dispatch(context.Background(), before, routeOf(r.peerAddr)); err != nil {
 			t.Logf("dispatch before the revoke: %v", err)
 		}
 		_ = r.peer.read(t) // its ack
@@ -300,7 +300,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 		read := r.fromPeer(t, message.ProtocolHeader{
 			Initiator: true, NeedsAck: true, Opcode: im.OpcodeReadRequest, ExchangeID: 0x0202, ProtocolID: im.InteractionModelProtocolID,
 		}, []byte{0x15, 0x36, 0x00, 0x17, 0x24, 0x02, 0x28, 0x18, 0x18, 0x28, 0x03, 0x24, 0xFF, 0x0C, 0x18})
-		if err := r.dev.br.dispatch(context.Background(), read, r.peerAddr); !errors.Is(err, errNewExchangeOnClosingSession) {
+		if err := r.dev.br.dispatch(context.Background(), read, routeOf(r.peerAddr)); !errors.Is(err, errNewExchangeOnClosingSession) {
 			t.Fatalf("dispatch Read: %v, want %v", err, errNewExchangeOnClosingSession)
 		}
 		r.assertOpenAndQuiet(t, "after a Read on a new exchange")
@@ -308,7 +308,7 @@ func TestClosingPASESessionTakesNoNewExchange(t *testing.T) {
 			t.Fatal("an ack is owed for a message on a closing session's new exchange")
 		}
 		// The duplicate of the message handled before is acknowledged.
-		if err := r.dev.br.dispatch(context.Background(), before, r.peerAddr); err != nil {
+		if err := r.dev.br.dispatch(context.Background(), before, routeOf(r.peerAddr)); err != nil {
 			t.Logf("dispatch duplicate: %v", err)
 		}
 		got := r.peer.read(t)

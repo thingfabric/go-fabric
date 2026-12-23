@@ -63,7 +63,7 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 				t.Cleanup(func() { _ = peerConn.Close() })
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 				req := im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: tc.paths}
-				_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: datatype.SessionID(sess)}, proto, req)
+				_ = b.handleSubscribeRequest(context.Background(), inbound{src: peerAddr, hdr: &message.Header{SessionID: datatype.SessionID(sess)}, proto: proto}, req)
 
 				_, getErr := mgr.Get(earlier.ID)
 				if gone := getErr != nil; gone != tc.tornDown {

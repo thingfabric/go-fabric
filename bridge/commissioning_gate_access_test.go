@@ -24,7 +24,7 @@ func (g *commissioningGate) lockOut(now time.Time) {
 }
 
 // deferredCount returns the number of deferred PASE closes.
-func (g *commissioningGate) deferredCount() int32 { return g.paseDeferredN.Load() }
+func (g *commissioningGate) deferredCount() int { return len(g.closes.waiting()) }
 
 // lockoutStreak returns the lockout's backoff streak.
 func (g *commissioningGate) lockoutStreak() int {
@@ -33,11 +33,11 @@ func (g *commissioningGate) lockoutStreak() int {
 	return g.counter.lockout.streak
 }
 
-// lockFree reports whether the gate's lock is free at this moment.
+// lockFree reports whether the lock of the gate's closes is free at this moment.
 func (g *commissioningGate) lockFree() bool {
-	if !g.mu.TryLock() {
+	if !g.closes.mu.TryLock() {
 		return false
 	}
-	g.mu.Unlock()
+	g.closes.mu.Unlock()
 	return true
 }

@@ -12,9 +12,9 @@ import (
 // what Track registered just before the send.
 func TestOutboundReliableUntrack(t *testing.T) {
 	t.Parallel()
-	tr := newOutboundReliableTracker(nil, nil)
+	tr := newTestTracker(nil, nil)
 	tr.Track(7, 1, 2, []byte{1}, nil, time.Now())
-	tr.Track(8, 1, 2, []byte{1}, nil, time.Now())
+	tr.Track(8, 1, 3, []byte{1}, nil, time.Now())
 	tr.Untrack(1, 7)
 	if n := tr.Pending(); n != 1 {
 		t.Fatalf("pending %d after Untrack, want 1", n)

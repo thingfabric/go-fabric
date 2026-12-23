@@ -34,7 +34,7 @@ func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 		if _, err := openAt(dev.sessions, newerSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0C02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
-		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5541}
+		udp := udpRoute{&net.UDPAddr{IP: net.IPv6loopback, Port: 5541}}
 		dev.br.routes.storePeer(olderSID, udp)
 		dev.br.routes.storePeer(newerSID, udp)
 

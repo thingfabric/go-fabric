@@ -35,7 +35,7 @@ func TestCoreDescriptionsAreBuiltOnce(t *testing.T) {
 		t.Error("AccessControl without an auxiliary source lists AuxiliaryACL")
 	}
 	acl.auxSource = struct{ AuxiliaryACLSource }{}
-	if d := acl.MatterDescribe(); !slices.Contains(d.Attributes, acldef.AttrAuxiliaryAcl) || !slices.Contains(d.Events, accessControlEventAuxiliaryAccessUpd) {
+	if d := acl.MatterDescribe(); !slices.Contains(d.Attributes, acldef.AttrAuxiliaryAcl) || !slices.Contains(d.Events, acldef.EventAuxiliaryAccessUpdated) {
 		t.Errorf("AccessControl with an auxiliary source: attributes %v, events %v", d.Attributes, d.Events)
 	}
 }

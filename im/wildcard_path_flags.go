@@ -14,19 +14,22 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WildcardPathFlags bits of an AttributePathIB (Matter Core §8.9.2.5): each
+// WildcardPathFlags is the bitmap of an AttributePathIB (Matter Core §8.9.2.5): each
 // asks a wildcard expansion to skip a class of paths. Mirrors matter.js
 // packages/types/src/globals/WildcardPathFlags.ts:18-58 (bit 3 is
 // doNotUse).
+type WildcardPathFlags uint32
+
+// The bits of [WildcardPathFlags].
 const (
-	WildcardSkipRootNode                 uint32 = 1 << 0
-	WildcardSkipGlobalAttributes         uint32 = 1 << 1
-	WildcardSkipAttributeList            uint32 = 1 << 2
-	WildcardSkipCommandLists             uint32 = 1 << 4
-	WildcardSkipCustomElements           uint32 = 1 << 5
-	WildcardSkipFixedAttributes          uint32 = 1 << 6
-	WildcardSkipChangesOmittedAttributes uint32 = 1 << 7
-	WildcardSkipDiagnosticsClusters      uint32 = 1 << 8
+	WildcardSkipRootNode                 WildcardPathFlags = 1 << 0
+	WildcardSkipGlobalAttributes         WildcardPathFlags = 1 << 1
+	WildcardSkipAttributeList            WildcardPathFlags = 1 << 2
+	WildcardSkipCommandLists             WildcardPathFlags = 1 << 4
+	WildcardSkipCustomElements           WildcardPathFlags = 1 << 5
+	WildcardSkipFixedAttributes          WildcardPathFlags = 1 << 6
+	WildcardSkipChangesOmittedAttributes WildcardPathFlags = 1 << 7
+	WildcardSkipDiagnosticsClusters      WildcardPathFlags = 1 << 8
 )
 
 // The global attribute ids a WildcardPathFlags filter names.
@@ -96,7 +99,7 @@ func WildcardPathFlagsSkip(ctx context.Context, d Dispatcher, subject contract.S
 // wildcardFilter is what the WildcardPathFlags of one request path leave out;
 // without flags, nothing.
 type wildcardFilter struct {
-	flags     uint32
+	flags     WildcardPathFlags
 	qualities ElementQualities
 }
 
@@ -148,7 +151,7 @@ func (f wildcardFilter) skips(p ConcreteAttributePath) bool {
 
 // wildcardSkip is the class of paths one flag skips.
 type wildcardSkip struct {
-	flag   uint32
+	flag   WildcardPathFlags
 	covers func(q ElementQualities, p ConcreteAttributePath) bool
 }
 

@@ -99,7 +99,7 @@ func TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged(t *testi
 		respond := func([]byte) (mrp.HandshakeReply, error) {
 			return mrp.HandshakeReply{Opcode: mrp.SCOpcodePBKDFParamResponse, Payload: []byte{0x15, 0x18}}, nil
 		}
-		if err := r.b.handlePase(r.peer.LocalAddr(), hdr, proto, nil, paseAwaitRequest, stepOf(respond, parkedPeer)); err != nil {
+		if err := r.b.handlePase(routeOf(r.peer.LocalAddr()), hdr, proto, nil, paseAwaitRequest, stepOf(respond, parkedPeer)); err != nil {
 			t.Fatalf("handlePase: %v", err)
 		}
 		if r.b.claimPaseInFlight(scKey(0x5105)) {

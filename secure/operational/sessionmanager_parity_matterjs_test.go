@@ -197,11 +197,11 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		m.SetClock(clk)
 		e := open(t, m, 0x0100)
-		if got := e.RetransmitBaseInterval(clk.Now()); got != active {
+		if got := e.PeerMRPSchedule().BaseInterval(); got != active {
 			t.Fatalf("base interval at creation = %v, want %v (peer active)", got, active)
 		}
 		clk.StepWall(time.Hour)
-		if got := e.RetransmitBaseInterval(clk.Now()); got != active {
+		if got := e.PeerMRPSchedule().BaseInterval(); got != active {
 			t.Fatalf("base interval after a forward step = %v, want %v (still active)", got, active)
 		}
 	})
@@ -213,11 +213,11 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		m.SetClock(clk)
 		e := open(t, m, 0x0100)
 		clk.Advance(thresholdMs*time.Millisecond + time.Second)
-		if got := e.RetransmitBaseInterval(clk.Now()); got != idle {
+		if got := e.PeerMRPSchedule().BaseInterval(); got != idle {
 			t.Fatalf("base interval past the threshold = %v, want %v (idle)", got, idle)
 		}
 		clk.StepWall(-time.Hour)
-		if got := e.RetransmitBaseInterval(clk.Now()); got != idle {
+		if got := e.PeerMRPSchedule().BaseInterval(); got != idle {
 			t.Fatalf("base interval after a backward step = %v, want %v (still idle)", got, idle)
 		}
 	})

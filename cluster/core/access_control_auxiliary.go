@@ -23,9 +23,9 @@ import (
 // featureMap is EXTS, plus AUX once an auxiliary source is registered.
 func (a *AccessControl) featureMap() uint32 {
 	if a.auxiliaryEnabled() {
-		return accessControlFeatureExtension | accessControlFeatureAuxiliary
+		return uint32(acldef.FeatureExtension) | uint32(acldef.FeatureAuxiliary)
 	}
-	return accessControlFeatureExtension
+	return uint32(acldef.FeatureExtension)
 }
 
 // auxChange is a change of a fabric's auxiliary entries by a request of that
@@ -270,7 +270,7 @@ func (a *AccessControl) syncAuxiliary(ctx context.Context, emit bool, changes, r
 			// they were (P10S-err-7301, kept).
 			continue
 		}
-		emitter.MatterEmitEvent(ctx, endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
+		emitter.MatterEmitEvent(ctx, endpoint, acldef.ClusterID, acldef.EventAuxiliaryAccessUpdated,
 			acldef.AuxiliaryAccessUpdatedEvent{AdminNodeId: nullableOf(change.admin), FabricIndex: fabric}, contract.EventPriorityInfo)
 	}
 }

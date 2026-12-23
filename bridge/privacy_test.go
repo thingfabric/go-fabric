@@ -98,7 +98,7 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("EncodeStatusResponse: %v", err)
 		}
-		if err := b.sendReply(peerAddr, requestHdr, requestProto, im.OpcodeStatusResponse, body); err != nil {
+		if err := b.sendReply(inbound{src: peerAddr, hdr: requestHdr, proto: requestProto}, im.OpcodeStatusResponse, body); err != nil {
 			t.Fatalf("sendReply: %v", err)
 		}
 

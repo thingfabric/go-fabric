@@ -212,7 +212,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a.cfg.Rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		for range paseMaxErrors {
@@ -305,7 +305,7 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 		b := newStartedBridge(t)
 		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		a.cfg.random = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		a.cfg.Rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
 
 		const firstExchange = uint16(11)
@@ -476,7 +476,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		src := peer.LocalAddr().(*net.UDPAddr)
 
 		const xid = uint16(21)
-		if err := b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), false, 0), nil); err != nil {
+		if err := b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, datatype.ExchangeID(xid), false, 0), nil); err != nil {
 			t.Fatalf("PBKDFParamRequest: %v", err)
 		}
 		buf := make([]byte, 1500)
@@ -487,7 +487,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 		b.sc.setPaseStage(paseAwaitPake3)
 		done := make(chan error, 1)
 		go func() {
-			done <- b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0), nil)
+			done <- b.dispatchSecureChannel(routeOf(src), scHdr(), scProto(mrp.SCOpcodePake3, datatype.ExchangeID(xid), false, 0), nil)
 		}()
 		if _, _, err := peer.ReadFromUDP(buf); err != nil {
 			t.Fatalf("no Pake3 reply: %v", err)

@@ -173,6 +173,105 @@ func TestResponderOverwritesSharedSecretAfterFailedSigma3(t *testing.T) {
 	wantOverwritten(t, *seen, 2, "sigma3.salt", "sigma3.s3k")
 }
 
+// panickingVerifier is a host's verifier that panics.
+type panickingVerifier struct{}
+
+func (panickingVerifier) Verify(_, _ []byte) (PeerIdentity, error) { panic("verifier") }
+
+// TestInitiatorOverwritesSharedSecretAfterAPanic: a host's verifier that panics
+// ends the Sigma2's step as a refused Sigma2 does, without the shared secret
+// and S2K.
+func TestInitiatorOverwritesSharedSecretAfterAPanic(t *testing.T) {
+	f := newPeerFixture(t)
+	responder := f.responder(0x2222, nil)
+	initiator := f.initiator(t, 0x1111, nil)
+	initiator.verifier = panickingVerifier{}
+	s1, err := initiator.GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := holdSecrets(t)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic is swallowed")
+			}
+		}()
+		_, _ = initiator.ProcessSigma2Bytes(sigma2.Marshal())
+	}()
+	wantOverwritten(t, *seen, 1, "sharedSecret", "sigma2.salt", "sigma2.s2k")
+}
+
+// TestResponderEndsTheHandshakeWhenItsVerifierPanics is the same for the
+// responder's Sigma3: the shared secret goes, and no further Sigma3 is judged
+// against the same Sigma2.
+func TestResponderEndsTheHandshakeWhenItsVerifierPanics(t *testing.T) {
+	f := newPeerFixture(t)
+	initiator := f.initiator(t, 0x1111, nil)
+	s1, err := initiator.GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	responder := f.responder(0x2222, nil)
+	sigma2, err := sigma2Of(responder.ProcessSigma1(s1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s3, err := initiator.ProcessSigma2Bytes(sigma2.Marshal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier := responder.verifier
+	responder.verifier = panickingVerifier{}
+	seen := holdSecrets(t)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic is swallowed")
+			}
+		}()
+		_, _ = responder.ProcessSigma3(s3)
+	}()
+	wantOverwritten(t, *seen, 1, "sharedSecret", "sigma3.salt", "sigma3.s3k")
+	responder.verifier = verifier
+	if est, err := responder.ProcessSigma3(s3); est != nil || !errors.Is(err, ErrSessionState) {
+		t.Errorf("a Sigma3 after the panic: %v, %v; want ErrSessionState", est, err)
+	}
+}
+
+// panickingSigner is a host's signer that panics.
+type panickingSigner struct{ crypto.Signer }
+
+func (panickingSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { panic("signer") }
+
+// TestResponderOverwritesSharedSecretAfterAPanic is the same for the
+// responder's Sigma1, whose Sigma2 the host's signer signs.
+func TestResponderOverwritesSharedSecretAfterAPanic(t *testing.T) {
+	f := newPeerFixture(t)
+	s1, err := f.initiator(t, 0x1111, nil).GenerateSigma1()
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := *f.controller
+	own.Signer = panickingSigner{own.Signer}
+	f.controller = &own
+	responder := f.responder(0x2222, nil)
+	seen := holdSecrets(t)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic is swallowed")
+			}
+		}()
+		_, _ = responder.ProcessSigma1(s1)
+	}()
+	wantOverwritten(t, *seen, 1, "sharedSecret")
+}
+
 // TestInitiatorOverwritesSharedSecretAfterFailedSigma2: a Sigma2 that does
 // not authenticate leaves the initiator without the shared secret and S2K.
 func TestInitiatorOverwritesSharedSecretAfterFailedSigma2(t *testing.T) {

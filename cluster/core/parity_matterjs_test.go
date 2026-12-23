@@ -196,8 +196,8 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          uint32(accessControlClusterID), // 0x001F
-			codeClusterID: accessControlClusterID,
+			jsID:          uint32(acldef.ClusterID), // 0x001F
+			codeClusterID: acldef.ClusterID,
 			codeAttrIDs: []datatype.AttributeID{
 				acldef.AttrAcl, acldef.AttrExtension,
 				acldef.AttrSubjectsPerAccessControlEntry,

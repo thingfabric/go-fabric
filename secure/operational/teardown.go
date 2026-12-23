@@ -105,8 +105,8 @@ func (m *Manager) teardown(victims []*Entry, cause teardownCause, deadline time.
 // sendNotices hands each session to the wire layer's CloseSession, until
 // deadline.
 func (m *Manager) sendNotices(sessions []*Entry, deadline time.Time) {
-	send, ok := m.on.notice.get()
-	if !ok {
+	send := m.on.owned().SendCloseSession
+	if send == nil {
 		return
 	}
 	for _, e := range sessions {
@@ -129,9 +129,9 @@ type departedPeer struct {
 // peers that are gone. A session that was still establishing departs from
 // nothing; a PASE session is announced as fabric 0 and has no peer to report.
 func (m *Manager) tellDepartures(sessions []*Entry, cause PeerGoneCause) {
-	reannounce, announces := m.on.reannounce.get()
+	reannounce := m.on.owned().Reannounce
 	reports := m.on.peerGone.Len() > 0
-	if !announces && !reports {
+	if reannounce == nil && !reports {
 		return
 	}
 	m.mu.RLock()
@@ -144,7 +144,7 @@ func (m *Manager) tellDepartures(sessions []*Entry, cause PeerGoneCause) {
 			departed = append(departed, p)
 		}
 	}
-	if announces {
+	if reannounce != nil {
 		for _, p := range departed {
 			reannounce(p.fabric)
 		}

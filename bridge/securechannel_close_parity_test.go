@@ -62,13 +62,13 @@ func (registryDefaults) AdoptFabricIndex(datatype.SessionID, datatype.FabricInde
 
 func (registryDefaults) Sessions() []operational.SessionInfo { return nil }
 
-// fakeSessionRegistry implements SessionRegistry plus both optional
-// self-wiring capabilities.
+func (registryDefaults) Own(operational.Owner) (release func(), err error) { return func() {}, nil }
+
+// fakeSessionRegistry implements SessionRegistry and keeps its owner.
 type fakeSessionRegistry struct {
 	mu           sync.Mutex
 	closed       []datatype.SessionID
-	notifier     func(sessionID datatype.SessionID, sess *channel.Session)
-	reannounce   func(fabricIndex datatype.FabricIndex)
+	owner        operational.Owner
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
 	// closeObservers counts the OnSessionClose registrations.
@@ -131,16 +131,15 @@ func (f *fakeSessionRegistry) AdoptFabricIndex(datatype.SessionID, datatype.Fabr
 // Sessions lists none.
 func (f *fakeSessionRegistry) Sessions() []operational.SessionInfo { return nil }
 
-func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID datatype.SessionID, sess *channel.Session)) {
+func (f *fakeSessionRegistry) Own(o operational.Owner) (release func(), err error) {
 	f.mu.Lock()
-	f.notifier = fn
-	f.mu.Unlock()
-}
-
-func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)) {
-	f.mu.Lock()
-	f.reannounce = fn
-	f.mu.Unlock()
+	defer f.mu.Unlock()
+	f.owner = o
+	return func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.owner = operational.Owner{}
+	}, nil
 }
 
 func (f *fakeSessionRegistry) closedSessions() []datatype.SessionID {
@@ -156,11 +155,11 @@ func closeSessionStatusReportBody() []byte {
 	return secureChannelReport(mrp.GeneralStatusSuccess, mrp.SecureChannelStatusCloseSession)
 }
 
-// TestAttachSessionRegistry_SelfWiresManagerHooks verifies the attach
-// call installs both reverse hooks on a registry that supports them —
+// TestAttachSessionRegistry_OwnsTheRegistry: the attach gives the registry
+// everything the bridge does for its sessions, a detach takes it back. It
 // mirrors matter.js ExchangeManager.ts:767 at effbe2151 observing
 // session.gracefulClose at session-add time.
-func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
+func TestAttachSessionRegistry_OwnsTheRegistry(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
@@ -168,11 +167,8 @@ func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 		b.AttachSessionRegistry(reg)
 		reg.mu.Lock()
 		defer reg.mu.Unlock()
-		if reg.notifier == nil {
-			t.Error("graceful-close notifier not wired by AttachSessionRegistry")
-		}
-		if reg.reannounce == nil {
-			t.Error("reannounce trigger not wired by AttachSessionRegistry")
+		if o := reg.owner; o.SendCloseSession == nil || o.PASEClosed == nil || o.Reannounce == nil || o.KeepsIdle == nil {
+			t.Errorf("owner = %+v, want every function", o)
 		}
 	})
 }
@@ -688,7 +684,7 @@ func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 
-		outbound := newOutboundReliableTracker(nil, nil)
+		outbound := newTestTracker(nil, nil)
 		now := time.Now()
 		for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
 			outbound.Track(datatype.MessageCounter(100+i), datatype.SessionID(sid), datatype.ExchangeID(i+1), []byte{0x00}, peerAddr, now)
