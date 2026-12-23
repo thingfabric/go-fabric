@@ -70,7 +70,7 @@ every check, and stored nowhere.
 | 1 | `make spectext-check`; `TestHeadercheckSpecText` holds its record to the texts | locally; `make ci` |
 | 2 | `make header-check`: runs of seven or more words in comments and pages, of six or more in string literals | `make ci-net`, the `cite-check` job |
 | 3, 5 | `TestLicenseHeaderOnEveryGoFile` | `make ci` |
-| 4 | `make header-check`: functions compared by their names and by their bodies | `make ci-net`, the `cite-check` job |
+| 4 | `make header-check`: functions compared by their names and by their bodies; lists of five or more names, calls or values in the order of a source, tests included | `make ci-net`, the `cite-check` job |
 | 6 | `TestLicenseHeaderOnEveryGoFile`, with the words of `judging.tsv` | `make ci` |
 | 7 | `TestWorks`, `TestProjectLicences` | `make ci` |
 | all | `TestHeadercheckLedger`: every tracked file × every check | `make ci` |
@@ -133,6 +133,7 @@ All below `script/headercheck/`:
 | --- | --- | --- |
 | `overlap.json` | every shared run, by the hash of its words | `make header-report`; a new run `make header-accept REASON=…` |
 | `parallel.tsv` | the pairs of files the structure measures find | `make header-report` |
+| `lists.tsv` | the lists in the order of a source whose notice the file has not, each with the verdict of a read: a portion, or none and why | by hand; `make header-report` drops the row of a list that is gone |
 | `plants.tsv` | the rate at which each kind of takeover is found | `make header-report` |
 | `spectext.tsv` | the runs of the specification's words, by file | `make spectext-report` |
 | `specread.tsv` | the clauses close to a sentence of the specification that somebody read and left, by the hash of their words | `make spectext-sense READ=1` |
@@ -158,7 +159,7 @@ without a read when the measures find no new run and no new pair in it.
 
 `make header-check` at the new pin, then `make header-report`, and
 `make spectext-sense` with the specification at hand. Read the diff of
-`overlap.json`, `parallel.tsv`, `notices.tsv` and `plants.tsv`; read every
+`overlap.json`, `parallel.tsv`, `lists.tsv`, `notices.tsv` and `plants.tsv`; read every
 declared file, and every row of `compared.tsv` and `reads.tsv` whose source file
 moved, again; record the result in `notes/parity/pin-lifts.md`. Put the commit
 the lift leaves at the front of `earlier` in
@@ -191,6 +192,11 @@ their date.
   when functions are renamed or reordered, less often when they are merged or
   every name is another. A kind without a rate is not measured. What the
   measures miss is found by reading only.
+- **Lists.** Five names, calls or values in the order of a source are found when
+  they are rare enough together; four are not, nor is a sequence of checks or of
+  arithmetic, whose members say too little. An order the data model has, or a
+  file of the other project, counts as the protocol's: a list both projects
+  arrange alike in a way of their own is missed.
 - **Reads.** A row says what a model read, against what, and found. It is
   evidence of a read, not a proof. `make provenance-sample SEED=<n>` draws a
   repeatable sample for a read that does not know the rows: no finding among

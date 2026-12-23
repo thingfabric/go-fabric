@@ -32,18 +32,23 @@ type reference struct {
 	files []structure.Source
 	// byBase are the files that are no test, by base name.
 	byBase map[string][]string
+	// source is the project of each first part of a name.
+	source map[string]fileheader.Source
 	// index and functions are of all of them, once parallels has run.
 	index     *structure.Index
 	functions map[string][]structure.Function
 }
 
-func newReference() *reference { return &reference{byBase: map[string][]string{}} }
+func newReference() *reference {
+	return &reference{byBase: map[string][]string{}, source: map[string]fileheader.Source{}}
+}
 
 func (r *reference) add(src fileheader.Source, name, text string) {
 	if !structure.Readable(name) || isModelOutput(name) {
 		return
 	}
 	full := src.String() + "/" + name
+	r.source[src.String()] = src
 	r.files = append(r.files, structure.Source{Name: full, Text: text})
 	if !isSourceTest(name) && !strings.Contains(name, ".test.") {
 		r.byBase[path.Base(name)] = append(r.byBase[path.Base(name)], full)

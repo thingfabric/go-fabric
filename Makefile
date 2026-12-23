@@ -363,7 +363,7 @@ headers: ## set the copyright line of every file from what it says (generated fi
 	$(GO) run ./script/headercheck
 
 .PHONY: header-check
-header-check: no-untracked-go ## fail when a file has comment text of a source it does not name, or text script/headercheck/overlap.json does not record
+header-check: no-untracked-go ## fail when a file has comment text of a source it does not name, text script/headercheck/overlap.json does not record, or a list in a source's order that lists.tsv does not
 	@# Built, not `go run`, for the same reason as cite-check: exit 2 (no
 	@# clone, a commit missing) must not read as a finding.
 	@bin=$$(mktemp -d)/headercheck; $(GO) build -o $$bin ./script/headercheck || exit 1; \

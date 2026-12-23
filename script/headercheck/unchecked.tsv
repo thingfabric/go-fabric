@@ -68,6 +68,7 @@ script/headercheck/judging.tsv	header,overlap	own	a list of words
 script/headercheck/licences.tsv	header,overlap	own	the names and licences of projects, data of the check
 script/headercheck/notices.tsv	header,overlap	generated	a list of paths and notices
 script/headercheck/overlap.json	header	generated	a list its guard writes from the tree
+script/headercheck/lists.tsv	header,overlap	own	a list of paths and of the names in them
 script/headercheck/parallel.tsv	header,overlap	generated	a list of paths
 script/headercheck/plants.tsv	header,overlap	generated	a list of rates
 script/headercheck/reads.tsv	header,overlap	own	a list of paths and hashes

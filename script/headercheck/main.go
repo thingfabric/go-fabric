@@ -50,8 +50,9 @@
 // -overlap (`make header-check`) measures the comment text the files share
 // with their sources instead and holds it to the list and to the ratchet
 // overlap.json, the texts of string literals the same way, the structure of
-// the files to parallel.tsv (pairs.go, script/headercheck/structure), and
-// notices.tsv to the headers of the sources. It measures itself as well: plants
+// the files to parallel.tsv (pairs.go, script/headercheck/structure), the lists
+// they have in the order of a source to lists.tsv (lists.go), and notices.tsv to
+// the headers of the sources. It measures itself as well: plants
 // made from the sources give the rate at which each kind of takeover is found,
 // and plants.tsv holds it (plants.go). -overlap -update (`make header-report`)
 // lowers the ratchet and writes the notices; -accept (`make header-accept

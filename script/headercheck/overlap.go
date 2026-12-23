@@ -376,6 +376,8 @@ type measurement struct {
 	exempt, settled []exemption
 	found           []run
 	pairs           map[string][]parallel
+	lists           []carriedList
+	listRates       map[rateKey]rate
 	ref             *reference
 	planted         *plants
 	// findings are the files that could not be read.
@@ -419,7 +421,10 @@ func measureAll(w *bytes.Buffer, root string, trees []sourceTree) (*measurement,
 	}
 	rest, settled := settle(slices.Concat(texts.runs(named), short.shortRuns(named)), m.exempt)
 	m.found, m.settled = slices.Concat(c.runs(named), rest), settled
-	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found)
+	if m.lists, m.listRates, err = m.ref.lists(root, m.names, m.tree); err != nil {
+		return nil, err
+	}
+	m.pairs, err = m.ref.parallels(root, m.names, m.tree, m.found) // which lets go of the texts
 	return m, err
 }
 
@@ -450,11 +455,15 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	if err != nil {
 		return err
 	}
+	lists, err := holdLists(w, root, m.lists, m.tree.Compared().Rows, mode)
+	if err != nil {
+		return err
+	}
 	lost, err := heldNotices(root, m.tree)
 	if err != nil {
 		return err
 	}
-	rates, err := m.planted.hold(w, root, trees, m.ref, mode)
+	rates, err := m.planted.hold(w, root, trees, m, mode)
 	if err != nil {
 		return err
 	}
@@ -469,7 +478,7 @@ func runOverlap(w *bytes.Buffer, root string, dirs clones, mode overlapMode) err
 	}
 	noted := func(r *run) bool { return isNote(r.file) && m.tree.Mentions(r.file, r.from.source) }
 	findings := slices.Concat(m.findings, judge(m.found, m.exempt, m.settled, noted), checkList(list, m.found),
-		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, lost, rates, record)
+		checkPlaces(list, m.found, m.tree, m.heads), stale, checkCompared(m.tree, m.heads), held, lists, lost, rates, record)
 	for _, f := range findings {
 		fmt.Fprintln(w, f)
 	}
@@ -562,6 +571,14 @@ func runUpstream(w *bytes.Buffer, root string, dirs clones, rev string) error {
 				findings = append(findings, fmt.Sprintf("%s would be closely parallel to %s %s, by %s", f, p.Source, p.File, p.By))
 			}
 		}
+	}
+	read, err := readLists(root)
+	if err != nil {
+		return err
+	}
+	unread, _ := unreadLists(m.lists, read, m.tree.Compared().Rows)
+	for i := range unread {
+		findings = append(findings, fmt.Sprintf("a list nobody has read: %s", &unread[i]))
 	}
 	for _, f := range findings {
 		fmt.Fprintln(w, "headercheck: upstream:", f)
