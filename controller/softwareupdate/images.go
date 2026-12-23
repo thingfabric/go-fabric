@@ -85,26 +85,41 @@ type UpdateInfo struct {
 	ReleaseNotesURL              string
 	SpecificationVersion         uint32
 	Source                       dcl.Source
-	// record is what the image is downloaded by; nil for a stored one and
-	// for one the host holds.
-	record *imageRecord
+	// origin is where the image comes from. The rules it is under follow
+	// from it alone; Source, which a host may change, names the ledger or
+	// the mode.
+	origin origin
+	// record is what the image is downloaded by: the ledger's, or for
+	// originHostURL the one [Images.UpdateInfoFromURL] made. The others have
+	// none.
+	record dcl.SoftwareVersion
 }
 
-// imageRecord is the record an image is downloaded by: the ledger's, or
-// the one [Images.UpdateInfoFromURL] builds for a URL the host named.
-type imageRecord struct {
-	dcl.SoftwareVersion
-	hostURL bool
-}
+// origin is where the image of an update comes from.
+type origin uint8
 
-// hostSupplied reports whether the update is an image the host supplied
-// itself: of [dcl.SourceLocal], with no record ([UpdateInfoFromImage], a
-// stored local image) or the record of a URL the host named. Every other
-// update — any other Source, an unknown one included — is the ledger's and
-// takes the ledger's rules.
-func (u *UpdateInfo) hostSupplied() bool {
-	return u.Source == dcl.SourceLocal && (u.record == nil || u.record.hostURL)
-}
+const (
+	// originStore: the store has it, for a ledger; or the host put the
+	// UpdateInfo together itself.
+	originStore origin = iota
+	// originHost: the host supplied it, and holds it or the store does.
+	originHost
+	// originHostURL: at a URL the host named.
+	originHostURL
+	// originLedger and originTestLedger: at the URL of the ledger's record.
+	originLedger
+	originTestLedger
+)
+
+// hostSupplied reports whether the host supplied the image itself. Every other
+// one, one of an unknown origin included, takes the ledger's rules.
+func (o origin) hostSupplied() bool { return o == originHost || o == originHostURL }
+
+// byLedger reports whether a ledger's record names the image.
+func (o origin) byLedger() bool { return o == originLedger || o == originTestLedger }
+
+// downloadable reports whether the update has a record to download by.
+func (o origin) downloadable() bool { return o == originHostURL || o.byLedger() }
 
 // imageName is the name the update's image is stored under.
 func (u *UpdateInfo) imageName() imageName {
@@ -411,23 +426,24 @@ func (i *Images) isHidden(name string) bool {
 func fetchFrom(ledger *dcl.OTAVersions) func(ctx context.Context, info UpdateInfo, w io.Writer) error {
 	return func(ctx context.Context, info UpdateInfo, w io.Writer) error {
 		from := ledger
-		switch {
-		case info.hostSupplied():
-			return ledger.DownloadHostURL(ctx, info.record.SoftwareVersion, w)
-		case info.Source == dcl.SourceTest:
+		switch info.origin {
+		case originHostURL:
+			return ledger.DownloadHostURL(ctx, info.record, w)
+		case originTestLedger:
 			test := *ledger
 			test.Client = ledger.TestClient
 			from = &test
+		case originStore, originHost, originLedger:
 		}
-		return from.Download(ctx, info.record.SoftwareVersion, w)
+		return from.Download(ctx, info.record, w)
 	}
 }
 
-// originOf is the provenance record of an image stored for info
+// provenance is the provenance record of an image stored for info
 // (originSuffix).
-func originOf(info *UpdateInfo) string {
+func provenance(info *UpdateInfo) string {
 	switch {
-	case info == nil || info.record == nil || info.hostSupplied():
+	case info == nil || !info.origin.byLedger():
 		return "host"
 	case info.record.OTAChecksum == "":
 		return "ledger"
@@ -444,7 +460,7 @@ func originOf(info *UpdateInfo) string {
 // write fails as well — a store failure, logged — or the files are
 // changed outside the store.
 func (i *Images) recordOrigin(ctx context.Context, name string, info *UpdateInfo) {
-	if err := i.blobs.Put(ctx, name+originSuffix, []byte(originOf(info))); err != nil {
+	if err := i.blobs.Put(ctx, name+originSuffix, []byte(provenance(info))); err != nil {
 		i.log.WarnContext(ctx, "ota.images.origin_not_recorded", slog.String("file", name), slog.Any("err", err))
 		_ = i.forgetOrigin(ctx, name) // logged; the record is gone or the store is failing
 	}
@@ -686,10 +702,10 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 // over BDX (W4-ctlint-03, BD-Matter-OtaImageDigestAtStore).
 func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 	opts := otaimage.FileOptions{SkipFullChecksum: true}
-	if info == nil || info.record == nil {
+	if info == nil {
 		return opts
 	}
-	l := info.record
+	l := &info.record // empty without one
 	if l.OTAFileSize > 0 {
 		size := l.OTAFileSize
 		opts.ExpectedTotalSize = &size
@@ -960,11 +976,14 @@ func (i *Images) askLedgers(which Ledgers, ask func(*dcl.OTAVersions) (dcl.OTAUp
 	if err != nil {
 		return UpdateInfo{}, err
 	}
-	v := u.SoftwareVersion
+	v, from := u.SoftwareVersion, originLedger
+	if u.Source == dcl.SourceTest {
+		from = originTestLedger
+	}
 	return UpdateInfo{
 		VendorID: v.VID, ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
 		MinApplicable: v.MinApplicableSoftwareVersion, MaxApplicable: v.MaxApplicableSoftwareVersion,
-		ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, record: &imageRecord{SoftwareVersion: v},
+		ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, origin: from, record: v,
 	}, nil
 }
 
@@ -973,6 +992,9 @@ func storedUpdate(st StoredImage) UpdateInfo {
 	u := UpdateInfo{
 		VendorID: st.VendorID, ProductID: st.ProductID, SoftwareVersion: st.SoftwareVersion, SoftwareVersionString: st.SoftwareVersionString,
 		MaxApplicable: st.SoftwareVersion - 1, SpecificationVersion: st.SpecificationVersion, Source: sourceOf(st.Mode),
+	}
+	if st.Mode == ModeLocal {
+		u.origin = originHost
 	}
 	if st.MinApplicable != nil {
 		u.MinApplicable = *st.MinApplicable
@@ -1152,11 +1174,11 @@ func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool
 // needs none.
 func (i *Images) unboundReason(ctx context.Context, name string, info UpdateInfo) string {
 	switch {
-	case info.hostSupplied():
+	case info.origin.hostSupplied():
 		return ""
-	case info.record != nil && info.record.OTAChecksum == "":
+	case info.origin.byLedger() && info.record.OTAChecksum == "":
 		return "the ledger record states no checksum (otaChecksum)"
-	case info.record == nil && !i.vouched(ctx, name):
+	case info.origin == originStore && !i.vouched(ctx, name):
 		return "the stored image is not bound to a ledger checksum"
 	}
 	return ""
@@ -1171,7 +1193,7 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 			i.recordMeta(ctx, name, info.SpecificationVersion)
 		}
 		// Validated against info's ledger checksum, when it states one.
-		if info.record != nil && !info.hostSupplied() && info.record.OTAChecksum != "" {
+		if info.origin.byLedger() && info.record.OTAChecksum != "" {
 			i.recordOrigin(ctx, name, &info)
 		}
 		return name, nil
@@ -1193,7 +1215,7 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		return "", fmt.Errorf("%w: offline, and the store has no valid image %s (%s)",
 			ErrOTA, name, info.SoftwareVersionString)
 	}
-	if info.record == nil {
+	if !info.origin.downloadable() {
 		return "", fmt.Errorf("%w: the update to %s (%s) has no download URL", ErrOTA, name, info.SoftwareVersionString)
 	}
 	if s, ok := i.blobs.(BlobStreamer); ok {
@@ -1203,11 +1225,11 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		return name, nil
 	}
 	var buf bytes.Buffer
-	i.sizeDownloadBuffer(&buf, info.record.SoftwareVersion)
+	i.sizeDownloadBuffer(&buf, info.record)
 	if err := i.fetch(ctx, info, &buf); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrOTA, err)
 	}
-	if _, err := dcl.VerifyImage(bytes.NewReader(buf.Bytes()), info.record.SoftwareVersion, i.log); err != nil {
+	if _, err := dcl.VerifyImage(bytes.NewReader(buf.Bytes()), info.record, i.log); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	// Store's checks, under the lock DownloadUpdate holds for name: the
@@ -1281,7 +1303,7 @@ func (i *Images) verifyStored(ctx context.Context, s BlobStreamer, name string, 
 		return fmt.Errorf("%w: store %s: %w", ErrOTA, name, err)
 	}
 	defer closeBlob(b)
-	if _, err := dcl.VerifyImage(blobReader(b), info.record.SoftwareVersion, i.log); err != nil {
+	if _, err := dcl.VerifyImage(blobReader(b), info.record, i.log); err != nil {
 		return fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	h, err := otaimage.ValidateFile(blobReader(b), storeValidation(&info))
@@ -1327,15 +1349,25 @@ func (h *headerWriter) Write(p []byte) (int, error) {
 	return take, nil
 }
 
+// VersionBound is the highest software version an image applies to, made by
+// [UpTo]; the zero value names none.
+type VersionBound struct {
+	version uint32
+	named   bool
+}
+
+// UpTo is the bound of the versions up to and including version.
+func UpTo(version uint32) VersionBound { return VersionBound{version: version, named: true} }
+
 // LocalImageOptions are the fields of a local image's [UpdateInfo] its
 // header may not carry — updateInfoFromStream's options
 // (DclOtaUpdateService.ts:862-884 at effbe2151).
 type LocalImageOptions struct {
 	// MinApplicable is used when the header states none.
 	MinApplicable uint32
-	// MaxApplicable is used when the header states none; nil is the
-	// image's version minus one, and 0 is version 0 alone.
-	MaxApplicable *uint32
+	// MaxApplicable is used when the header states none; the zero value is
+	// the image's version minus one.
+	MaxApplicable VersionBound
 	// SpecificationVersion is the Matter specification version the image
 	// implements, recorded with it when it is stored; 0 is unknown.
 	SpecificationVersion uint32
@@ -1354,7 +1386,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 	u := UpdateInfo{
 		VendorID: h.VendorID, ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
 		SoftwareVersionString: h.SoftwareVersionString, MinApplicable: opts.MinApplicable, MaxApplicable: h.SoftwareVersion - 1,
-		SpecificationVersion: opts.SpecificationVersion, Source: dcl.SourceLocal,
+		SpecificationVersion: opts.SpecificationVersion, Source: dcl.SourceLocal, origin: originHost,
 	}
 	if h.MinApplicableSoftwareVersion != nil {
 		u.MinApplicable = *h.MinApplicableSoftwareVersion
@@ -1362,8 +1394,8 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 	switch {
 	case h.MaxApplicableSoftwareVersion != nil:
 		u.MaxApplicable = *h.MaxApplicableSoftwareVersion
-	case opts.MaxApplicable != nil:
-		u.MaxApplicable = *opts.MaxApplicable
+	case opts.MaxApplicable.named:
+		u.MaxApplicable = opts.MaxApplicable.version
 	}
 	if h.ReleaseNotesURL != nil {
 		u.ReleaseNotesURL = *h.ReleaseNotesURL
@@ -1401,10 +1433,10 @@ func (i *Images) UpdateInfoFromURL(ctx context.Context, fileURL string, opts Loc
 	if err != nil {
 		return UpdateInfo{}, fmt.Errorf("image at %s: %w", fileURL, err)
 	}
-	u.record = &imageRecord{hostURL: true, SoftwareVersion: dcl.SoftwareVersion{
+	u.origin, u.record = originHostURL, dcl.SoftwareVersion{
 		VID: u.VendorID, PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,
 		SoftwareVersionValid: true, OTAURL: fileURL, MinApplicableSoftwareVersion: u.MinApplicable,
 		MaxApplicableSoftwareVersion: u.MaxApplicable, ReleaseNotesURL: u.ReleaseNotesURL, SpecificationVersion: u.SpecificationVersion,
-	}}
+	}
 	return u, nil
 }

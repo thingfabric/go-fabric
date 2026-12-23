@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -135,7 +136,7 @@ type Registry struct {
 	// out of each other's way.
 	mu sync.Mutex
 	// held are the nodes in the order they joined; joined counts them.
-	held     []*held
+	held     ordered.Map[string, *held] // by local id, in the order they joined
 	joined   uint64
 	creating []*creation
 	nextID   int
@@ -487,7 +488,7 @@ func (r *Registry) unbindPeer(h *held) {
 // (Peers.ts:451-455, #handlePeerAdded :554-560).
 func (r *Registry) add(h *held) {
 	r.mu.Lock()
-	r.held = append(r.held, h)
+	r.held.Set(h.node.ID(), h)
 	r.joined++
 	r.mu.Unlock()
 	r.manageExpiration()
@@ -501,7 +502,7 @@ func (r *Registry) drop(n *Node) bool {
 	h := r.heldLocked(n)
 	if h != nil {
 		h.dropped = true
-		r.held = slices.DeleteFunc(r.held, func(x *held) bool { return x == h })
+		r.held.Delete(n.ID())
 	}
 	r.mu.Unlock()
 	r.manageExpiration()
@@ -789,12 +790,12 @@ func (r *Registry) Erase(ctx context.Context) {
 func (r *Registry) Nodes() []*Node {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.held) == 0 {
+	if r.held.Len() == 0 {
 		return nil
 	}
-	out := make([]*Node, len(r.held))
-	for i, h := range r.held {
-		out[i] = h.node
+	out := make([]*Node, 0, r.held.Len())
+	for h := range r.held.Values() {
+		out = append(out, h.node)
 	}
 	return out
 }
@@ -828,10 +829,8 @@ func isGroupNodeID(id datatype.NodeID) bool { return id&0xFFFF_FFFF_FFFF_0000 ==
 func (r *Registry) Get(id string) *Node {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, h := range r.held {
-		if h.node.ID() == id {
-			return h.node
-		}
+	if h, ok := r.held.Get(id); ok {
+		return h.node
 	}
 	return nil
 }
@@ -854,7 +853,7 @@ func (r *Registry) GetByAddress(addr PeerAddress) *Node {
 func (r *Registry) Size() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return len(r.held)
+	return r.held.Len()
 }
 
 // fabricByIndex is the fabric of our index, nil when we have none —

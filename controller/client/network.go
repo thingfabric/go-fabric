@@ -129,24 +129,29 @@ func (n *Node) tellStatuses() (told <-chan struct{}) {
 func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
-	return n.syncAutoSubscribeLocked(ctx, nil)
+	return n.syncToSettings(ctx)
 }
 
-// syncAutoSubscribeLocked is NetworkClient.#syncAutoSubscribe
+// syncToSettings brings the default subscription to what the node's settings
+// ask for (desiredState, NetworkClient.ts:131 at effbe2151). The caller holds
+// subSync.
+func (n *Node) syncToSettings(ctx context.Context) error {
+	n.mu.RLock()
+	desired := n.settings.autoSubscribe && !n.settings.disabled
+	n.mu.RUnlock()
+	return n.syncSubscription(ctx, desired)
+}
+
+// syncSubscription is NetworkClient.#syncAutoSubscribe
 // (NetworkClient.ts:131-238 at effbe2151): a newly commissioned node reads
-// the default subscription's paths once (:143-153, unless NoInitialRead);
-// then, when a subscription is desired and none is held, the default
+// the default subscription's paths once (NetworkClient.ts:143-153, unless
+// NoInitialRead); then, when a subscription is desired and none is held, the default
 // subscription is established, sustained, with the event minimum past the
 // highest event seen and a bootstrap read unless the initial read ran
-// (:164-206); when none is desired the held one ends (:159-162). desire
-// overrides the node's autoSubscribe (desiredState, :131). The caller
-// holds subSync.
-func (n *Node) syncAutoSubscribeLocked(ctx context.Context, desire *bool) error {
+// (NetworkClient.ts:164-206); when none is desired the held one ends
+// (NetworkClient.ts:159-162). The caller holds subSync.
+func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 	n.mu.Lock()
-	desired := n.settings.autoSubscribe && !n.settings.disabled
-	if desire != nil {
-		desired = *desire && !n.settings.disabled
-	}
 	newly := n.newlyCommissioned
 	if n.noInitialRead {
 		n.newlyCommissioned = false
@@ -246,8 +251,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 		return notReplaced(err)
 	}
 	if started {
-		off := false
-		if err := n.syncAutoSubscribeLocked(ctx, &off); err != nil {
+		if err := n.syncSubscription(ctx, false); err != nil {
 			return notReplaced(err)
 		}
 	}
@@ -257,7 +261,7 @@ func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) 
 	if !started {
 		return nil
 	}
-	err := n.syncAutoSubscribeLocked(ctx, nil)
+	err := n.syncToSettings(ctx)
 	n.recompute() //nolint:contextcheck // connection state is derived: its observers get the node's values, not this caller's ctx
 	return err
 }
@@ -754,7 +758,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
 // packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
-func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
+func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing
 	n.mu.RUnlock()
@@ -784,12 +788,12 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 			n.log.Warn("matter.controller.client.event_undecodable", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)), slog.Any("err", err))
 		}
 	}
-	rec := RecordedEvent{EventData: *e, Decoded: value}
+	rec := RecordedEvent{EventData: *e, Decoded: value, live: live}
 	n.events.record(rec)
 	// The registry's own reactions run before the observers (D6 of brief
 	// AL).
 	if r := n.owner; r != nil {
-		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, live) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()

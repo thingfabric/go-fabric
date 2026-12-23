@@ -26,7 +26,7 @@ import (
 // clear (:1803-1818), the last Check-In time cleared with the
 // registration (:1838-1854) and a registration after a forget() ended a
 // refresh (:1895-1917). The operations' takeover rules are
-// controller/client icd.go's icdTakesOver (IcdClient.ts:944-960).
+// controller/client icd.go's takesOver (IcdClient.ts:944-960).
 
 // icdLog records the controller's log of an ICD pair.
 func icdLogPair(t *testing.T) (*icdPair, *levelLog) {
@@ -156,7 +156,7 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		first := start(func() error { return p.icd().Register(parityCtx(t), uncovered) })
 		p.eventually(t, "the first RegisterClient on the wire", func() bool { return held.Load() > 0 })
 		joined := start(func() error { return p.icd().Register(parityCtx(t), uncovered) })
-		err := p.icd().Register(parityCtx(t), client.ICDRegisterOptions{MonitoredSubject: subject(0x1234)})
+		err := p.icd().Register(parityCtx(t), client.ICDRegisterOptions{MonitoredSubject: 0x1234})
 		if !errors.Is(err, client.ErrICDOperation) || !strings.Contains(err.Error(), "other options") {
 			t.Fatalf("register with other options: %v, want refused", err)
 		}
@@ -167,6 +167,16 @@ func TestIcdClientOperationsParity(t *testing.T) {
 		}
 		if !p.icd().Registered() || len(p.deviceServerRegistrations(t)) != 1 {
 			t.Fatal("not registered once")
+		}
+	})
+
+	t.Run("registers under our own node id without a monitored subject", func(t *testing.T) {
+		t.Parallel()
+		p, _ := icdLogPair(t)
+		p.register(t, client.ICDRegisterOptions{})
+		regs := p.deviceServerRegistrations(t)
+		if len(regs) != 1 || regs[0].CheckInNodeID == 0 || regs[0].MonitoredSubject != uint64(regs[0].CheckInNodeID) {
+			t.Fatalf("the device's registrations %+v, want one whose subject is our node id", regs)
 		}
 	})
 

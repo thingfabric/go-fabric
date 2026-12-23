@@ -169,7 +169,7 @@ func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sess
 	node := slog.String("node", peerString(p))
 	return m.attempts.AdmitQuery(op, sessionID, mattercore.OTAQueryAdmission{
 		Lock: m.mu.Lock, Unlock: m.unlock, SessionActivity: m.cfg.SessionActivity,
-		Transfer: func() mattercore.OTATransfer { return m.deps.admissionOf(p, m.bdxResponderLocked()) },
+		Transfer: func() mattercore.OTATransfer { return m.bdxSessionForLocked(p) },
 		Cancel: func() error {
 			err := m.deps.disablePeer(p)
 			if err != nil {

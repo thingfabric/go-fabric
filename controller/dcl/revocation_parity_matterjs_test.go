@@ -202,10 +202,10 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 		// effbe2151): changing what a reader holds changes neither the next
 		// copy nor what the store checks against.
 		first := s.InstalledRevocations()[dclRevPAIAKID][0].Serials
-		first[0] = "00"
+		first[0][0] ^= 0xFF
 		second := s.InstalledRevocations()[dclRevPAIAKID][0].Serials
-		if !reflect.DeepEqual(second, []string{dclRevRevokedSerial}) {
-			t.Fatalf("second copy %v", second)
+		if len(second) != 1 || hexUpper(second[0]) != dclRevRevokedSerial {
+			t.Fatalf("second copy %X", second)
 		}
 		if !dclRevIsRevoked(t, s, dclRevPAIAKID, revoked(t), nil) {
 			t.Fatal("a reader's change reached the store")

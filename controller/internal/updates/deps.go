@@ -8,24 +8,21 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
-	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// deps is what the manager reaches outside its own state: its update
-// check and product query, the registry's view of a peer's node, the
-// AnnounceOTAProvider invoke and the BDX responder's "ota" transfers. The
+// deps is what the manager reaches outside its own state: the registry's
+// nodes, the AnnounceOTAProvider invoke and the BDX responder's "ota"
+// transfers. The
 // manager runs on [liveDeps]; a test replaces single operations before the
 // manager runs, as matter.js's OtaTest replaces BdxProtocol.sessionFor,
 // disablePeerForScope and announceOtaProvider (review #84).
 type deps interface {
-	// checkUpdates is a timer's update check (checkForUpdates).
-	checkUpdates(ctx context.Context) error
-	// queryProducts is QueryUpdates' product query (queryUpdates).
-	queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error)
+	// updatable are the nodes that take an update now, in the registry's
+	// order; only narrows them to one node, nil is every node.
+	updatable(only *client.Node) []prepared
 	// nodesPresent answers, from one read of the registry, whether a node has
 	// a peer's address.
 	nodesPresent() func(exchange.PeerAddress) bool
@@ -40,11 +37,9 @@ type deps interface {
 	// announceProvider sends AnnounceOTAProvider (UpdateAvailable) to the node's
 	// requestor endpoint under ctx, the announcement's abort.
 	announceProvider(ctx context.Context, a *announcements, p exchange.PeerAddress, endpoint datatype.EndpointNumber) error
-	// transferOf is the node's running "ota" transfer on r, nil without.
+	// transferOf is the node's running "ota" transfer on r, nil without. It
+	// may run with m.mu held.
 	transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer
-	// admissionOf is the node's running "ota" transfer on r for the
-	// admission of a query, nil without. It runs with m.mu held.
-	admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer
 	// disablePeer disables the node for the "ota" scope and closes its
 	// transfer.
 	disablePeer(p exchange.PeerAddress) error
@@ -54,11 +49,7 @@ type deps interface {
 // BDX responder.
 type liveDeps struct{ m *Manager }
 
-func (d liveDeps) checkUpdates(ctx context.Context) error { return d.m.checkForUpdates(ctx) }
-
-func (d liveDeps) queryProducts(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
-	return d.m.queryUpdates(ctx, only, includeStored)
-}
+func (d liveDeps) updatable(only *client.Node) []prepared { return d.m.registryUpdatable(only) }
 
 func (d liveDeps) nodesPresent() func(exchange.PeerAddress) bool { return d.m.registryPresence() }
 
@@ -77,14 +68,6 @@ func (d liveDeps) announceProvider(ctx context.Context, a *announcements, p exch
 }
 
 func (liveDeps) transferOf(p exchange.PeerAddress, r *bdx.Responder) bdxTransfer {
-	s := responderSession(p, r)
-	if s == nil {
-		return nil // no typed nil in the interface
-	}
-	return s
-}
-
-func (liveDeps) admissionOf(p exchange.PeerAddress, r *bdx.Responder) mattercore.OTATransfer {
 	s := responderSession(p, r)
 	if s == nil {
 		return nil // no typed nil in the interface

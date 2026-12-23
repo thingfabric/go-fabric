@@ -73,12 +73,23 @@ const (
 // meant to sit above any such split.
 const maxCRLPointsPerIssuer = 64
 
+// serialSet is a set of certificate serial numbers: a CRL's by the content
+// octets of their DER INTEGER, an installed entry's by their [serialValue].
+type serialSet map[string]struct{}
+
+func (s serialSet) add(serial []byte) { s[string(serial)] = struct{}{} }
+
+func (s serialSet) has(serial []byte) bool {
+	_, ok := s[string(serial)]
+	return ok
+}
+
 // revocationEntry is DclCertificateService.RevocationEntry
 // (DclCertificateService.ts:2234-2237): one authority's revoked serials
-// (uppercase hex) and the DER of its Name: nil for an installed entry that
+// and the DER of its Name: nil for an installed entry that
 // names no issuer, empty for one that states a blank name.
 type revocationEntry struct {
-	serials map[string]struct{}
+	serials serialSet
 	issuer  []byte
 }
 
@@ -86,14 +97,11 @@ type revocationEntry struct {
 // (matchRevocation, DclCertificateService.ts:229-247 at effbe2151). With no name
 // stated on one side, nil, the issuer is not compared. What is stated and is no
 // Name, a blank one among them, is no other's.
-func (e *revocationEntry) lists(serial string, issuer []byte) bool {
-	if _, ok := e.serials[serial]; !ok {
-		return false
-	}
-	return issuer == nil || e.issuer == nil || sameName(e.issuer, issuer)
+func (e *revocationEntry) lists(serial, issuer []byte) bool {
+	return e.serials.has(serial) && (issuer == nil || e.issuer == nil || sameName(e.issuer, issuer))
 }
 
-func anyLists(entries []revocationEntry, serial string, issuer []byte) bool {
+func anyLists(entries []revocationEntry, serial, issuer []byte) bool {
 	return slices.ContainsFunc(entries, func(e revocationEntry) bool { return e.lists(serial, issuer) })
 }
 
@@ -255,7 +263,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
 	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at effbe2151.
-	if c.installedLists(id, canonicalSerial(hexUpper(serial)), issuer) {
+	if c.installedLists(id, serialValue(serial), issuer) {
 		return true, nil
 	}
 	if c.ledger == nil {
@@ -275,7 +283,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	if !lookup.complete {
 		c.delete(id)
 	}
-	return anyLists(lookup.entries, hexUpper(serial), issuer), nil
+	return anyLists(lookup.entries, serial, issuer), nil
 }
 
 // fetch is #fetchAndValidateRevocation (DclCertificateService.ts:1548-1618):
@@ -763,11 +771,12 @@ type RevocationSetEntry struct {
 // (DclCertificateService.ts:2228-2231), as
 // [CertificateStore.InstalledRevocations] reports it.
 type InstalledRevocation struct {
-	// Serials are the revoked serials as canonical uppercase hex, sorted.
-	Serials []string
-	// IssuerDN is uppercase hex of the issuer Name DER; "" when the entry
-	// states none, or a blank one.
-	IssuerDN string
+	// Serials are the revoked serial numbers, big-endian without leading zero
+	// bytes, in ascending order of their bytes.
+	Serials [][]byte
+	// Issuer is the DER of the issuer's Name, nil when the entry states none
+	// and empty when it states a blank one.
+	Issuer []byte
 }
 
 // ErrInvalidRevocationSet wraps every refusal of [ParseRevocationSet] and
@@ -775,35 +784,33 @@ type InstalledRevocation struct {
 var ErrInvalidRevocationSet = errors.New("dcl: invalid revocation set")
 
 // ErrStoreClosed is IsRevoked's answer on a store that is closing or
-// closed — matter.js's ClosedError (DclCertificateService.ts:706-710).
+// closed — matter.js's ClosedError (DclCertificateService.ts:706-710) — and
+// that of a [CertificateStore.Update] Close cut short.
 var ErrStoreClosed = errors.New("dcl: certificate store closed")
 
 func revocationSetErrorf(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidRevocationSet, fmt.Sprintf(format, args...))
 }
 
-// canonicalSerial is canonicalSerial (DclCertificateService.ts:292-296):
-// uppercase hex without separators or leading zero bytes, so a certificate's
-// DER INTEGER content (00E1…) and a set's number (E1…) agree.
-func canonicalSerial(serial string) string {
-	h := strings.ToUpper(strings.ReplaceAll(serial, ":", ""))
-	for strings.HasPrefix(h, "00") {
-		h = h[2:]
+// serialValue is a serial number without its leading zero bytes, one zero byte
+// for zero, so a certificate's DER INTEGER content (00E1…) and a set's number
+// (E1…) agree (canonicalSerial, DclCertificateService.ts:292-296).
+func serialValue(serial []byte) []byte {
+	if v := bytes.TrimLeft(serial, "\x00"); len(v) > 0 {
+		return v
 	}
-	if h == "" {
-		return "00"
-	}
-	return h
+	return []byte{0}
 }
 
 // statedHex is statedHex (DclCertificateService.ts:82-90): a field without
 // colons, refused unless it is a non-empty, even number of hex digits.
-func statedHex(value, field string, index int) (string, error) {
+func statedHex(value, field string, index int) ([]byte, error) {
 	stated := strings.ReplaceAll(value, ":", "")
-	if _, err := hex.DecodeString(stated); stated == "" || err != nil {
-		return "", revocationSetErrorf("Revocation set, entry %d: %s is %q, want hex digits, an even number", index, field, stated)
+	b, err := hex.DecodeString(stated)
+	if stated == "" || err != nil {
+		return nil, revocationSetErrorf("Revocation set, entry %d: %s is %q, want hex digits, an even number", index, field, stated)
 	}
-	return stated, nil
+	return b, nil
 }
 
 // statedIssuerName is statedIssuerName and issuerDnOf
@@ -847,7 +854,7 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 	type read struct {
 		akid    string
 		issuer  []byte
-		serials []string
+		serials [][]byte
 	}
 	reads := make([]read, 0, len(entries))
 	for i := range entries {
@@ -860,13 +867,13 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 		if err != nil {
 			return err
 		}
-		r := read{akid: strings.ToUpper(akid), issuer: issuer, serials: make([]string, len(e.RevokedSerialNumbers))}
+		r := read{akid: hexUpper(akid), issuer: issuer, serials: make([][]byte, len(e.RevokedSerialNumbers))}
 		for j, serial := range e.RevokedSerialNumbers {
-			h, err := statedHex(serial, fmt.Sprintf("revokedSerialNumbers[%d]", j), i)
+			stated, err := statedHex(serial, fmt.Sprintf("revokedSerialNumbers[%d]", j), i)
 			if err != nil {
 				return err
 			}
-			r.serials[j] = canonicalSerial(h)
+			r.serials[j] = serialValue(stated)
 		}
 		reads = append(reads, r)
 	}
@@ -878,12 +885,12 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 			return bytes.Equal(e.issuer, r.issuer) && (e.issuer == nil) == (r.issuer == nil)
 		})
 		if k < 0 {
-			installed = append(installed, revocationEntry{serials: map[string]struct{}{}, issuer: r.issuer})
+			installed = append(installed, revocationEntry{serials: serialSet{}, issuer: r.issuer})
 			k = len(installed) - 1
 			c.installed[r.akid] = installed
 		}
 		for _, serial := range r.serials {
-			installed[k].serials[serial] = struct{}{}
+			installed[k].serials.add(serial)
 		}
 	}
 	authorities := len(c.installed)
@@ -906,19 +913,18 @@ func (s *CertificateStore) InstalledRevocations() map[string][]InstalledRevocati
 	for akid, entries := range c.installed {
 		list := make([]InstalledRevocation, len(entries))
 		for i, e := range entries {
-			serials := make([]string, 0, len(e.serials))
-			for serial := range e.serials {
-				serials = append(serials, serial)
+			serials := make([][]byte, 0, len(e.serials))
+			for _, serial := range slices.Sorted(maps.Keys(e.serials)) {
+				serials = append(serials, []byte(serial))
 			}
-			slices.Sort(serials)
-			list[i] = InstalledRevocation{Serials: serials, IssuerDN: hexUpper(e.issuer)}
+			list[i] = InstalledRevocation{Serials: serials, Issuer: bytes.Clone(e.issuer)}
 		}
 		out[akid] = list
 	}
 	return out
 }
 
-func (c *revocationCache) installedLists(akid, serial string, issuer []byte) bool {
+func (c *revocationCache) installedLists(akid string, serial, issuer []byte) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return anyLists(c.installed[akid], serial, issuer)
@@ -977,7 +983,10 @@ func parseRevocationSetEntry(fields map[string]json.RawMessage, index int) (Revo
 		if err != nil {
 			return "", err
 		}
-		return statedHex(text, field, index)
+		if _, err := statedHex(text, field, index); err != nil {
+			return "", err
+		}
+		return strings.ReplaceAll(text, ":", ""), nil
 	}
 	var e RevocationSetEntry
 	var err error

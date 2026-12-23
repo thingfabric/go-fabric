@@ -240,9 +240,9 @@ func canonicalName(name []byte) ([]string, error) {
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2240-2276).
 type crlParseResult struct {
-	// serials are the revoked serial numbers, uppercase hex of the DER
+	// serials are the revoked serial numbers, the DER
 	// INTEGER content.
-	serials map[string]struct{}
+	serials serialSet
 	// issuer is the DER of the issuer Name, nil when absent.
 	issuer []byte
 	// authorityKeyID is uppercase hex, "" when absent.
@@ -268,7 +268,7 @@ type crlParseResult struct {
 // (DclCertificateService.ts:1900-2113). authorityName, when set, drops the
 // entries an indirect CRL names for another issuer (§6.2.4.1 step 10.a).
 func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
-	r := crlParseResult{serials: map[string]struct{}{}}
+	r := crlParseResult{serials: serialSet{}}
 	decoded, err := derDecode(crlDER)
 	if err != nil {
 		return r, err
@@ -414,7 +414,7 @@ func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
 		if certificateIssuer != nil && authorityName != nil && !sameName(certificateIssuer, authorityName) {
 			continue
 		}
-		r.serials[hexUpper(entry.Elements[0].Bytes)] = struct{}{}
+		r.serials.add(entry.Elements[0].Bytes)
 	}
 }
 

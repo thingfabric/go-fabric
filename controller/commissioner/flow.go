@@ -112,7 +112,7 @@ type step struct {
 }
 
 // id identifies s in the reports.
-func (s step) id() stepID { return stepID{s.number, s.sub, s.name} }
+func (s step) id() StepID { return StepID{s.number, s.sub, s.name} }
 
 // networkFeature is one NetworkCommissioning instance's FeatureMap.
 type networkFeature struct {
@@ -1585,13 +1585,12 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	f.stopArmInterval()
 	last := probe.stop()
 	if last != nil {
-		state := last.state()
-		f.noteData(func(e *StepData) { e.Reconnect = state })
+		f.noteData(func(e *StepData) { e.Reconnect = &last.ReconnectState })
 	}
 	if err != nil {
 		msg := "Operative reconnection with device failed"
 		if last != nil {
-			msg += " (" + last.summary() + ")"
+			msg += " (" + last.String() + ")"
 		}
 		return 0, newError(ErrOperativeConnectionFailed, msg, err)
 	}

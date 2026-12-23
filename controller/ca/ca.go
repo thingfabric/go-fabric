@@ -260,12 +260,23 @@ func P256PublicKey(s crypto.Signer) ([]byte, error) {
 	return pub.Bytes()
 }
 
-// intermediate is the ICAC: its authority and what is stored of it.
-type intermediate struct {
+// issuer is the root or the ICAC: the authority it signs as and what is stored
+// of it. An offline root has no key.
+type issuer struct {
 	authority
-	keyRef string // set: the key is a configured signer, not stored
+	keyRef string // names the key when a signer keeps it: it is not stored
 	cert   []byte
 	public []byte
+}
+
+// keyPair is i's key pair as it is stored, without a private key that a signer
+// keeps or that is offline.
+func (i *issuer) keyPair() KeyPair {
+	p := KeyPair{PublicKey: bytes.Clone(i.public)}
+	if k, ok := i.key.(*ecdsa.PrivateKey); ok && i.keyRef == "" {
+		p.PrivateKey = privateKeyBytes(k)
+	}
+	return p
 }
 
 // CA is a fabric's certificate authority — matter.js CertificateAuthority
@@ -281,16 +292,11 @@ type CA struct {
 	issue sync.Mutex
 	// mu guards the fields below; it is released for the signing and the
 	// save (ADR 0026 P6).
-	mu         sync.Mutex
-	rootCertID uint64
-	rootKey    crypto.Signer // nil: offline root with an ICAC
-	rootKeyRef string        // set: rootKey is Config.RootSigner
-	rootKeyID  []byte
-	rootCert   []byte
-	rootPub    []byte
-	nextID     uint64
-	icac       *intermediate
-	verifier   *mattercert.Verifier
+	mu       sync.Mutex
+	root     issuer
+	icac     *issuer // nil for a 2-tier PKI
+	nextID   uint64
+	verifier *mattercert.Verifier
 }
 
 // New loads the CA cfg.Store holds, or creates one. Mirrors matter.js
@@ -335,7 +341,7 @@ func New(ctx context.Context, cfg Config) (*CA, error) {
 	if cfg.ICACSigner != nil && !cfg.IntermediateCA {
 		return nil, fmt.Errorf("%w: an ICACSigner needs IntermediateCA", ErrConfig)
 	}
-	c := &CA{cfg: cfg, rootCertID: RootCertID, nextID: FirstCertificateID}
+	c := &CA{cfg: cfg, nextID: FirstCertificateID}
 	if haveStored {
 		if err := c.load(st); err != nil {
 			return nil, err
@@ -352,27 +358,14 @@ func New(ctx context.Context, cfg Config) (*CA, error) {
 		}
 		return c, nil
 	}
-	if cfg.RootSigner != nil {
-		pub, err := P256PublicKey(cfg.RootSigner)
-		if err != nil {
-			return nil, err
-		}
-		c.rootKey, c.rootKeyRef, c.rootPub = cfg.RootSigner, KeyRefOf(cfg.RootSigner), pub
-	} else {
-		key, err := ecdsa.GenerateKey(elliptic.P256(), cfg.Rand)
-		if err != nil {
-			return nil, fmt.Errorf("ca: root key: %w", err)
-		}
-		c.rootKey = key
-		c.rootPub = publicKeyBytes(&key.PublicKey)
-	}
-	c.rootKeyID = KeyIdentifier(c.rootPub)
-	var err error
-	if c.rootCert, err = c.issueCert(c.root(), c.rootCertID, c.root().name(), c.rootPub, true); err != nil {
+	if err := c.create(mattercert.DNRCACID, RootCertID, cfg.RootSigner, &c.root); err != nil {
 		return nil, err
 	}
 	if cfg.IntermediateCA {
-		if c.icac, err = c.newIntermediate(); err != nil {
+		id := c.nextID
+		c.nextID++
+		c.icac = &issuer{}
+		if err := c.create(mattercert.DNICACID, id, cfg.ICACSigner, c.icac); err != nil {
 			return nil, err
 		}
 	}
@@ -391,7 +384,7 @@ func New(ctx context.Context, cfg Config) (*CA, error) {
 // authorityKeyIdentifier is checked against the root's
 // subjectKeyIdentifier (matter.js Noc.ts:174-188 at effbe2151).
 func (c *CA) initVerifier() error {
-	v, err := mattercert.NewVerifierFromRCAC(c.rootCert)
+	v, err := mattercert.NewVerifierFromRCAC(c.root.cert)
 	if err != nil {
 		return fmt.Errorf("ca: root certificate: %w", err)
 	}
@@ -442,100 +435,84 @@ func storedKeyBehindSigner(s Stored, c *CA) bool {
 	return c.cfg.ICACSigner != nil && s.ICAC != nil && len(s.ICAC.KeyPair.PrivateKey) > 0
 }
 
-// signerFor checks that a configured signer holds the key of a stored
-// certificate's public key pub.
-func signerFor(s crypto.Signer, pub []byte, what string) error {
-	sp, err := P256PublicKey(s)
-	if err != nil {
-		return err
+// tierName is what an error calls the certificate named by tag.
+func tierName(tag mattercert.DNTag) string {
+	if tag == mattercert.DNRCACID {
+		return "root"
 	}
-	if !bytes.Equal(sp, pub) {
-		return fmt.Errorf("%w: the %s signer's key is not the stored %s certificate's", ErrConfig, what, what)
-	}
-	return nil
+	return "ICAC"
 }
 
 // load is #loadFromStorage (CertificateAuthority.ts:357-389).
 func (c *CA) load(s Stored) error {
-	c.rootCertID = s.RootCertID
-	if s.RootKeyPair != nil && c.cfg.RootSigner == nil {
-		k, err := privateKey(s.RootKeyPair.PrivateKey)
-		if err != nil {
-			return fmt.Errorf("%w: stored root key: %w", ErrConfig, err)
-		}
-		c.rootKey = k
-	}
-	c.rootKeyID = append([]byte(nil), s.RootKeyIdentifier...)
-	c.rootCert = append([]byte(nil), s.RootCertBytes...)
 	c.nextID = s.NextCertificateID
-	root, err := mattercert.Decode(c.rootCert)
-	if err != nil {
-		return fmt.Errorf("%w: stored root certificate: %w", ErrConfig, err)
-	}
-	c.rootPub = root.PublicKey
-	if k, ok := c.rootKey.(*ecdsa.PrivateKey); ok && !bytes.Equal(publicKeyBytes(&k.PublicKey), c.rootPub) {
-		// A stored key that is not its certificate's would sign
-		// certificates that verify nowhere (R2-P6-store-1853 (a)).
-		return fmt.Errorf("%w: the stored root key is not the stored root certificate's", ErrConfig)
-	}
-	if c.cfg.RootSigner != nil {
-		if err := signerFor(c.cfg.RootSigner, c.rootPub, "root"); err != nil {
-			return err
-		}
-		c.rootKey, c.rootKeyRef = c.cfg.RootSigner, KeyRefOf(c.cfg.RootSigner)
-	} else if c.rootKey == nil {
-		// An offline root kept by a signer this run does not configure:
-		// the record keeps naming it.
-		c.rootKeyRef = s.RootKeyRef
+	root := storedIssuer{tag: mattercert.DNRCACID, id: s.RootCertID, key: s.RootKeyPair, keyRef: s.RootKeyRef, keyID: s.RootKeyIdentifier, cert: s.RootCertBytes}
+	if err := root.load(c.cfg.RootSigner, &c.root); err != nil {
+		return err
 	}
 	hasICAC := validStoredICAC(s)
 	if c.cfg.IntermediateCA != hasICAC {
 		return fmt.Errorf("%w: the store has an ICAC: %v, the configuration asks for one: %v", ErrConfig, hasICAC, c.cfg.IntermediateCA)
 	}
-	if hasICAC {
-		if c.cfg.ICACSigner != nil {
-			icac, err := mattercert.Decode(s.ICAC.CertBytes)
-			if err != nil {
-				return fmt.Errorf("%w: stored ICAC certificate: %w", ErrConfig, err)
-			}
-			if err := signerFor(c.cfg.ICACSigner, icac.PublicKey, "ICAC"); err != nil {
-				return err
-			}
-			c.icac = &intermediate{
-				authority: authority{tag: mattercert.DNICACID, id: s.ICAC.CertID, key: c.cfg.ICACSigner, keyID: append([]byte(nil), s.ICAC.KeyIdentifier...)},
-				keyRef:    KeyRefOf(c.cfg.ICACSigner),
-				cert:      append([]byte(nil), s.ICAC.CertBytes...),
-				public:    append([]byte(nil), icac.PublicKey...),
-			}
-			return nil
-		}
-		if len(s.ICAC.KeyPair.PrivateKey) == 0 {
+	switch {
+	case hasICAC:
+		if c.cfg.ICACSigner == nil && len(s.ICAC.KeyPair.PrivateKey) == 0 {
 			return fmt.Errorf("%w: the ICAC key %q is not configured (Config.ICACSigner)", ErrConfig, s.ICAC.KeyRef)
 		}
-		k, err := privateKey(s.ICAC.KeyPair.PrivateKey)
+		icac := storedIssuer{tag: mattercert.DNICACID, id: s.ICAC.CertID, key: &s.ICAC.KeyPair, keyRef: s.ICAC.KeyRef, keyID: s.ICAC.KeyIdentifier, cert: s.ICAC.CertBytes}
+		c.icac = &issuer{}
+		return icac.load(c.cfg.ICACSigner, c.icac)
+	case c.root.key != nil:
+		return nil
+	case s.RootKeyRef != "":
+		return fmt.Errorf("%w: the root key %q is not configured (Config.RootSigner)", ErrConfig, s.RootKeyRef)
+	}
+	return fmt.Errorf("%w: a root key pair is required without an ICAC", ErrConfig)
+}
+
+// storedIssuer is the part of a [Stored] that is the root's or the ICAC's.
+type storedIssuer struct {
+	tag         mattercert.DNTag
+	id          uint64
+	key         *KeyPair // nil when the record has none
+	keyRef      string
+	keyID, cert []byte
+}
+
+// load reads s into i. The key is signer's when one is configured, else the
+// stored one; either has to be the certificate's, as another key would sign
+// certificates that verify nowhere (R2-P6-store-1853). Without either i has
+// no key and goes on naming the signer that keeps it.
+func (s storedIssuer) load(signer crypto.Signer, i *issuer) error {
+	name := tierName(s.tag)
+	*i = issuer{authority: authority{tag: s.tag, id: s.id, keyID: bytes.Clone(s.keyID)}, cert: bytes.Clone(s.cert)}
+	held := "stored " + name + " key"
+	switch {
+	case signer != nil:
+		i.key, i.keyRef, held = signer, KeyRefOf(signer), name+" signer's key"
+	case s.key != nil:
+		k, err := privateKey(s.key.PrivateKey)
 		if err != nil {
-			return fmt.Errorf("%w: stored ICAC key: %w", ErrConfig, err)
+			return fmt.Errorf("%w: stored %s key: %w", ErrConfig, name, err)
 		}
-		icac, err := mattercert.Decode(s.ICAC.CertBytes)
-		if err != nil {
-			return fmt.Errorf("%w: stored ICAC certificate: %w", ErrConfig, err)
-		}
-		if !bytes.Equal(publicKeyBytes(&k.PublicKey), icac.PublicKey) {
-			// R2-P6-store-1853 (b).
-			return fmt.Errorf("%w: the stored ICAC key is not the stored ICAC certificate's", ErrConfig)
-		}
-		c.icac = &intermediate{
-			authority: authority{tag: mattercert.DNICACID, id: s.ICAC.CertID, key: k, keyID: append([]byte(nil), s.ICAC.KeyIdentifier...)},
-			cert:      append([]byte(nil), s.ICAC.CertBytes...),
-			public:    publicKeyBytes(&k.PublicKey),
-		}
+		i.key = k
+	default:
+		i.keyRef = s.keyRef
+	}
+	cert, err := mattercert.Decode(i.cert)
+	if err != nil {
+		return fmt.Errorf("%w: stored %s certificate: %w", ErrConfig, name, err)
+	}
+	i.public = bytes.Clone(cert.PublicKey)
+	if i.key == nil {
 		return nil
 	}
-	if c.rootKey == nil {
-		if s.RootKeyRef != "" {
-			return fmt.Errorf("%w: the root key %q is not configured (Config.RootSigner)", ErrConfig, s.RootKeyRef)
-		}
-		return fmt.Errorf("%w: a root key pair is required without an ICAC", ErrConfig)
+	pub, err := P256PublicKey(i.key)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(pub, i.public) {
+		return fmt.Errorf("%w: the %s is not the stored %s certificate's", ErrConfig, held, name)
 	}
 	return nil
 }
@@ -543,75 +520,62 @@ func (c *CA) load(s Stored) error {
 // stored is #buildStorageData (CertificateAuthority.ts:391-409).
 func (c *CA) stored() Stored {
 	s := Stored{
-		RootCertID:        c.rootCertID,
-		RootKeyIdentifier: append([]byte(nil), c.rootKeyID...),
-		RootCertBytes:     append([]byte(nil), c.rootCert...),
+		RootCertID:        c.root.id,
+		RootKeyIdentifier: bytes.Clone(c.root.keyID),
+		RootCertBytes:     bytes.Clone(c.root.cert),
 		NextCertificateID: c.nextID,
+		RootKeyRef:        c.root.keyRef,
 	}
-	switch k, ok := c.rootKey.(*ecdsa.PrivateKey); {
-	case c.rootKeyRef != "":
-		s.RootKeyRef = c.rootKeyRef
-	case ok:
-		s.RootKeyPair = &KeyPair{PublicKey: append([]byte(nil), c.rootPub...), PrivateKey: privateKeyBytes(k)}
+	if p := c.root.keyPair(); p.PrivateKey != nil {
+		s.RootKeyPair = &p
 	}
-	if c.icac != nil {
+	if i := c.icac; i != nil {
 		s.ICAC = &StoredICAC{
-			CertID:        c.icac.id,
-			KeyPair:       KeyPair{PublicKey: append([]byte(nil), c.icac.public...)},
-			KeyIdentifier: append([]byte(nil), c.icac.keyID...),
-			CertBytes:     append([]byte(nil), c.icac.cert...),
-			KeyRef:        c.icac.keyRef,
-		}
-		if k, ok := c.icac.key.(*ecdsa.PrivateKey); ok && c.icac.keyRef == "" {
-			s.ICAC.KeyPair.PrivateKey = privateKeyBytes(k)
+			CertID:        i.id,
+			KeyPair:       i.keyPair(),
+			KeyIdentifier: bytes.Clone(i.keyID),
+			CertBytes:     bytes.Clone(i.cert),
+			KeyRef:        i.keyRef,
 		}
 	}
 	return s
 }
 
-// root is the root as the signer of a certificate; its key is nil when it is
-// kept offline.
-func (c *CA) root() authority {
-	return authority{tag: mattercert.DNRCACID, id: c.rootCertID, key: c.rootKey, keyID: c.rootKeyID}
-}
-
-// newIntermediate takes the next certificate id for an ICAC, whose key is the
-// configured signer or a new one, and has the root sign it.
-func (c *CA) newIntermediate() (*intermediate, error) {
-	id := c.nextID
-	c.nextID++
-	i := &intermediate{authority: authority{tag: mattercert.DNICACID, id: id}}
-	if s := c.cfg.ICACSigner; s != nil {
-		pub, err := P256PublicKey(s)
+// create makes i the issuer of the certificate named by tag and id, which the
+// root signs, its own included. The key is signer's, or a new one without.
+func (c *CA) create(tag mattercert.DNTag, id uint64, signer crypto.Signer, i *issuer) error {
+	i.authority = authority{tag: tag, id: id}
+	if signer != nil {
+		pub, err := P256PublicKey(signer)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		i.key, i.keyRef, i.public = s, KeyRefOf(s), pub
+		i.key, i.keyRef, i.public = signer, KeyRefOf(signer), pub
 	} else {
 		k, err := ecdsa.GenerateKey(elliptic.P256(), c.cfg.Rand)
 		if err != nil {
-			return nil, fmt.Errorf("ca: ICAC key: %w", err)
+			return fmt.Errorf("ca: %s key: %w", tierName(tag), err)
 		}
 		i.key, i.public = k, publicKeyBytes(&k.PublicKey)
 	}
 	i.keyID = KeyIdentifier(i.public)
 	var err error
-	i.cert, err = c.issueCert(c.root(), id, i.name(), i.public, true)
-	return i, err
+	i.cert, err = c.issueCert(c.root.authority, id, i.name(), i.public, true)
+	return err
 }
 
 // RootCert is the RCAC as Matter TLV — matter.js rootCert (CertificateAuthority.ts:194-196).
 func (c *CA) RootCert() []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]byte(nil), c.rootCert...)
+	return bytes.Clone(c.root.cert)
 }
 
 // RootPublicKey is the 65-byte uncompressed root public key.
 func (c *CA) RootPublicKey() []byte {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]byte(nil), c.rootPub...)
+	return bytes.Clone(c.root.public)
 }
 
 // ICACCert is the ICAC as Matter TLV, nil without one — matter.js icacCert
@@ -651,7 +615,7 @@ func (c *CA) GenerateNOC(ctx context.Context, pub []byte, fabricID datatype.Fabr
 	c.mu.Lock()
 	id := c.nextID
 	c.nextID++
-	by := c.root()
+	by := c.root.authority
 	if c.icac != nil {
 		by = c.icac.authority
 	}

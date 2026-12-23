@@ -243,15 +243,15 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	r.log.InfoContext(bctx, "matter.controller.client.registry.commissioned", slog.String("node", n.ID()), slog.String("peer", peerAddressString(res.Address)))
 	fire(ctx, n, "commissioned", &n.on.commissioned, &n.all.commissioned, struct{}{})
-	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepStarted, nil)
+	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepStarted, nil)
 	if err := n.Start(ctx); err != nil {
 		if r.leavingRegistry(h) {
 			err = r.commissionedGone(ctx, h, res.Address)
 		}
-		commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepFailed, err)
+		commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepFailed, err)
 		return errors.Join(err, perr)
 	}
-	commissioner.ReportSubscribe(ctx, o.Progress, commissioner.StepSucceeded, nil)
+	commissioner.SubscribeStep.Report(ctx, o.Progress, commissioner.StepSucceeded, nil)
 	return perr
 }
 

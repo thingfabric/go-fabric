@@ -5,9 +5,13 @@ package commissioner
 
 import (
 	"context"
+	"fmt"
+	"net/netip"
+	"strings"
 
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -94,39 +98,35 @@ const (
 	StepSubscribe = "Subscribe"
 )
 
-// stepID is what identifies a step in the reports and in the traces.
-type stepID struct {
-	number, sub uint8
-	name        string
+// StepID is what identifies a step: the Number, Sub and Name of its reports,
+// and the name of its span in a trace.
+type StepID struct {
+	Number uint8
+	Sub    uint8
+	Name   string
 }
 
+// The steps outside the flow (see [Step]). Who runs one reports it: the search
+// for the device precedes [Commissioner.Commission], the node's start follows
+// it.
 var (
-	discoveryStep = stepID{2, 1, StepDiscovery}
-	paseStep      = stepID{2, 2, StepPASE}
-	subscribeStep = stepID{21, 1, StepSubscribe}
+	DiscoveryStep = StepID{2, 1, StepDiscovery}
+	PASEStep      = StepID{2, 2, StepPASE}
+	SubscribeStep = StepID{21, 1, StepSubscribe}
 )
 
-// report calls progress, if any, under ctx without its cancellation.
-func (id stepID) report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error, data *StepData) {
+// Report reports the step through progress; a nil progress reports nothing.
+// progress gets ctx, the context of the caller's operation, without its
+// cancellation.
+func (id StepID) Report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
+	id.report(ctx, progress, phase, err, nil)
+}
+
+// report is [StepID.Report] with the data the step gathered.
+func (id StepID) report(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error, data *StepData) {
 	if progress != nil {
-		progress(context.WithoutCancel(ctx), Step{Number: id.number, Sub: id.sub, Name: id.name, Phase: phase, Err: err, Data: data})
+		progress(context.WithoutCancel(ctx), Step{Number: id.Number, Sub: id.Sub, Name: id.Name, Phase: phase, Err: err, Data: data})
 	}
-}
-
-// ReportSubscribe reports the [StepSubscribe] step through progress, a nil
-// progress reporting nothing. The node starts after
-// [Commissioner.Commission] returned, so its caller reports it, with the
-// context of its own operation; progress gets it without its cancellation.
-func ReportSubscribe(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
-	subscribeStep.report(ctx, progress, phase, err, nil)
-}
-
-// ReportDiscovery reports the [StepDiscovery] step through progress, a nil
-// progress reporting nothing. The search for the device runs before
-// [Commissioner.Commission], so its caller reports it, with the context of
-// its own operation; progress gets it without its cancellation.
-func ReportDiscovery(ctx context.Context, progress func(context.Context, Step), phase StepPhase, err error) {
-	discoveryStep.report(ctx, progress, phase, err, nil)
 }
 
 // StepData is what a step's responses said beside its error: the
@@ -181,26 +181,100 @@ type StepData struct {
 }
 
 // ReconnectState is what the last probe of step 18.1 could read of the
-// device's network; a field the device left out is unset.
+// device's network; a field the device left out is unset. Its String is the
+// state in words, as the step's failure names it.
 type ReconnectState struct {
-	// Summary is the state in words, as the step's failure names it.
-	Summary string
-	// ThreadRole is ThreadNetworkDiagnostics RoutingRole, by name ("Leader",
-	// "Router", …). "undefined" is a number without a name, "" no RoutingRole
-	// at all.
-	ThreadRole string
-	// ThreadChannel is ThreadNetworkDiagnostics Channel.
+	// NetworkingStatus and ConnectError are the root's NetworkCommissioning
+	// LastNetworkingStatus and LastConnectErrorValue; Connected is whether
+	// any of its Networks is connected.
+	NetworkingStatus *netcomm.NetworkCommissioningStatusEnum
+	ConnectError     *int32
+	Connected        *bool
+	// ThreadRole, NetworkName and ThreadChannel are ThreadNetworkDiagnostics
+	// RoutingRole, NetworkName and Channel.
+	ThreadRole    *threaddiag.RoutingRoleEnum
+	NetworkName   *string
 	ThreadChannel *uint16
-	// Connected is whether any of the root's NetworkCommissioning
-	// Networks is connected.
-	Connected *bool
-	// RoutableAddresses counts the addresses of the device's operational
-	// interfaces the operational connection can use (routable, not Thread
-	// mesh-local — on Thread, an off-mesh-routable address);
-	// MeshLocalAddresses counts the Thread mesh-local ones left out. Nil
-	// when GeneralDiagnostics NetworkInterfaces was not read.
-	RoutableAddresses  *int
-	MeshLocalAddresses int
+	// Interfaces is what GeneralDiagnostics NetworkInterfaces says, nil when
+	// it was not read.
+	Interfaces *ReconnectInterfaces
+}
+
+// ReconnectInterfaces are the addresses of the device's operational
+// interfaces, by their use to the operational connection.
+type ReconnectInterfaces struct {
+	// Routable are the ones the connection can use: routable, and not Thread
+	// mesh-local — on Thread, off-mesh-routable.
+	Routable []netip.Addr
+	// MeshLocal counts the Thread mesh-local ones left out.
+	MeshLocal int
+}
+
+// ThreadRoleName is the ThreadRole's name in the schema ("Leader", "Router",
+// …): "undefined" for a number without a name, "" for no role.
+func (s ReconnectState) ThreadRoleName() string {
+	if s.ThreadRole == nil {
+		return ""
+	}
+	return enumName(threaddiag.RoutingRoleEnumDef, uint64(*s.ThreadRole))
+}
+
+// networkingStatusName is the NetworkingStatus's name in the schema; "" for
+// none.
+func (s ReconnectState) networkingStatusName() string {
+	if s.NetworkingStatus == nil {
+		return ""
+	}
+	return enumName(netcomm.NetworkCommissioningStatusEnumDef, uint64(*s.NetworkingStatus))
+}
+
+// String is the state in words, e.g. "the device reports Thread
+// role=Unassigned, last networking status=NetworkNotFound". The network id (an
+// SSID or an extended PAN id) is not part of it.
+func (s ReconnectState) String() string {
+	var parts []string
+	if s.ThreadRole != nil {
+		t := "Thread role=" + s.ThreadRoleName()
+		if s.NetworkName != nil && *s.NetworkName != "" {
+			t += fmt.Sprintf(" on %q", *s.NetworkName)
+		}
+		if s.ThreadChannel != nil {
+			t += fmt.Sprintf(" channel %d", *s.ThreadChannel)
+		}
+		parts = append(parts, t)
+	}
+	if s.NetworkingStatus != nil {
+		t := "last networking status=" + s.networkingStatusName()
+		if s.ConnectError != nil {
+			t += fmt.Sprintf(" (error %d)", *s.ConnectError)
+		}
+		parts = append(parts, t)
+	}
+	if s.Connected != nil {
+		parts = append(parts, fmt.Sprintf("network connected=%t", *s.Connected))
+	}
+	if s.Interfaces != nil {
+		parts = append(parts, s.Interfaces.words()...)
+	}
+	if len(parts) == 0 {
+		return "the device reports no network state"
+	}
+	return "the device reports " + strings.Join(parts, ", ")
+}
+
+func (i ReconnectInterfaces) words() []string {
+	words := []string{"no routable address"}
+	if len(i.Routable) > 0 {
+		words[0] = "addresses " + addrList(i.Routable) + "; not reachable at them"
+	}
+	switch i.MeshLocal {
+	case 0:
+	case 1:
+		words = append(words, "1 mesh-local address omitted")
+	default:
+		words = append(words, fmt.Sprintf("%d mesh-local addresses omitted", i.MeshLocal))
+	}
+	return words
 }
 
 // AttestationData is the attestation step's verdict: the findings the

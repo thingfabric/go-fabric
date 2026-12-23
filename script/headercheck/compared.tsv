@@ -280,8 +280,8 @@ controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServ
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/src/BlenoBleServer.ts	301-304	portion	the statements of the lines
 controller/ble/bletest/bletest.go	matter.js	packages/nodejs-ble/test/NobleBleChannelTest.ts	211-233, 239-263, 268-278, 279-288, 296-324	portion	the statements of the lines
 controller/ble/channel.go	matter.js	packages/nodejs-ble/src/NobleBleChannel.ts	528-569, 595-670, 673-717, 681-692, 772-850, 866-891, 893-920, 922-928, 930-936, 946-955, 1006-1023	portion	the statements of the lines
-controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	251-285, 287-320, 411-429	mirrors behaviour	the order and the outcomes of the steps
-controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 336-355, 357-389, 391-409, 439-484	portion	the statements of the lines
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	251-285, 287-320, 357-389, 411-429	mirrors behaviour	the order and the outcomes of the steps
+controller/ca/ca.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	52-56, 149-184, 198-203, 336-355, 391-409, 439-484	portion	the statements of the lines
 controller/ca/ca.go	matter.js	packages/types/src/datatype/CaseAuthenticatedTag.ts	32-33, 96-105	mirrors behaviour	the order and the outcomes of the steps
 controller/ca/ca.go	matter.js	packages/types/src/datatype/GlobalFabricId.ts	11, 36-47	mirrors behaviour	the order and the outcomes of the steps
 controller/ca/encode.go	matter.js	packages/protocol/src/certificate/CertificateAuthority.ts	225-249, 256-275, 296-316	mirrors behaviour	the order and the outcomes of the steps

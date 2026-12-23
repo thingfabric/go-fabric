@@ -203,10 +203,9 @@ func TestHungRecordWriteHoldsNobody(t *testing.T) {
 	for op, write := range map[string]func(n *Node){
 		"save record": func(n *Node) { _ = n.updateRecord(context.Background(), func(rec *Record) { rec.DeviceName = "x" }) },
 		"save icd": func(n *Node) {
-			n.icd.commitMu.Lock()
-			w := n.icd.persist(&ICDRegistration{Key: make([]byte, 16), CounterStart: 2})
-			n.icd.commitMu.Unlock()
-			_ = w.wait(context.Background())
+			c := n.icd.begin()
+			c.persist(&ICDRegistration{Key: make([]byte, 16), CounterStart: 2})
+			_ = c.end(context.Background())
 		},
 		"save settings": func(n *Node) { _ = n.SetAutoSubscribe(context.Background(), true) },
 	} {

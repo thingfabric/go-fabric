@@ -28,7 +28,6 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
-	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
@@ -1105,11 +1104,11 @@ func TestManagerAdmitsANewQueryOfANodeWithARunningAttemptParity(t *testing.T) {
 			if tc.transfer != nil {
 				transfer = tc.transfer(r.clock.Now())
 			}
-			r.m.seams().admitTransfer = func(exchange.PeerAddress) mattercore.OTATransfer {
+			r.m.seams().bdxSession = func(exchange.PeerAddress) bdxTransfer {
 				if transfer == nil {
 					return nil
 				}
-				return *transfer
+				return &fakeTransfer{restartedTransfer: *transfer}
 			}
 			if tc.sessions != nil {
 				start := transfer.at
@@ -1374,10 +1373,6 @@ func TestManagerPresenceAsOfTheRun(t *testing.T) {
 	}{
 		{"keeps an update queued while the queue run read the registry", func(r *managerRig) { r.m.triggerQueuedUpdate() }},
 		{"keeps a consent and update given while the check read the registry", func(r *managerRig) {
-			r.m.seams().query = func(ctx context.Context, only *client.Node, includeStored bool) ([]softwareupdate.PeerUpdate, bool, error) {
-				r.m.forgetGone()
-				return nil, true, nil
-			}
 			_ = r.m.CheckForUpdates(context.Background())
 		}},
 	} {

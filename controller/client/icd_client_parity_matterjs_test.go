@@ -180,11 +180,9 @@ func (p *icdPair) register(t *testing.T, o client.ICDRegisterOptions) {
 	}
 }
 
-func subject(s uint64) *uint64 { return &s }
-
 // uncovered is the monitored subject IcdClientTest registers under so the
 // device's suppression does not fire (IcdClientTest.ts:166-173, 0xabcd).
-var uncovered = client.ICDRegisterOptions{MonitoredSubject: subject(0xabcd)}
+var uncovered = client.ICDRegisterOptions{MonitoredSubject: 0xabcd}
 
 func (p *icdPair) device() *node.Node { return p.pair.Device.Node() }
 
@@ -1078,7 +1076,7 @@ func TestIcdReRegisterWaitsForARunningRegistration(t *testing.T) {
 	}
 	p.eventually(t, "the stand-in registration's end", func() bool { return auto.Load().done.Load() })
 	r, ok := p.icd().Registration()
-	if !ok || r.MonitoredSubject != *uncovered.MonitoredSubject {
-		t.Fatalf("registration %+v (%v), want one under subject %#x", r, ok, *uncovered.MonitoredSubject)
+	if !ok || r.MonitoredSubject != uncovered.MonitoredSubject {
+		t.Fatalf("registration %+v (%v), want one under subject %#x", r, ok, uncovered.MonitoredSubject)
 	}
 }
