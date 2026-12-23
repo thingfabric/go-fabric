@@ -153,8 +153,8 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			s := e.PeerMRPSchedule()
-			idle, active, threshold := s.Idle, s.Active, s.Threshold
+			schedule := e.PeerMRPSchedule()
+			idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 			if idle != tc.idle || active != tc.active || threshold != tc.threshold {
 				t.Errorf("PeerMRPSchedule = %v/%v/%v, want %v/%v/%v", idle, active, threshold, tc.idle, tc.active, tc.threshold)
 			}
@@ -174,8 +174,8 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := e.PeerMRPSchedule()
-		idle, active, threshold := s.Idle, s.Active, s.Threshold
+		schedule := e.PeerMRPSchedule()
+		idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 		if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 			t.Errorf("PeerMRPSchedule = %v/%v/%v, want the spec defaults", idle, active, threshold)
 		}
@@ -193,8 +193,8 @@ func TestInitiatorFallsBackToKnownParameters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := e.PeerMRPSchedule()
-		idle, active, threshold := s.Idle, s.Active, s.Threshold
+		schedule := e.PeerMRPSchedule()
+		idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 		if idle != 5*time.Second || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 			t.Errorf("PeerMRPSchedule = %v/%v/%v, want 5s and the spec defaults", idle, active, threshold)
 		}
@@ -233,8 +233,8 @@ func TestSentZeroIntervalsScheduleTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := e.PeerMRPSchedule()
-	idle, active, threshold := s.Idle, s.Active, s.Threshold
+	schedule := e.PeerMRPSchedule()
+	idle, active, threshold := schedule.Idle, schedule.Active, schedule.Threshold
 	if idle != mrp.SessionIdleIntervalDefault || active != mrp.SessionActiveIntervalDefault || threshold != mrp.SessionActiveThresholdDefault {
 		t.Errorf("PeerMRPSchedule = %v/%v/%v for intervals sent as 0, want the spec defaults", idle, active, threshold)
 	}

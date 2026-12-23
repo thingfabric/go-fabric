@@ -535,6 +535,7 @@ type caseResponder interface {
 	ProcessSigma1(payload []byte) (sigma.Sigma1ProcessResult, error)
 	ProcessSigma3(payload []byte) (*sigma.Established, error)
 	Fabric() (index datatype.FabricIndex, ok bool)
+	SessionParameters() *sessionparams.Parameters
 }
 
 // completeEstablishment tells the host that the handshake of the session

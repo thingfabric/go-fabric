@@ -156,7 +156,7 @@ func (b *Bridge) handlePase(src peerRoute, hdr *message.Header, proto message.Pr
 
 // handleCase runs a CASE message through the router with step for its handler.
 func (b *Bridge) handleCase(src peerRoute, hdr *message.Header, proto message.ProtocolHeader, payload []byte, stage caseStage, step func([]byte) (stepResult, error)) error {
-	m := b.handshakeMessageOf(inbound{src: src, hdr: hdr, proto: proto})
+	m := b.handshakeRequestOf(inbound{src: src, hdr: hdr, proto: proto})
 	res, err := step(payload)
 	return b.answerCase(m, stage, res, err)
 }

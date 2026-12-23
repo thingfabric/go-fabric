@@ -209,7 +209,7 @@ func TestCASEEndDuringASigma3Step(t *testing.T) {
 	})
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter { return a })
 	p.Resolve(HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1})
-	a.responder = endingResponder{w, func() { a.endHandshake(false) }}
+	a.responder = endingCaseResponder{w, func() { a.endHandshake(false) }}
 	res, err := a.step(caseAwaitSigma3, s3)
 	if err != nil || res.outcome != stepOfEnded || res.reply.Opcode != 0 || res.session != 0 {
 		t.Errorf("the step: %+v, %v; want nothing, stepOfEnded", res, err)
@@ -220,13 +220,13 @@ func TestCASEEndDuringASigma3Step(t *testing.T) {
 	}
 }
 
-// endingResponder ends the handshake once its Sigma3 was judged.
-type endingResponder struct {
+// endingCaseResponder ends the handshake once its Sigma3 was judged.
+type endingCaseResponder struct {
 	caseResponder
 	end func()
 }
 
-func (r endingResponder) ProcessSigma3(payload []byte) (*sigma.Established, error) {
+func (r endingCaseResponder) ProcessSigma3(payload []byte) (*sigma.Established, error) {
 	est, err := r.caseResponder.ProcessSigma3(payload)
 	r.end()
 	return est, err
