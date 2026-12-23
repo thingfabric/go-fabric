@@ -70,15 +70,18 @@ type pendingSolicitation struct {
 	associated []*associated
 }
 
-type activeDiscovery struct {
-	waiting  map[*discoveryHandle]struct{}
-	timer    *timer
+// discovery is the one schedule a name is asked for on, shared by its callers.
+type discovery struct {
+	s         *Solicitor
+	ask       *solicitation
+	intervals *fabricclock.RetryIntervals
+	// callers is how many want it; each leaves once ([discovery.leave]).
+	callers int
+	timer   *timer
+	// finished is closed when it ends: the schedule ran out, the last
+	// caller left or the cache closed.
 	finished chan struct{}
 }
-
-// discoveryHandle identifies one caller of a discovery. It is not
-// zero-sized: pointers to zero-sized values may compare equal.
-type discoveryHandle struct{ _ byte }
 
 // Solicitor sends the queries of a [Names] cache, matter.js
 // QueryMulticaster (packages/general/src/net/dns-sd/DnssdSolicitor.ts):
@@ -88,14 +91,14 @@ type Solicitor struct {
 	names *Names
 
 	toSolicit   *omap[*Name, *pendingSolicitation]
-	discovering map[*Name]*activeDiscovery
+	discovering map[*Name]*discovery
 }
 
 func newSolicitor(n *Names) *Solicitor {
 	return &Solicitor{
 		names:       n,
 		toSolicit:   newOmap[*Name, *pendingSolicitation](),
-		discovering: make(map[*Name]*activeDiscovery),
+		discovering: make(map[*Name]*discovery),
 	}
 }
 
@@ -117,19 +120,18 @@ func (s *Solicitor) Solicit(sol Solicitation) {
 // when ctx ends or the schedule runs out, [ErrClosed] when the cache
 // closes. Mirrors matter.js effbe2151 DnssdSolicitor.ts:155-206.
 func (s *Solicitor) Discover(ctx context.Context, d Discovery) error {
-	var cancel func()
-	var finished chan struct{}
+	var running *discovery
 	so := solicitationOf(d.Solicitation)
-	if !s.names.turn(func() { cancel, finished = s.discover(so, d.Retries) }) {
+	if !s.names.turn(func() { running = s.discover(so, d.Retries) }) {
 		return ErrClosed
 	}
 	select {
 	case <-ctx.Done():
-	case <-finished:
+	case <-running.finished:
 	case <-s.names.done:
 		return ErrClosed
 	}
-	if !s.names.turn(cancel) {
+	if !s.names.turn(running.leave) {
 		return ErrClosed
 	}
 	return nil
@@ -161,65 +163,62 @@ func (s *Solicitor) solicit(so *solicitation) {
 	}
 }
 
-// discover registers one caller of a discovery and returns the function
-// that ends its participation, and the channel closed when the shared
-// discovery finishes. Mirrors matter.js effbe2151 DnssdSolicitor.ts:155-180.
-func (s *Solicitor) discover(so *solicitation, retries fabricclock.RetrySchedule) (cancel func(), finished chan struct{}) {
-	h := &discoveryHandle{}
-	active, ok := s.discovering[so.name]
-	if ok {
-		active.waiting[h] = struct{}{}
-	} else {
-		active = &activeDiscovery{waiting: map[*discoveryHandle]struct{}{h: {}}, finished: make(chan struct{})}
-		s.discovering[so.name] = active
-		s.run(so, retries, active)
-	}
-	return func() {
-		delete(active.waiting, h)
-		if len(active.waiting) == 0 {
-			s.abort(active)
-			if s.discovering[so.name] == active {
-				delete(s.discovering, so.name)
-			}
+// discover takes part in the discovery of so's name, beginning it when none
+// runs; the caller leaves it once. Mirrors matter.js effbe2151
+// DnssdSolicitor.ts:155-180.
+//
+// The first query goes out at once — RFC 6762 §5.2's 20–120 ms initial delay
+// is skipped, as matter.js skips it (DnssdSolicitor.ts:190-193) — and the rest
+// on the schedule (:182-206).
+func (s *Solicitor) discover(so *solicitation, retries fabricclock.RetrySchedule) *discovery {
+	d, runs := s.discovering[so.name]
+	if !runs {
+		d = &discovery{
+			s: s, ask: so, finished: make(chan struct{}),
+			intervals: retries.WithDefaults(DefaultRetries).Intervals(s.names.jitter),
 		}
-	}, active.finished
-}
-
-// run sends the first query at once — RFC 6762 §5.2's 20–120 ms initial
-// delay is skipped, as matter.js skips it (DnssdSolicitor.ts:190-193) — and the rest on the
-// schedule. Mirrors matter.js effbe2151 DnssdSolicitor.ts:182-206.
-func (s *Solicitor) run(so *solicitation, retries fabricclock.RetrySchedule, active *activeDiscovery) {
-	schedule := retries.WithDefaults(DefaultRetries).Intervals(s.names.jitter)
-	s.solicit(so)
-	var step func()
-	step = func() {
-		interval, ok := schedule.Next()
-		if !ok {
-			s.finish(active)
-			return
-		}
-		active.timer = s.names.after(interval, func() {
-			s.solicit(so)
-			step()
-		})
+		s.discovering[so.name] = d
+		d.query()
 	}
-	step()
+	d.callers++
+	return d
 }
 
-// abort ends a discovery; one that has ended stays so.
-func (s *Solicitor) abort(active *activeDiscovery) {
-	if active.timer != nil {
-		active.timer.stop()
+// query asks now and arms the timer for the next time, or finishes the
+// discovery with its schedule.
+func (d *discovery) query() {
+	d.s.solicit(d.ask)
+	interval, ok := d.intervals.Next()
+	if !ok {
+		d.finish()
+		return
 	}
-	s.finish(active)
+	d.timer = d.s.names.after(interval, d.query)
 }
 
-func (s *Solicitor) finish(active *activeDiscovery) {
+// leave ends one caller's part in the discovery, and the discovery with the
+// last one's.
+func (d *discovery) leave() {
+	d.callers--
+	if d.callers > 0 {
+		return
+	}
+	d.finish()
+	delete(d.s.discovering, d.ask.name)
+}
+
+// finish ends the queries; the discovery stays its name's until its callers
+// left.
+func (d *discovery) finish() {
 	select {
-	case <-active.finished:
+	case <-d.finished:
+		return
 	default:
-		close(active.finished)
 	}
+	if d.timer != nil {
+		d.timer.stop()
+	}
+	close(d.finished)
 }
 
 // emit puts the pending solicitations in the outbox as one query, none
@@ -327,9 +326,9 @@ func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 // close aborts every discovery. Mirrors matter.js effbe2151
 // DnssdSolicitor.ts:208-211.
 func (s *Solicitor) close() {
-	for name, active := range s.discovering {
-		s.abort(active)
-		delete(s.discovering, name)
+	for _, d := range s.discovering {
+		d.finish()
 	}
+	clear(s.discovering)
 	s.toSolicit.clear()
 }

@@ -631,17 +631,16 @@ func (s *Scanner) removeWaiter(w *waiter) {
 // matter.js effbe2151 CommissionableMdnsScanner.ts:453-466.
 func (s *Scanner) startDiscovery(id Identifier) func() {
 	qnames := queryQNames(id)
-	cancels := make([]func(), 0, len(qnames))
+	running := make([]*discovery, 0, len(qnames))
 	for _, qname := range qnames {
-		cancel, _ := s.names.solicitor.discover(
+		running = append(running, s.names.solicitor.discover(
 			&solicitation{name: s.names.get(qname), types: []mdns.DNSType{mdns.DNSTypePTR}},
 			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
-		)
-		cancels = append(cancels, cancel)
+		))
 	}
 	return func() {
-		for _, c := range cancels {
-			c()
+		for _, d := range running {
+			d.leave()
 		}
 	}
 }
@@ -812,11 +811,11 @@ func (s *Scanner) followPointers(nm *Name) {
 			target = s.names.get(r.PTR)
 		}
 		target.on(s.speculativeObserver)
-		cancel, _ := s.names.solicitor.discover(
+		asked := s.names.solicitor.discover(
 			&solicitation{name: target, types: types},
 			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
 		)
-		s.speculative.set(key, &speculativeTarget{cancel: cancel, createdAt: s.names.clock.Now()})
+		s.speculative.set(key, &speculativeTarget{cancel: asked.leave, createdAt: s.names.clock.Now()})
 	}
 }
 

@@ -83,7 +83,7 @@ type browse struct {
 	ptrObs    *nameObserver
 	instances *omap[string, *browsed]
 	hosts     map[string]bool
-	cancel    func()
+	asking    *discovery
 }
 
 // browsed is one instance a browse follows.
@@ -103,7 +103,7 @@ func (b *browse) start() {
 	b.ptrObs = &nameObserver{fn: func(Changes) { b.follow() }}
 	b.ptr.on(b.ptrObs)
 	b.follow()
-	b.cancel, _ = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
+	b.asking = b.n.solicitor.discover(&solicitation{name: b.ptr, types: []mdns.DNSType{mdns.DNSTypePTR}}, fabricclock.RetrySchedule{})
 }
 
 // follow opens a view of every instance the type's PTR records name and
@@ -246,7 +246,7 @@ func (b *browse) collect() []Instance {
 }
 
 func (b *browse) stop() {
-	b.cancel()
+	b.asking.leave()
 	b.n.deleteFilter(b.filter)
 	for _, in := range b.instances.values() {
 		in.svc.name.off(in.obs)

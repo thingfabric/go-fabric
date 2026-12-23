@@ -496,7 +496,7 @@ func TestDnssdNamesFirstCallersRetriesDriveTheLoopParityMatterJS(t *testing.T) {
 	}()
 	waitFor(t, func() bool {
 		joined := false
-		inTurn(t, n, func() { joined = len(s.discovering[name].waiting) == 2 })
+		inTurn(t, n, func() { joined = s.discovering[name].callers == 2 })
 		return joined
 	})
 	clk.advance(n, 10*time.Second)
