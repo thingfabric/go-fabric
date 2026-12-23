@@ -178,7 +178,7 @@
 // The cases 29b does not run carry their reason there (controllerRoleCases).
 //
 // Five of the DUT's cases and the WEBRTCR family have chip's own TH, from the
-// harness image (goCertCase.image). TC-DA-1.4 and TC-DA-1.8 commission its
+// harness image (goCertCase.image). TC-DA-1.4 and 1.8 commission its
 // all-clusters app with one certificate set after the other
 // (gocert_da_test.go). TC-DA-1.9, TC-SC-3.5 and TC-WEBRTCR-2.1 to 2.7 are chip's
 // Python scripts, which start the TH and ask the operator of the DUT what it

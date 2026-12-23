@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 //go:build chiptool
 
@@ -28,8 +28,7 @@ import (
 )
 
 // The cases matter.js runs through chip's own Python script with its
-// controller as the DUT (packages/testing/src/chip/cert/
-// prompt-driven-python-test.ts:47 at effbe2151): the script starts its device
+// controller as the DUT (prompt-driven-python-test.ts:47 at effbe2151): the script starts its device
 // (TH_SERVER) in the harness container, prompts for what the DUT is to do and
 // judges the result. Here the DUT is the Go controller in this process; the
 // prompts are answered by the rules of prompts_test.go. They belong to the
@@ -106,8 +105,6 @@ func (th *goTH) runPrompted(s promptScript) error {
 	if err != nil {
 		cancel()
 	}
-	// The rest of the output, so that the script's exit is not held up.
-	_, _ = io.Copy(io.Discard, out)
 	exit := <-exited
 	log := saveCaseLog(goCertID(th.c.tc), run.output)
 	counts, pass := parsePython(run.output)
@@ -197,10 +194,11 @@ const (
 	// sc35Discriminator is TH_SERVER's in every window (TC_SC_3_5.py:67 at
 	// 043d5633); the passcode is new per window and only in the prompt.
 	sc35Discriminator = 1234
-	// sc35Prompts: the steps 1b, 2c, 3c and 5c always prompt, 4c where the
-	// DUT's NOC chain has an ICAC (matter.js MINIMUM_PROMPTS,
-	// TC-SC-3.5.test.ts:36-37 at effbe2151).
-	sc35MinPrompts, sc35MaxPrompts = 4, 5
+	// sc35Prompts: one for each commissioning, of which 4c depends on an ICAC in
+	// the chain the DUT issues (matter.js MINIMUM_PROMPTS,
+	// TC-SC-3.5.test.ts:36-37 at effbe2151). Ours has one, so that the DUT also
+	// meets the Sigma2 with the corrupt ICAC.
+	sc35Prompts = 5
 	// sc35Search ends the search for a TH_SERVER that is not there before the
 	// script stops waiting at 90 s (ATTEMPT_DISCOVERY_TIMEOUT, :34).
 	sc35Search = 30 * time.Second
@@ -237,7 +235,7 @@ func (r *sc35Run) run(th *goTH) error {
 		file: "TC_SC_3_5.py", test: "test_TC_SC_3_5", args: []string{"--string-arg", "th_server_app_path:${ALL_CLUSTERS_APP}"},
 		app: "chip-all-clusters-app", timeout: 10 * time.Minute,
 		handlers: []promptHandler{{
-			step: "commission", match: reSC35Prompt, min: sc35MinPrompts, max: sc35MaxPrompts,
+			step: "commission", match: reSC35Prompt, min: sc35Prompts, max: sc35Prompts,
 			answer: func(_ context.Context, prompt string) (promptAnswer, error) { return r.attempt(th, prompt) },
 		}},
 	})
@@ -262,7 +260,7 @@ func (r *sc35Run) attempt(th *goTH, prompt string) (promptAnswer, error) {
 	}
 	r.attempts++
 	n := r.attempts
-	ctrl, err := th.controller(fmt.Sprintf("dut-%d", n))
+	ctrl, err := th.controllerWith(fmt.Sprintf("dut-%d", n), func(cfg *gocontroller.Config) { cfg.IntermediateCA = true })
 	if err != nil {
 		return promptAnswer{}, err
 	}

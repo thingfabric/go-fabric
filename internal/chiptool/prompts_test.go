@@ -5,19 +5,22 @@ package chiptool
 
 import (
 	"bufio"
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
 // No build tag: how a prompt of a chip certification script is read and
 // answered is held in every `go test ./...`; the chiptool-tagged runner
-// (promptrun_test.go) supplies the script and the device under test.
+// (gocert_prompt_test.go) supplies the script and the device under test.
 //
 // The scripts here have the DUT act out of band: they print what a tester is
 // to do and read a line from stdin (MatterBaseTest.wait_for_user_input,
@@ -159,13 +162,17 @@ func (s *promptScanner) add(line string) (string, error) {
 // through handlers. It closes stdin and returns at the first prompt it cannot
 // answer from an observation: the caller ends the script then. An error means
 // the run proves nothing about the DUT, whatever the script printed.
+//
+// out is read on while a handler answers, and to its end after an error: the
+// script forwards the log of the app it started, and an app nobody reads stops
+// in the middle of what the handler waits for.
 func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, handlers []promptHandler) (promptRun, error) {
 	var run promptRun
 	var text strings.Builder
 	defer func() { _ = stdin.Close() }()
 	fired := make([]int, len(handlers))
 	var scan promptScanner
-	sc := bufio.NewScanner(out)
+	sc := bufio.NewScanner(readAhead(out))
 	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
 	fail := func(err error) (promptRun, error) {
 		run.output = text.String()
@@ -217,6 +224,80 @@ func drivePrompts(ctx context.Context, out io.Reader, stdin io.WriteCloser, hand
 		}
 	}
 	return fail(nil)
+}
+
+// readAhead reads r to its end on a goroutine of its own and returns what it
+// read, held until it is asked for.
+func readAhead(r io.Reader) io.Reader {
+	b := &aheadBuffer{}
+	b.more.L = &b.mu
+	go func() {
+		_, err := io.Copy(b, r)
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.end = cmp.Or(err, io.EOF)
+		b.more.Broadcast()
+	}()
+	return struct{ io.Reader }{b}
+}
+
+type aheadBuffer struct {
+	mu   sync.Mutex
+	more sync.Cond
+	buf  bytes.Buffer
+	end  error
+}
+
+func (b *aheadBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	defer b.more.Broadcast()
+	return b.buf.Write(p)
+}
+
+func (b *aheadBuffer) Read(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for b.buf.Len() == 0 {
+		if b.end != nil {
+			return 0, b.end
+		}
+		b.more.Wait()
+	}
+	return b.buf.Read(p)
+}
+
+// TestDrivePromptsReadsOnWhileAnswering: a script that prints on during a
+// prompt is not held up by the handler, which here answers only once the
+// script has printed (chip's camera app stopped in its commissioning that way).
+func TestDrivePromptsReadsOnWhileAnswering(t *testing.T) {
+	t.Parallel()
+	out, script := io.Pipe()
+	in, stdin := io.Pipe()
+	printed := make(chan struct{})
+	go func() {
+		defer func() { _ = script.Close() }()
+		_, _ = fmt.Fprintf(script, "%s0 =========\n%sgo%s\n", promptMarker, promptLead, promptTail)
+		_, _ = fmt.Fprintln(script, appLogPrefix+" commissioned")
+		close(printed)
+		_, _ = bufio.NewReader(in).ReadString('\n')
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	run, err := drivePrompts(ctx, out, stdin, []promptHandler{{
+		step: "go", match: regexp.MustCompile("^go"), min: 1, max: 1,
+		answer: func(ctx context.Context, _ string) (promptAnswer, error) {
+			select {
+			case <-printed:
+				return enter(observed("the app", "commissioned"))
+			case <-ctx.Done():
+				return promptAnswer{}, errors.New("the script could not print on")
+			}
+		},
+	}})
+	if err != nil || len(run.answered) != 1 {
+		t.Errorf("answered %d prompts: %v", len(run.answered), err)
+	}
 }
 
 // handlerFor is the one handler whose match is in the prompt's first line.

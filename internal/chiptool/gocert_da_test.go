@@ -25,7 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
-// TC-DA-1.4 and TC-DA-1.8: the DUT refuses, or commissions, a device that
+// TC-DA-1.4 and 1.8: the DUT refuses, or commissions, a device that
 // presents each of chip's certificate sets for a commissioner under test. The
 // device is chip's all-clusters app, which loads a set whatever is wrong with
 // it (--dac_provider); matter.js runs both cases on that app only (flavors
@@ -38,7 +38,7 @@ func init() {
 }
 
 // certificateSet is a vector of chip's credentials/development/commissioner_dut
-// with the product id its DAC names and the check the DUT has to refuse it for,
+// with the product id in its DAC and the check the DUT has to refuse it for,
 // "" for one it commissions. The check shows that the refusal is about the
 // vector: an app that cannot load a set presents its default certificates.
 type certificateSet struct {
@@ -221,7 +221,7 @@ const (
 	dacType      = 1 // the CertificateType of a DAC, §11.18.6.3
 )
 
-// reProviderNotLoaded is what the app logs when it falls back to its default
+// reProviderNotLoaded is what the app logs before it presents its default
 // certificates (PROVIDER_NOT_LOADED, TC-DA-1.4.test.ts:184).
 var reProviderNotLoaded = regexp.MustCompile(`Error (?:opening|parsing) json file`)
 

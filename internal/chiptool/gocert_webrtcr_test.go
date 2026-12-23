@@ -708,7 +708,7 @@ func (p *rtcPeer) accept(sdp string) error {
 func (p *rtcPeer) state() (rtcAnswer, error) { return p.ask(map[string]any{"op": "state"}) }
 
 // add hands over the camera's candidates. One names its media section by id or
-// by its index in the description; the library takes the id.
+// by its position in the SDP; libdatachannel wants the id.
 func (p *rtcPeer) add(candidates []wrdef.ICECandidateStruct, mids []string) error {
 	if len(candidates) == 0 {
 		return nil
