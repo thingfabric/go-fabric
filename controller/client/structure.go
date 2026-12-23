@@ -1025,7 +1025,8 @@ func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 }
 
 // hasReportedDescriptorList: the peer reported the endpoint's
-// DeviceTypeList or PartsList (ClientStructure.ts:1517-1519 at effbe2151).
+// DeviceTypeList or PartsList (#hasReportedDescriptorList,
+// ClientStructure.ts:1517-1519 at effbe2151).
 func (s *structure) hasReportedDescriptorList(number datatype.EndpointNumber) bool {
 	ep := s.endpoints[number]
 	return ep != nil && len(s.reportedLists[ep]) > 0

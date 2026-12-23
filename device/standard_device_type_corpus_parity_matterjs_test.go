@@ -66,7 +66,7 @@ var standardDeviceTypeNames = []string{
 }
 
 // pinnedViolations is the corpus's pinnedViolations
-// (StandardDeviceTypeCorpusTest.ts, the table ending :360), as "<kind> <deviceType>
+// (StandardDeviceTypeCorpusTest.ts:314-360), as "<kind> <deviceType>
 // <requirement>": the components a developer adds.
 var pinnedViolations = map[string][]string{
 	"BatteryStorage":   {"instanceCount BatteryStorage device:ElectricalSensor", "instanceCount BatteryStorage device:PowerSource", "instanceCount BatteryStorage device:DeviceEnergyManagement"},

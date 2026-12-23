@@ -7,7 +7,7 @@ package commissioner
 // at effbe2151 (#4928, #5049): which commissioning step failures end the device's
 // fail-safe — ArmFailSafe with ExpiryLengthSeconds 0 — and which leave it
 // to expire. matter.js runs a whole commissioning against a mock device
-// and replaces the steps from the failing one on (:62-79); here the flow
+// and replaces the steps from the failing one on (:66-83); here the flow
 // runs over a scripted device that answers what the fail-safe bookkeeping
 // sends (failsafeDevice), with the arm and the failing step as its steps.
 // The device's "armed after the failure" is the flow's own end time and

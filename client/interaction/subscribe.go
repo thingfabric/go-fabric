@@ -110,7 +110,7 @@ type SubscribeRequest struct {
 	Closed func(ctx context.Context)
 	// Sustain, when set, keeps the subscription alive: when the underlying
 	// subscription is lost it is re-established, the peer's reachability
-	// verified first (ClientSubscribe.ts:14-19, SustainedSubscription.ts).
+	// verified first (ClientSubscribe.ts:16-21, SustainedSubscription.ts).
 	// nil is a subscription that ends with its loss.
 	Sustain *SustainOptions
 }

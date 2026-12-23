@@ -357,7 +357,7 @@ func (k *connection) writeCCCD(ctx context.Context, value []byte, d time.Duratio
 }
 
 // UnsubscribeC2 implements ble.Connection: the CCCD cleared, which ends
-// the peripheral's BTP session (§4.19.4.10, NobleBleChannel.ts:571-574),
+// the peripheral's BTP session (§4.19.4.10, NobleBleChannel.ts:575-590),
 // then the proxy's registration dropped, fire and forget as aioesphomeapi
 // drops it (client.py:1778-1791).
 func (k *connection) UnsubscribeC2(ctx context.Context) error {

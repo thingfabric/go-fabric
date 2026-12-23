@@ -136,7 +136,7 @@ func openCommissioningWindow(t *testing.T, p *fabrictest.Pair) error {
 	return err
 }
 
-// isBusy is expectBusy (:59-62): FAILURE with the cluster status Busy (2).
+// isBusy is expectBusy (CommissioningWindowLifetimeTest.ts:59-62): FAILURE with the cluster status Busy (2).
 func isBusy(err error) bool {
 	var se *interaction.StatusError
 	return errors.As(err, &se) && se.Status == contract.StatusFailure && se.ClusterStatus != nil && *se.ClusterStatus == 0x02

@@ -295,7 +295,7 @@ func TestEvseExpiryOfOneDirection(t *testing.T) {
 }
 
 // TestEvseRefusedEnableChangesNothing: EnableCharging and EnableDischarging
-// on a faulted EVSE or one in diagnostics (EnergyEvseCluster.cpp:488-491,
+// on a faulted EVSE or one in diagnostics (EnergyEvseCluster.cpp:473-493,
 // :507-510 at 043d5633).
 func TestEvseRefusedEnableChangesNothing(t *testing.T) {
 	t.Parallel()

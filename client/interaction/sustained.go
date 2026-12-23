@@ -658,7 +658,7 @@ func (c *Interaction) nextWake(ctx context.Context, w *icd.PeerWakefulness) bool
 	return c.awaitAwake(ctx, w)
 }
 
-// sustainAttempt is one attempt (SustainedSubscription.ts:180-211): the
+// sustainAttempt is one attempt (SustainedSubscription.ts:182-211): the
 // request refreshed unless this is the very first attempt (:182-186), the
 // bootstrap read while it has not succeeded and the request refreshed
 // after it (:187-204), then the subscription. Each refresh asks for the

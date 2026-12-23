@@ -17,10 +17,9 @@ import (
 // first line is a closing bracket, the end of a block comment or empty
 // (edges.json). Exact in both directions, as citecheckDriftRatchet: a new
 // one starts at the construct it means, a drop lowers it in the same commit.
-// The goal is 0.
 //
-// 746 at the first measurement.
-const citecheckEdgeRatchet = 746
+// 746 at the first measurement, 0 after they were read.
+const citecheckEdgeRatchet = 0
 
 func TestCitecheckEdgesOnRatchet(t *testing.T) {
 	data, err := os.ReadFile("edges.json")
@@ -91,7 +90,7 @@ func TestCitecheckEdges(t *testing.T) {
 	for _, e := range sum.allEdges() {
 		got = append(got, fmt.Sprintf("%d %s %s", e.Line, e.Citation, e.Starts))
 	}
-	want := []string{"3 :2-5 " + edgeEmpty, "5 Bar" + ts + ":3 " + edgeBracket, "7 Foo" + cpp + ":2 " + edgeBracket}
+	want := []string{"3 2-5 " + edgeEmpty, "5 Bar" + ts + ":3 " + edgeBracket, "7 Foo" + cpp + ":2 " + edgeBracket}
 	if !slices.Equal(got, want) {
 		t.Errorf("edges %q, want %q", got, want)
 	}

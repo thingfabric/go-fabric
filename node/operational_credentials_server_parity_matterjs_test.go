@@ -353,7 +353,7 @@ func (g groupState) equal(o groupState) bool {
 		g.operate == o.operate && g.manage == o.manage
 }
 
-// expectedGroupState is the describe's expectedGroupState (:231-236) for
+// expectedGroupState is the describe's expectedGroupState (OperationalCredentialsServerTest.ts:263-268) for
 // the group on ep.
 func expectedGroupState(endpoints ...datatype.EndpointNumber) groupState {
 	return groupState{keySetID: 1, endpoints: endpoints, address: groups.IANAGroupcastAddress.String(), operate: true}
@@ -427,7 +427,7 @@ func adminContext(fabric datatype.FabricIndex) context.Context {
 	})
 }
 
-// updateNOC is the describe's updateNoc (:183-189): ArmFailSafe, CSRRequest
+// updateNOC is the describe's updateNoc (OperationalCredentialsServerTest.ts:195-221): ArmFailSafe, CSRRequest
 // for UpdateNOC, UpdateNOC with the controller's NOC for the CSR key on
 // fabricID and the device's node id.
 func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID datatype.FabricID, nodeID datatype.NodeID) uint64 {
@@ -640,7 +640,7 @@ func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 		return fabrics[0]
 	}
 
-	// :346-350.
+	// OperationalCredentialsServerTest.ts:359-363.
 	t.Run("treats UpdateFabricLabel as a final fabric change", func(t *testing.T) {
 		f := changeFabric(t, ocUpdateFabricLabel, tlvFields(func(enc *tlv.Encoder) { enc.PutUTF8(tlv.ContextTag(0), "renamed") }))
 		if f.Label != "renamed" {
@@ -648,7 +648,7 @@ func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 		}
 	})
 
-	// :352-358.
+	// OperationalCredentialsServerTest.ts:365-371.
 	t.Run("treats SetVIDVerificationStatement as a final fabric change", func(t *testing.T) {
 		f := changeFabric(t, ocSetVIDStmt, tlvFields(func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(0), 0xFFF2) }))
 		if f.VendorID != 0xFFF2 {

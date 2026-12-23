@@ -521,7 +521,7 @@ func (g *GeneralCommissioning) MatterDescribe() contract.ClusterDescription {
 // handleArmFailSafe answers ArmFailSafe: a length arms or extends the
 // fail-safe, 0 ends it with its rollback — the request's Breadcrumb is not
 // taken then, as the end resets it (matter.js
-// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:89-99
+// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:90-100
 // at effbe2151). The length is not bounded by the one the node advertises:
 // the cumulative limit alone ends a long one.
 //

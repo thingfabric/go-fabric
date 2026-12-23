@@ -108,7 +108,7 @@
   },
   {
     "file": "bridge/exchange_routing.go",
-    "line": 376,
+    "line": 330,
     "citation": "InteractionServer.ts:465-474",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "effbe2151",
@@ -168,7 +168,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 675,
+    "line": 671,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +178,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 757,
+    "line": 753,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -748,7 +748,7 @@
   },
   {
     "file": "controller/client/node.go",
-    "line": 477,
+    "line": 476,
     "citation": "NetworkClient.ts:64-112",
     "resolved": "packages/node/src/behavior/system/network/NetworkClient.ts",
     "identifier": "ClientNode",
@@ -777,7 +777,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 528,
+    "line": 525,
     "citation": "behavior/system/commissioning/RemoteDescriptor.ts:230-250",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "toLongForm",
@@ -786,7 +786,7 @@
   },
   {
     "file": "controller/client/record.go",
-    "line": 552,
+    "line": 549,
     "citation": "RemoteDescriptor.ts:91-143",
     "resolved": "packages/node/src/behavior/system/commissioning/RemoteDescriptor.ts",
     "identifier": "fromLongForm",
@@ -795,7 +795,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 810,
+    "line": 805,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -910,7 +910,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 607,
+    "line": 614,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "effbe2151",
@@ -930,7 +930,7 @@
   },
   {
     "file": "groups/groupcast_test.go",
-    "line": 390,
+    "line": 418,
     "citation": "GroupSession.ts:372-375",
     "resolved": "packages/protocol/src/session/GroupSession.ts",
     "at": "effbe2151",
@@ -1058,15 +1058,6 @@
     "occurrences": 1
   },
   {
-    "file": "internal/chiptool/gocert_appliance_test.go",
-    "line": 49,
-    "citation": "tc-support.ts:1663-1682",
-    "resolved": "support/chip-testing/test/cert/tc-support.ts",
-    "identifier": "invokeWithResponseChecks",
-    "nearest": 1633,
-    "occurrences": 3
-  },
-  {
     "file": "internal/chiptool/gocert_light_test.go",
     "line": 395,
     "citation": "TC-I-3.2.test.ts:20",
@@ -1134,15 +1125,6 @@
     "identifier": "WiFi",
     "nearest": 487,
     "occurrences": 1
-  },
-  {
-    "file": "node/ota_parity_matterjs_test.go",
-    "line": 62,
-    "citation": "ota-utils.ts:483-497",
-    "resolved": "packages/node/test/behaviors/ota/ota-utils.ts",
-    "identifier": "checkUpdateAvailable",
-    "nearest": 523,
-    "occurrences": 5
   },
   {
     "file": "node/root.go",

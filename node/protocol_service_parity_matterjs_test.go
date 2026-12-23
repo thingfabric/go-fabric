@@ -374,7 +374,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		// the model before the handler, every error collected
 		// (ProtocolService.ts:667-698).
 		t.Run("invoke", func(t *testing.T) {
-			// invokeOffWithEffect is :318-350: OnOff with Lighting, its
+			// invokeOffWithEffect is ProtocolServiceTest.ts:318-350: OnOff with Lighting, its
 			// OffWithEffect handler recording the request.
 			invokeOffWithEffect := func(t *testing.T, req onoffdef.OffWithEffectRequest) (*onoffdef.OffWithEffectRequest, error) {
 				t.Helper()
@@ -466,7 +466,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			})
 
 			t.Run("with cluster-specific handling of invalid requests", func(t *testing.T) {
-				// invokeOnNode is :426-451, on the device's own servers.
+				// invokeOnNode is ProtocolServiceTest.ts:426-451, on the device's own servers.
 				root := func(t *testing.T) *fabrictest.Pair {
 					t.Helper()
 					return quietSite(t).CommissionedPair(fabrictest.PairOptions{})

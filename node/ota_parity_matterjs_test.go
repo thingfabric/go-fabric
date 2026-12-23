@@ -426,7 +426,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :91-219.
+	// OtaTest.ts:273-397.
 	t.Run("Successfully processes a software update", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
 		if v, _ := s.requestor().MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders); v == nil {
@@ -461,7 +461,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// applyUpdateThenRestart (:221-307): the update to its apply, the
+	// applyUpdateThenRestart (OtaTest.ts:403-490): the update to its apply, the
 	// requestor's Applying → Idle, then a restart into restartVersion.
 	applyThenRestart := func(t *testing.T, restartVersion func(target, previous uint32) uint32) (s *otaSite, persisted bool) {
 		t.Helper()
@@ -481,7 +481,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		return s, persisted
 	}
 
-	// :309-357. The controller's outcome after five minutes is
+	// OtaTest.ts:492-540. The controller's outcome after five minutes is
 	// SoftwareUpdateManager's (the register names it); the provider's Done
 	// is its counterpart here.
 	t.Run("reports the update applied once restarted from storage into the new version", func(t *testing.T) {
@@ -502,7 +502,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		s.eventually(t, "the update in progress cleared from storage", func() bool { return !s.storedInProgress(t, s.req) })
 	})
 
-	// :359-383.
+	// OtaTest.ts:542-566.
 	t.Run("reports a failed update once restarted from storage into the previous version", func(t *testing.T) {
 		s, _ := applyThenRestart(t, func(_, previous uint32) uint32 { return previous })
 		s.eventually(t, "Applying → Idle", func() bool { return len(s.transitions()) > 0 })
@@ -521,7 +521,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		s.eventually(t, "the update in progress cleared from storage", func() bool { return !s.storedInProgress(t, s.req) })
 	})
 
-	// :385-458.
+	// OtaTest.ts:568-641.
 	t.Run("returns to idle, forgets the update and asks the provider again on the next announcement when applying it fails", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
 		var storedDuring bool
@@ -559,7 +559,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		s.eventually(t, "the provider asked again", func() bool { return s.src.queryCount() > queries })
 	})
 
-	// :460-531.
+	// OtaTest.ts:643-714.
 	t.Run("does not query while an update is being applied", func(t *testing.T) {
 		s := newOTASite(t, otaSiteOptions{})
 		release := make(chan struct{})
@@ -591,7 +591,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 		s.eventually(t, "Idle", func() bool { return s.updateState() == otadef.UpdateStateIdle })
 	})
 
-	// :533-579. The provider's queryImage blocks; the source holding the
+	// OtaTest.ts:716-762. The provider's queryImage blocks; the source holding the
 	// query is its Go form.
 	t.Run("handles an announcement only after a running query, so no second query overlaps it", func(t *testing.T) {
 		hold, arrived := make(chan struct{}), make(chan struct{})
@@ -681,7 +681,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 		}
 	}
 
-	// :635-660.
+	// OtaTest.ts:818-843.
 	t.Run("waits in DelayedOnQuery while the retry is armed, and queries again when it is due", func(t *testing.T) {
 		s, busy := newBusySite(t)
 		s.eventually(t, "the second DelayedOnQuery", into(s, otadef.UpdateStateDelayedOnQuery, 2))
@@ -705,7 +705,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :662-679.
+	// OtaTest.ts:845-862.
 	t.Run("gives up on the provider after three Busy retries", func(t *testing.T) {
 		s, busy := newBusySite(t)
 		s.eventually(t, "Idle", into(s, otadef.UpdateStateIdle, 1))
@@ -722,7 +722,7 @@ func TestOtaBusyParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// :681-704. updatePossible = false is the requestor's SetUpdatePossible.
+	// OtaTest.ts:864-887. updatePossible = false is the requestor's SetUpdatePossible.
 	t.Run("returns to Idle when updates are disabled while it waits", func(t *testing.T) {
 		s, busy := newBusySite(t)
 		s.eventually(t, "DelayedOnQuery", into(s, otadef.UpdateStateDelayedOnQuery, 1))

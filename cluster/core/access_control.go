@@ -1713,7 +1713,7 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry contract.ACLEntry) {
 // as matter.js WebRtcTransportRequestorServer.ts #nodeOnline reads the
 // fabric's acl, checks it with .some(…) and appends through
 // node.setStateOf(AccessControlServer, { acl })
-// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:156-165,
+// (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:153-166,
 // :177 at effbe2151).
 //
 // The read of the fabric record, the read of the list, the comparison and

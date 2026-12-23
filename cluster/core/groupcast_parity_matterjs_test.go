@@ -1154,7 +1154,7 @@ func uintOf(t *testing.T) func(v any, ok bool) int {
 }
 
 // TestGroupcastJoinGroupPropertiesParityMatterJS ports the groupProperties
-// cases of the describe "joinGroup" (GroupcastServerTest.ts:100-151).
+// cases of the describe "joinGroup" (GroupcastServerTest.ts:110-161).
 func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1183,8 +1183,8 @@ func TestGroupcastJoinGroupPropertiesParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastLeaveGroupMirrorParityMatterJS ports the remaining cases of
-// the describe "leaveGroup" (GroupcastServerTest.ts:358-458). Of the
-// loop-generated pair (:358-404) the Sender case runs; the case without
+// the describe "leaveGroup" (GroupcastServerTest.ts:368-468). Of the
+// loop-generated pair (:368-414) the Sender case runs; the case without
 // the Sender feature is in the register's missing list, the Go server
 // always has it.
 func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
@@ -1235,7 +1235,7 @@ func TestGroupcastLeaveGroupMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastUpdateGroupKeyMirrorParityMatterJS ports "updates keySetId
-// for an existing group" (GroupcastServerTest.ts:505-530).
+// for an existing group" (GroupcastServerTest.ts:515-540).
 func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("updates keySetId for an existing group", func(t *testing.T) {
@@ -1253,7 +1253,7 @@ func TestGroupcastUpdateGroupKeyMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS ports the describe
-// "configureAuxiliaryAcl" (GroupcastServerTest.ts:550-625).
+// "configureAuxiliaryAcl" (GroupcastServerTest.ts:560-635).
 func TestGroupcastConfigureAuxiliaryACLMirrorParityMatterJS(t *testing.T) {
 	t.Parallel()
 	admin := as(1, 5)
@@ -1488,7 +1488,7 @@ func TestGroupcastEndpointMirrorParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastLegacyRemovalPruneParityMatterJS ports the server-side cases
-// of the describe "legacy removal prune" (GroupcastServerTest.ts:938-1122);
+// of the describe "legacy removal prune" (GroupcastServerTest.ts:1022-1280);
 // gkm.removeEndpoint(fabric, 1) — Groups RemoveAllGroups on endpoint 1 —
 // is the group state's RemoveEndpoint of endpoint 1 from every group.
 func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
@@ -1567,7 +1567,7 @@ func TestGroupcastLegacyRemovalPruneParityMatterJS(t *testing.T) {
 
 // TestGroupcastPerFabricQuotaFillParityMatterJS ports "two fabrics each
 // fill to quota using full M_max (even alignment, no spillover)"
-// (GroupcastServerTest.ts:1320-1364).
+// (GroupcastServerTest.ts:1406-1450).
 func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("two fabrics each fill to quota using full M_max (even alignment, no spillover)", func(t *testing.T) {
@@ -1648,7 +1648,7 @@ func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastTestingDurationParityMatterJS ports the describe
-// "groupcastTesting duration" (GroupcastServerTest.ts:1712-1750) on a fake
+// "groupcastTesting duration" (GroupcastServerTest.ts:1798-1836) on a fake
 // clock, MockTime.
 func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 	t.Parallel()
@@ -1706,7 +1706,7 @@ func TestGroupcastTestingDurationParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastTestingEventsParityMatterJS ports the describe
-// "groupcastTesting events" (GroupcastServerTest.ts:1752-1915).
+// "groupcastTesting events" (GroupcastServerTest.ts:1838-2249).
 // SessionManager.emitGroupMessage is the group state's ReportGroupMessage;
 // its sourceIp "fe80::1%en0" arrives here without the zone, which the
 // receive path keeps in the UDP address, not the IP.

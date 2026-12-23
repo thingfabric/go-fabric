@@ -36,7 +36,7 @@ func establish(t *testing.T, s *scripted, id uint32) {
 // — 15 s, then 30 s, a quarter of jitter (with a draw of 0.5: 16.875 s,
 // 33.75 s); once established it is active; a lost underlying subscription
 // makes it inactive and is replaced after the reachability check (:163-177,
-// :268-299), the id following; Close ends the loop, the underlying
+// :272-299), the id following; Close ends the loop, the underlying
 // subscription and calls Closed once (:301-309, ClientSubscription.ts:60-92).
 func TestSustainedSubscription(t *testing.T) {
 	t.Parallel()
@@ -124,7 +124,7 @@ func TestSustainedSubscription(t *testing.T) {
 }
 
 // TestSustainedCloseWhileRetrying: Close during the retry wait ends the
-// loop (SustainedSubscription.ts:244-249).
+// loop (SustainedSubscription.ts:246-249).
 func TestSustainedCloseWhileRetrying(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -148,7 +148,7 @@ func TestSustainedCloseWhileRetrying(t *testing.T) {
 
 // TestSustainedRefreshRequest: the request is refreshed before every
 // attempt but the very first and right after a successful bootstrap read
-// (SustainedSubscription.ts:182-186, :200-203); the refreshed paths and
+// (SustainedSubscription.ts:182-186, :202-203); the refreshed paths and
 // filters go out, the subscription keeps its own callbacks.
 func TestSustainedRefreshRequest(t *testing.T) {
 	t.Parallel()
@@ -225,7 +225,7 @@ func TestSustainedRefreshRequest(t *testing.T) {
 }
 
 // TestSustainedRefreshAfterBootstrap: a successful bootstrap read refreshes
-// the request before the first subscription (SustainedSubscription.ts:199-203).
+// the request before the first subscription (SustainedSubscription.ts:202-203).
 func TestSustainedRefreshAfterBootstrap(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

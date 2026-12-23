@@ -8,7 +8,7 @@
 // PASE, and the endpoints an invoke dispatches to.
 //
 // matter.js runs CommandInvokeResponse on a MockServerNode at the mock's
-// default access level, Operate (invokeCmdRaw, :836-838); the port invokes
+// default access level, Operate (invokeCmdRaw, CommandInvokeResponseTest.ts:834-836); the port invokes
 // over the wire from a commissioned fabrictest pair granted Operate
 // (Pair.Grant), or over a PASE session (Controller.PASE) where matter.js
 // builds a session without fabric. A batch, a wildcard path, a
@@ -559,7 +559,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		}
 	}
 	// pase opens a PASE session from a second controller to the
-	// commissioned device — matter.js paseExchange (:676-686).
+	// commissioned device — matter.js paseExchange (CommandInvokeResponseTest.ts:677-687).
 	pase := func(t *testing.T, d *deferHost) *fabrictest.Pair {
 		t.Helper()
 		ctx := parityCtx(t)

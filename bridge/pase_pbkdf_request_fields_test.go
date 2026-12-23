@@ -60,7 +60,7 @@ func pbkdfRequestWith(t *testing.T, overrides ...pbkdfRequestField) []byte {
 // PBKDFParamRequest that lacks one of its mandatory fields, or carries
 // one of another type or width, is refused before a response is built,
 // and the refusal reaches the PASE failure count. Mirrors matter.js at
-// db91886c: TlvPbkdfParamRequest makes tags 1-4 TlvFields
+// effbe2151: TlvPbkdfParamRequest makes tags 1-4 TlvFields
 // (packages/protocol/src/session/pase/PaseMessages.ts:70-73: ByteString of
 // 32, UInt16, UInt16, Boolean); Schema.decode validates
 // (packages/types/src/schema/Schema.ts:18-24), a missing field throws

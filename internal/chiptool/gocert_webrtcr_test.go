@@ -64,9 +64,9 @@ const (
 	// FIXED_PASSCODE, tc-webrtcr-support.ts:413-414).
 	webrtcrDiscriminator = 1234
 	webrtcrPasscode      = 20202021
-	webrtcrCommission    = time.Minute      // COMMISSION_TIMEOUT, :74
-	webrtcrSignal        = 30 * time.Second // SIGNAL_TIMEOUT, :67
-	webrtcrInvoke        = 30 * time.Second // INVOKE_TIMEOUT, :68
+	webrtcrCommission    = time.Minute      // COMMISSION_TIMEOUT, tc-webrtcr-support.ts:74
+	webrtcrSignal        = 30 * time.Second // SIGNAL_TIMEOUT, tc-webrtcr-support.ts:67
+	webrtcrInvoke        = 30 * time.Second // INVOKE_TIMEOUT, tc-webrtcr-support.ts:68
 	webrtcrConnect       = 90 * time.Second
 )
 

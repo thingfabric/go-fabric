@@ -190,7 +190,7 @@ type GroupcastConfig struct {
 	// multicast addresses the memberships may use; 0 is 44. A node
 	// overrides it as matter.js overrides GroupcastServer State
 	// maxMcastAddrCount (GroupcastServer.ts:960, "Implementation-defined
-	// … min 1 per spec"; GroupcastServerTest.ts:1543-1547 sets 4).
+	// … min 1 per spec"; GroupcastServerTest.ts:1628-1632 sets 4).
 	MaxMcastAddrCount uint16
 }
 

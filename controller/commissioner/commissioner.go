@@ -50,7 +50,7 @@ const (
 )
 
 // Context is what a [Commissioner] works with — matter.js
-// ControllerCommissionerContext (ControllerCommissioner.ts:218-225).
+// ControllerCommissionerContext (ControllerCommissioner.ts:225-232).
 type Context struct {
 	// Exchanges is the controller's exchange manager. Required.
 	Exchanges *exchange.Manager
@@ -87,7 +87,7 @@ type Context struct {
 	Resumption handshake.ResumptionStore
 	// Scanners are the scanners that may still hold a commissioned
 	// device's advertisement — matter.js's ScannerSet
-	// (ControllerCommissioner.ts:339-359 at effbe2151); nil is none.
+	// (ControllerCommissioner.ts:343-360 at effbe2151); nil is none.
 	Scanners []CommissionedScanner
 }
 

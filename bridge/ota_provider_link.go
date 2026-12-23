@@ -44,7 +44,7 @@ import (
 // peerConnectTimeout bounds reaching a peer: matter.js
 // PeerTimingParameters.defaultConnectionTimeout (packages/protocol/src/peer/
 // PeerTimingParameters.ts:190, Seconds(90)), which Peer.connect applies
-// when the caller names none (Peer.ts:467) — the OTA requestor's
+// when the caller names none (Peer.ts:458) — the OTA requestor's
 // `peers.forAddress` names none.
 const peerConnectTimeout = 90 * time.Second
 
@@ -434,7 +434,7 @@ var (
 
 // fail ends the exchange because a message it sent was never
 // acknowledged: a pending Receive and every later Send return err.
-// Mirrors matter.js MessageExchange.send (MessageExchange.ts:604-624),
+// Mirrors matter.js MessageExchange.send (MessageExchange.ts:648-668),
 // whose await of the reliable send throws once the retransmissions are
 // exhausted — a BDX transfer whose peer went away fails within the MRP
 // backoff instead of waiting out the 5-minute transfer idle timeout

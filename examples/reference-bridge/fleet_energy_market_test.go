@@ -87,7 +87,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // TestEnergyMarketDevices: the ElectricalEnergyTariff (0x0513) serves
 // CommodityPrice (FORE), ElectricalGridConditions (FORE) and
 // CommodityTariff (all six features, FeatureMap 63 as the app's zap
-// file: energy-gateway-app.matter:2240); the ElectricalMeter (0x0514)
+// file: energy-gateway-app.matter:2247); the ElectricalMeter (0x0514)
 // ElectricalPowerMeasurement, ElectricalEnergyMeasurement and
 // CommodityMetering, with an ElectricalSensor part. The device-type
 // validator finds one thing on the two: the ElectricalEnergyTariff's
