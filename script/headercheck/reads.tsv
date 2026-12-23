@@ -2102,8 +2102,6 @@ node/webrtc_requestor_acl_test.go	d1ce7f00d89d	ported test	-	-	passages	-
 node/wifi_driver.go	e7f9d2b5ba0d	mirrors behaviour	matter.js	examples/device-onoff-advanced/src/cluster/DummyWifiNetworkCommissioningServer.ts	whole	-
 node/window_acceptor.go	6647c4d4f34d	mirrors behaviour	matter.js	packages/protocol/src/protocol/DeviceCommissioner.ts	passages	-
 node/window_codes.go	42e40ba68c29	own	-	-	whole	-
-notes/briefs/reports/BX3-scripts/bx3-mutex.go	ea86e5ef960e	own	-	-	whole	-
-notes/briefs/reports/BX3-scripts/bx3-mutex.sh	3766403b1ce7	own	-	-	whole	-
 parity/parity.go	857c4d59f652	mirrors behaviour	matter.js	packages/model/src/decoration/decorators/element.ts	whole	-
 parity/parity_test.go	390969fce12a	own	-	-	whole	-
 schema/conformance.go	10911e94aaa8	parallel structure	matter.js	packages/model/src/aspects/Conformance.ts	whole	-

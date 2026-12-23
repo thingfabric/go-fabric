@@ -170,7 +170,7 @@ func (r *constructRun) count(area, what string) {
 // recordFiles are the documents that keep what was read on a day: their line
 // numbers hold at the commit they name or that was followed then
 // (docs/reference/provenance.md) and are not moved with the pin.
-var recordFiles = []string{"docs/history/", "notes/parity/pin-lifts.md", "notes/parity/matter_behaviour_findings_closed.md"}
+var recordFiles = []string{"notes/parity/pin-lifts.md", "notes/parity/matter_behaviour_findings_closed.md"}
 
 // areaOf is the part of the module a file belongs to, "" for one not read:
 // this program's own files, the records ([recordFiles]) and, for the same

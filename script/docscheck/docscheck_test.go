@@ -134,9 +134,8 @@ func TestCitationsResolve(t *testing.T) {
 	// The published pages cite by symbol since R2-P6-doc-3001
 	// (TestPublishedPagesCiteNoLineNumbers); the line citations left are
 	// the Go package documentation's and those of the concept papers still
-	// in docs/. An executed concept leaves the walk when it moves to
-	// docs/history (concepts v7 and v14 in #815 took it below the old floor
-	// of 10, to 8), so the floor only catches a broken pattern or walk.
+	// in docs/, which goes when it is executed, so the floor only catches a
+	// broken pattern or walk.
 	if checked < 3 {
 		t.Fatalf("only %d citations checked; the pattern or the walk is broken", checked)
 	}
@@ -256,8 +255,7 @@ func lineCount(t *testing.T, path string) int {
 	return n
 }
 
-// docPages returns the published pages: docs/**/*.md but the ADRs and the
-// history.
+// docPages returns the published pages: docs/**/*.md but the ADRs.
 func docPages(t *testing.T) []string {
 	t.Helper()
 	var out []string
@@ -267,7 +265,7 @@ func docPages(t *testing.T) []string {
 		}
 		rel, _ := filepath.Rel(repoRoot, p)
 		rel = filepath.ToSlash(rel)
-		if d.IsDir() && (rel == "docs/adr" || rel == "docs/history") {
+		if d.IsDir() && (rel == "docs/adr") {
 			return filepath.SkipDir
 		}
 		if !d.IsDir() && strings.HasSuffix(p, ".md") {

@@ -249,7 +249,7 @@ at `v1.0.0`, from which the window above applies.
 
 `v0.3.0` is the first release to act on the window: it removes the
 identifiers `v0.2.0` marked for removal in it, each listed with its
-replacement under `### Removed` in [`CHANGELOG.md`](./CHANGELOG.md#030--2026-10-12).
+replacement under `### Removed` in the [`v0.3.0` release](https://github.com/thingfabric/go-fabric/releases/tag/v0.3.0).
 
 Two changes bypass the window, and both are named as such in their entry:
 
