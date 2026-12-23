@@ -442,7 +442,7 @@ func caseG32() goCertCase {
 	}
 }
 
-// caseDGSW32 mirrors TC-DGSW-3.2 (identical at db91886c and effbe2151):
+// caseDGSW32 mirrors TC-DGSW-3.2 (read at effbe2151):
 // the DUT sends ResetWatermarks to the TH's root SoftwareDiagnostics
 // (ENDPOINT 0, TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
 // succeed. Read mirrored, the Go TH sends it to the daemon's root, whose

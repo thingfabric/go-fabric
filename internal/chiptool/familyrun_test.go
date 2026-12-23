@@ -423,6 +423,11 @@ func runFamily(ctx context.Context, t *testing.T, h *harness, fam family, cases 
 	}
 	goldenMu.Lock()
 	familyUpdates[fam.name] = names
+	for i := range cases {
+		if cases[i].StartUncommissioned {
+			uncommissionedUpdates = append(uncommissionedUpdates, fam.name+"/"+cases[i].Name)
+		}
+	}
 	goldenMu.Unlock()
 	for pattern := range fam.exclude {
 		if !slices.ContainsFunc(names, func(n string) bool { ok, _ := path.Match(pattern, n); return ok }) {

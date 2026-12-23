@@ -6,6 +6,9 @@ package chiptool
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,6 +71,11 @@ type goldenFile struct {
 	// A Go-TH port of the same id does not cover such a case:
 	// TestCertifiabilityDocument names it until it passes or is classified.
 	Failed map[string]caseCounts `json:"failed,omitempty"`
+	// StartUncommissioned holds the cases of the families the image's
+	// descriptor marks so (chipCase.StartUncommissioned), each true: the mark
+	// is recorded nowhere else, and the family table is held to it
+	// (TestUncommissionedTable).
+	StartUncommissioned map[string]bool `json:"startUncommissioned,omitempty"`
 }
 
 // familyRun is what one -update-chip-cases run of the families measured.
@@ -81,6 +89,9 @@ type familyRun struct {
 	passed, failed map[string]caseCounts
 	// notApplicable and hostSkipped are goldenFile's rows of the run.
 	notApplicable, hostSkipped map[string]string
+	// startUncommissioned are the cases of the families that ran which the
+	// descriptor marks so.
+	startUncommissioned []string
 }
 
 // recordFamilyRun merges a run into the file. A family that ran is
@@ -121,6 +132,13 @@ func (g *goldenFile) recordFamilyRun(run familyRun) {
 		maps.DeleteFunc(g.Failed, func(id string, _ caseCounts) bool { return ofFamily(id) })
 		maps.DeleteFunc(g.NotApplicable, func(id, _ string) bool { return ofFamily(id) })
 		maps.DeleteFunc(g.HostSkipped, func(id, _ string) bool { return ofFamily(id) })
+		maps.DeleteFunc(g.StartUncommissioned, func(id string, _ bool) bool { return ofFamily(id) })
+	}
+	for _, id := range run.startUncommissioned {
+		if g.StartUncommissioned == nil {
+			g.StartUncommissioned = map[string]bool{}
+		}
+		g.StartUncommissioned[id] = true
 	}
 	maps.Copy(g.NotApplicable, run.notApplicable)
 	for id, why := range run.hostSkipped {
@@ -213,5 +231,82 @@ func TestFailedFamilyCaseIsRecorded(t *testing.T) {
 	})
 	if passedIn(asDoc(g), "IDM/10.4") {
 		t.Error("a per-endpoint case that failed on one endpoint counts as passed")
+	}
+}
+
+// goldenLacksStartUncommissioned states that the committed golden file was
+// taken before runs recorded the mark. The update run that adds it deletes
+// this constant with its use; the test fails until then.
+const goldenLacksStartUncommissioned = true
+
+// descriptorMarksICDB21 is a case the harness image's descriptor marks
+// startUncommissioned (chipcases_load_test.go): a golden file that has the
+// section and not this case lost the mark on the way.
+const descriptorMarksICDB21 = "ICDB/2.1"
+
+// TestUncommissionedTable: no case the family table marks uncommissioned —
+// the runner commissions it on-network with the setup code — is one the
+// descriptor marks startUncommissioned, which commissions itself and is
+// handed the setup code alone. The two are different runs, and the table
+// would win over the image's own mark.
+func TestUncommissionedTable(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", chipCasesGoldenFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g goldenFile
+	if err := json.Unmarshal(data, &g); err != nil {
+		t.Fatal(err)
+	}
+	if goldenLacksStartUncommissioned {
+		if len(g.StartUncommissioned) > 0 {
+			t.Fatal("the golden file records startUncommissioned now: delete goldenLacksStartUncommissioned")
+		}
+		return
+	}
+	for _, p := range uncommissionedProblems(g.StartUncommissioned, chipFamilies) {
+		t.Error(p)
+	}
+}
+
+func uncommissionedProblems(marked map[string]bool, fams []family) []string {
+	if !marked[descriptorMarksICDB21] {
+		return []string{"the golden file's startUncommissioned lacks " + descriptorMarksICDB21 + ", which the descriptor marks"}
+	}
+	var out []string
+	for i := range fams {
+		for _, n := range slices.Sorted(maps.Keys(fams[i].uncommissioned)) {
+			if id := fams[i].name + "/" + n; marked[id] {
+				out = append(out, id+": the descriptor marks it startUncommissioned; drop the family table's uncommissioned entry")
+			}
+		}
+	}
+	return out
+}
+
+// TestStartUncommissionedIsRecorded: a run records the mark for its families
+// and clears it there, and the table check reads it.
+func TestStartUncommissionedIsRecorded(t *testing.T) {
+	t.Parallel()
+	g := &goldenFile{}
+	run := func(marks ...string) {
+		g.recordFamilyRun(familyRun{families: map[string][]string{"ICDB": {"2.1", "2.2"}}, startUncommissioned: marks})
+	}
+	run("ICDB/2.1", "ICDB/2.2")
+	run("ICDB/2.1")
+	if len(g.StartUncommissioned) != 1 || !g.StartUncommissioned["ICDB/2.1"] {
+		t.Fatalf("startUncommissioned = %v, want ICDB/2.1 alone", g.StartUncommissioned)
+	}
+	fams := []family{{name: "ICDB", uncommissioned: map[string]bool{"2.2": true}}}
+	if p := uncommissionedProblems(g.StartUncommissioned, fams); len(p) != 0 {
+		t.Errorf("a table entry the descriptor does not mark: %q", p)
+	}
+	fams[0].uncommissioned["2.1"] = true
+	if p := uncommissionedProblems(g.StartUncommissioned, fams); len(p) != 1 {
+		t.Errorf("a table entry the descriptor marks: %q, want one problem", p)
+	}
+	if p := uncommissionedProblems(map[string]bool{"ACE/1.1": true}, nil); len(p) != 1 {
+		t.Errorf("a section without the known mark: %q, want one problem", p)
 	}
 }

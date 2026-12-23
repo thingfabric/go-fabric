@@ -82,9 +82,8 @@ import (
 
 // goCertReadAt is the matter.js commit the ports mirror and their TS line
 // citations were read at: the snapshot's pin, whose case list
-// testdata/matterjs-cert-cases.json holds. A case with a readAt of its own
-// is read at that commit instead.
-const goCertReadAt = "db91886c"
+// testdata/matterjs-cert-cases.json holds (TestGoCertReadAtPin).
+const goCertReadAt = "effbe2151"
 
 // goCertEnv narrows the leg to families or case ids ("IDM,SC/4.2"), or
 // leaves some out ("-CADMIN,-DD"); selectGoCert reads it, and an entry
@@ -172,12 +171,6 @@ type goCertCase struct {
 	// one the case starts itself (chip's camera-app): no daemon is started,
 	// and the case's PICS and steps' gates name nothing of the daemon's.
 	noDaemon bool
-	// readAt is the matter.js commit the case mirrors and its citations
-	// were read at where that is not [goCertReadAt]: a case whose file
-	// moved on in a way the leg cannot follow yet. It stays the port of
-	// the case as it stood at readAt, and names at its definition what the
-	// pin's version needs. "" is goCertReadAt.
-	readAt string
 }
 
 // goStep is one TS step.
@@ -269,14 +262,6 @@ func goCertID(tc string) string {
 	return s[:i] + "/" + s[i+1:]
 }
 
-// readCommit is the matter.js commit the case was read at.
-func (c goCertCase) readCommit() string {
-	if c.readAt != "" {
-		return c.readAt
-	}
-	return goCertReadAt
-}
-
 func (c goCertCase) source() string {
 	if c.origin != "" {
 		return c.origin
@@ -353,9 +338,9 @@ func runGoCertCase(t *testing.T, bin string, flags map[string]bool, pics *commit
 	case c.origin != "":
 		t.Logf("%s: %s (the Go controller is the DUT)", c.tc, c.origin)
 	case c.role == roleDUT:
-		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, in its own direction (the Go controller is the DUT, the daemon the TH)", c.tc, c.source(), c.line, c.readCommit())
+		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, in its own direction (the Go controller is the DUT, the daemon the TH)", c.tc, c.source(), c.line, goCertReadAt)
 	default:
-		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, read mirrored (the daemon is the DUT)", c.tc, c.source(), c.line, c.readCommit())
+		t.Logf("%s: support/chip-testing/test/cert/%s:%d at matter.js %s, read mirrored (the daemon is the DUT)", c.tc, c.source(), c.line, goCertReadAt)
 	}
 	if expr := strings.Join(c.pics, " & "); expr != "" {
 		if missing := th.undeclared(expr); len(missing) > 0 {
@@ -1134,6 +1119,14 @@ func mirrorPICSCode(code string) string {
 }
 
 // --- the golden counts ---------------------------------------------------------
+
+// TestGoCertReadAtPin holds goCertReadAt to the snapshot's pin: a pin lift
+// reads the case files that moved and then moves the constant.
+func TestGoCertReadAtPin(t *testing.T) {
+	if pin := schemaPin(t); !strings.HasPrefix(pin, goCertReadAt) {
+		t.Errorf("goCertReadAt is %s, the snapshot pins %s: read the cert files that differ between the two, then move it", goCertReadAt, pin)
+	}
+}
 
 // checkGoCertCounts holds a passing case's counts against the golden file.
 func checkGoCertCounts(t *testing.T, id string, got goCertCounts) {
