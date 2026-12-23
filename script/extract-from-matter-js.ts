@@ -448,13 +448,14 @@ function valueOut(m: any, role: "element" | "member" = "element"): any {
 
 // enumeratedOut describes one value of an enum or one bit (range) of a
 // bitmap: its id or bits, its name, and the conformance that gates it on a
-// feature ("Warning" of ChangeIndicationEnum needs WRN).
+// feature ("Warning" of ChangeIndicationEnum needs WRN). Its title is left
+// out: the name says it, and nothing reads it. A feature's title stays, which
+// the generated definitions carry.
 function enumeratedOut(f: any): any {
     const o: any = {};
     const id = f.effectiveId;
     if (id !== undefined) o.id = id;
     o.name = f.name;
-    if (f.title !== undefined) o.title = f.title;
     const conformance = conformanceOut(f.effectiveConformance);
     if (conformance !== undefined) o.conformance = conformance;
     const constraint = constraintOut(f.effectiveConstraint);

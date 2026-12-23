@@ -26,7 +26,7 @@
 AGENTS.md	938861b464ab	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	fbe16452531c	0
+CHANGELOG.md	f5f7405caa33	0
 CLA.md	40161eb83ede	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	1afd889c48a4	0
@@ -1114,9 +1114,9 @@ cluster/boolcfg/typed_test.go	f4fec60fbdef	0
 cluster/boolcfg/write_order_test.go	c7abebea9193	0
 cluster/camera/avsettings.go	80707d7b953f	0
 cluster/camera/avsettings_chip_test.go	fc4cb3697c6b	0
-cluster/camera/avstream.go	2b2d7fc08f21	0
+cluster/camera/avstream.go	60b3e2d4d51e	0
 cluster/camera/avstream_chip_test.go	cd1bd5e934d8	0
-cluster/camera/avstream_rules_test.go	e893bd2bbc00	0
+cluster/camera/avstream_rules_test.go	a556d3f2bdaf	0
 cluster/camera/chime.go	e0d3f857ef0d	0
 cluster/camera/chime_chip_test.go	3f308e736510	0
 cluster/camera/doc.go	2947c118722a	0
@@ -3599,7 +3599,7 @@ device/camera_controller_gen.go	0c8a7f3aa66f	0
 device/camera_declaration_test.go	0fe3a3ac9173	0
 device/camera_defaults_more_test.go	8ff552b47404	0
 device/camera_gen.go	90fcdeb341c4	0
-device/camera_streams_declaration_test.go	fe57a81bf903	0
+device/camera_streams_declaration_test.go	794dfbdca8bc	0
 device/camera_transport_declaration_test.go	ea2fbc67e246	0
 device/casting_video_client_gen.go	197c4fb33017	0
 device/casting_video_player_gen.go	861684c0d454	0
@@ -3898,14 +3898,14 @@ docs/adr/0038-operational-keystore-port.md	0a82e3c305ff	0
 docs/adr/README.md	6d5aaa0ca237	0
 docs/architecture.md	cb66b14838cb	0
 docs/certifiability.md	5165594c0fa6	0
-docs/chip-datamodel-crosscheck.md	81dfdc56e8fd	0
+docs/chip-datamodel-crosscheck.md	2dd328c42d08	0
 docs/concept-v13-roadmap-extension.md	c30f7e5ef183	0
 docs/concept-v15-host-context.md	f112cf17cd23	0
 docs/getting-started/controller.md	938638dbe13c	0
 docs/getting-started/device.md	8fc389c4f9de	0
 docs/guides/advanced-seams.md	bf19c4b31156	0
 docs/guides/ble-proxies.md	5bfaee44997e	0
-docs/guides/camera.md	6eb002d9f67a	0
+docs/guides/camera.md	ee6090c13457	0
 docs/guides/concurrency.md	f3018320daf3	0
 docs/guides/diagnostic-reports.md	747e32fdcfd6	0
 docs/guides/embed-in-a-daemon.md	70fce2e021a9	0
@@ -3918,8 +3918,8 @@ docs/guides/linking.md	eb746bb1726a	0
 docs/guides/migrating-to-the-facade.md	b101021a14ef	0
 docs/guides/network-infrastructure.md	fd6571c96f27	0
 docs/guides/observability.md	f331675faf2b	0
-docs/guides/operations.md	4628edd3fef6	0
-docs/guides/persistence.md	34d717ccef67	0
+docs/guides/operations.md	1f5c4f32a1a5	0
+docs/guides/persistence.md	2a9225a64397	0
 docs/guides/ports.md	f21ee51eabfd	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	3c4cf2b303f8	0
@@ -5670,7 +5670,7 @@ notes/handover.md	fc04136411c6	0
 notes/manual-test-plan-0.4.0.md	bb4960bca0ee	0
 notes/manual-test-plan-m7-ble-wifi.md	1fe755b45f08	0
 notes/manual-test-plan-mdns-responder.md	bde5ce3e18e7	0
-notes/parity/by_design.md	a256344cf063	0
+notes/parity/by_design.md	0287f8d38c76	0
 notes/parity/controller_profiles.md	d1ff0fe3cab6	0
 notes/parity/matter/README.md	084dda365d40	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5865,7 +5865,7 @@ parity/levels/1.6.0.json	c64571261bdf	0
 parity/levels/1.6.1.json	dd4999c21e8d	0
 parity/parity.go	5c53d8c69788	0
 parity/parity_test.go	5368f550e480	0
-parity/schema.json	8cc848b98e8e	0
+parity/schema.json	7ff3a0541eb6	0
 schema/attribute_access_gen.go	fbefec886058	0
 schema/attribute_order_gen.go	320c87a2ca5a	0
 schema/attribute_order_test.go	7361ef4a9f82	0
@@ -6040,7 +6040,7 @@ script/docscheck/notices_test.go	09c55d17573a	0
 script/docscheck/registers_test.go	a7035088f1d9	0
 script/docscheck/symbols_test.go	60063bfeff23	0
 script/errprefix/errprefix_test.go	89bfaf540a7c	0
-script/extract-from-matter-js.ts	85be5325a865	0
+script/extract-from-matter-js.ts	78c199f84df1	0
 script/extract-levels-from-matter-js.ts	34360cce309a	0
 script/fabricscopecheck/doc.go	b0b380da1492	0
 script/fabricscopecheck/fabricscopecheck_test.go	8928cce34e35	0
@@ -6055,7 +6055,7 @@ script/headercheck/chip.tsv	7327e327ecb6	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	2a6b10cf35dd	0
-script/headercheck/exempt.tsv	3469971f7ca3	0
+script/headercheck/exempt.tsv	95522a6c7151	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0
 script/headercheck/fileheader/comments.go	f2b00d673e6b	0
