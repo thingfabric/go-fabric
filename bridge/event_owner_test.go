@@ -7,7 +7,6 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/core"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"

@@ -168,17 +168,6 @@ type AuxiliaryACLSource interface {
 	OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex))
 }
 
-// AuxiliaryAccessUpdatedEvent is the payload of AuxiliaryAccessUpdated
-// (event 0x0003, conformance AUX, access "S A"): [0] AdminNodeID (nullable),
-// [0xFE] FabricIndex. Mirrors access-control.element.ts.
-type AuxiliaryAccessUpdatedEvent struct {
-	AdminNodeID *datatype.NodeID
-	FabricIndex datatype.FabricIndex
-}
-
-// EventFabric implements [contract.FabricEvent].
-func (e AuxiliaryAccessUpdatedEvent) EventFabric() datatype.FabricIndex { return e.FabricIndex }
-
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
 // and writes. ReplaceACL is the post-CASE write path Apple Home uses
 // to install HomePod / AppleTV edge controllers as additional
