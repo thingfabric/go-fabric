@@ -6,8 +6,8 @@ follows `matter.js` as its reference implementation, and it depends on a
 small set of Go modules. Of matter.js's files the tree holds eleven test
 fixtures, in `thread/otbr/otbrtest/fixtures.go`, and no other. The parts
 derived from matter.js, from connectedhomeip, from matterjs-server, from
-zigbee-herdsman-converters and from cie-rgb-converter are listed under their
-headings below; the Go files
+zigbee-herdsman-converters, from cie-rgb-converter and from grandcat/zeroconf are
+listed under their headings below; the Go files
 that mirror or port one of them cite the upstream file and function in a
 file-top or inline comment, so the provenance stays auditable.
 
@@ -19,7 +19,8 @@ Full license texts referenced below live under [`licenses/`](./licenses/):
 [`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt),
 [`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
 [`LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt),
-[`LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt)
+[`LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt),
+[`LICENSE-grandcat-zeroconf.txt`](./licenses/LICENSE-grandcat-zeroconf.txt)
 and [`LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt),
 alongside the reproduced upstream
 [`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
@@ -450,6 +451,18 @@ Objective-C example it transferred to JavaScript.
 - Copyright: Copyright (c) 2017 www.usolved.net
 - License: MIT, its `LICENSE.txt` at `79a9eb81abfd` reproduced in
   [`licenses/LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt).
+
+### grandcat/zeroconf — MIT
+
+`bindMcast4`, `bindMcast6` and `listMulticastInterfaces` of `mdns/socket.go` hold
+the wildcard bind, the group join and the interface list of this project's
+`connection.go`. The module does not depend on it.
+
+- Source: <https://github.com/grandcat/zeroconf>, commit `e4f60f8`
+- Copyright: Copyright (c) 2016 Stefan Smarzly, Copyright (c) 2014 Oleksandr
+  Lobunets
+- License: MIT, reproduced in
+  [`licenses/LICENSE-grandcat-zeroconf.txt`](./licenses/LICENSE-grandcat-zeroconf.txt).
 
 ---
 

@@ -59,6 +59,7 @@ var (
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bfrom zigbee-herdsman-converters\b`),
 		CIERGBConverter:  regexp.MustCompile(`(?i)\bfrom cie-rgb-converter\b`),
 		AioESPHomeAPI:    statement(`aioesphomeapi\b`),
+		Zeroconf:         regexp.MustCompile(`(?i)\bfrom grandcat/zeroconf\b`),
 	}
 
 	// mentions find a source by its name or a file of it.
@@ -69,6 +70,7 @@ var (
 		ZigbeeConverters: regexp.MustCompile(`(?i)\bzigbee-herdsman-converters\b`),
 		CIERGBConverter:  regexp.MustCompile(`(?i)\bcie-rgb-converter\b`),
 		AioESPHomeAPI:    regexp.MustCompile(`(?i)\baioesphomeapi\b`),
+		Zeroconf:         regexp.MustCompile(`(?i)\bgrandcat/zeroconf\b`),
 	}
 
 	// takeover is a verb of taking over. The words with another common
@@ -103,6 +105,7 @@ var (
 		ZigbeeConverters: {"zigbee-herdsman-converters"},
 		CIERGBConverter:  {"cie-rgb-converter"},
 		AioESPHomeAPI:    {"aioesphomeapi"},
+		Zeroconf:         {"grandcat/zeroconf"},
 	}
 )
 

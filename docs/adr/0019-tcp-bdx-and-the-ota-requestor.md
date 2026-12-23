@@ -19,7 +19,7 @@ BDX (`protocol/src/bdx`, 2 127 lines) "as a responder for
 DiagnosticLogs.RetrieveLogsRequest", and asked for the scope to be
 re-confirmed before the phase starts because, without OTA, the transfer
 would serve the DLOG family alone. Measured on 2026-10-11 against matter.js
-HEAD and the harness pin 6170af84:
+HEAD and the harness pin of that day, 6170af84:
 
 - matter.js's `DiagnosticLogsServer.ts` is 14 lines and does no BDX; the
   only BDX users in matter.js are `OtaSoftwareUpdateRequestorServer.ts`

@@ -93,7 +93,8 @@ type apiConn struct {
 // dialAPI connects to the proxy at addr — TCP, the Noise handshake when psk
 // is set, HelloRequest, DeviceInfoRequest and, from API 1.15,
 // DeviceCapabilitiesRequest — after aioesphomeapi's connect
-// (connection.py:660-686 _connect_hello_login, client.py:505-545). Password
+// (connection.py:660-686 _connect_hello_login, client.py:505-545; it and the
+// api.proto cited in this file at the revisions the package comment names). Password
 // authentication is gone from ESPHome since 2026.1.0 (api.proto:105-106), so
 // no AuthenticationRequest follows the hello.
 func dialAPI(ctx context.Context, addr string, psk []byte, o *Options) (*apiConn, error) {

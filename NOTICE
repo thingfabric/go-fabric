@@ -52,6 +52,12 @@ through matter.js, from cie-rgb-converter
 www.usolved.net, licensed under the MIT License, reproduced in
 licenses/LICENSE-cie-rgb-converter.txt.
 
+The wildcard bind, the group join and the interface list of mdns/socket.go are
+derived from grandcat/zeroconf (https://github.com/grandcat/zeroconf),
+Copyright (c) 2016 Stefan Smarzly, Copyright (c) 2014 Oleksandr Lobunets,
+licensed under the MIT License, reproduced in
+licenses/LICENSE-grandcat-zeroconf.txt.
+
 The files concerned name their source. THIRD-PARTY-NOTICES.md lists the
 parts of each project and the attribution of every Go module.
 

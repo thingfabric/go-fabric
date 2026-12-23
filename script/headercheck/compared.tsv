@@ -803,3 +803,4 @@ device/defaults_selection_test.go	connectedhomeip	src/app/clusters/level-control
 bridge/write_notifier_version_test.go	connectedhomeip	src/app/clusters/level-control/LevelControlCluster.cpp	960-1007	portion	a list in the order of the source
 examples/reference-bridge/bridge_sim.go	connectedhomeip	examples/bridge-app/linux/main.cpp	159-180, 682-707	portion	the statements of the lines
 notes/parity/matter/generate-group-fixtures.ts	matter.js	packages/protocol/src/codec/MessageCodec.ts	57-65	portion	a list in the order of the source
+mdns/socket.go	grandcat/zeroconf	connection.go	11-36, 38-59, 68-90, 99-115	portion	the statements of the lines

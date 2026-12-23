@@ -10,10 +10,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// TestCompatWarnsOnlyForCommissionedEcosystems pins the property that
-// decides whether these findings get read at all: a warning about an
-// ecosystem nobody paired is noise, and noise trains an operator to
-// ignore the list that also carries the bridge-killer.
+// TestCompatWarnsOnlyForCommissionedEcosystems: a finding names an ecosystem
+// only when one of the bridge's fabrics is of it.
 func TestCompatWarnsOnlyForCommissionedEcosystems(t *testing.T) {
 	t.Parallel()
 
@@ -21,21 +19,21 @@ func TestCompatWarnsOnlyForCommissionedEcosystems(t *testing.T) {
 
 	appleOnly := Compat([]datatype.VendorID{0x1349}, valves, 10)
 	if len(appleOnly) != 0 {
-		t.Errorf("an Apple-only fabric produced %d finding(s); Apple supports valves, so there is "+
-			"nothing to warn about", len(appleOnly))
+		t.Errorf("an Apple-only fabric produced %d finding(s); no rule names "+
+			"Apple Home", len(appleOnly))
 	}
 
 	withGoogle := Compat([]datatype.VendorID{0x1349, 0x6006}, valves, 10)
 	if len(withGoogle) == 0 {
-		t.Error("a Google fabric with valve endpoints must warn — Google Home omits them silently, which " +
-			"is indistinguishable from a bridge fault from the operator's side")
+		t.Error("a Google fabric with valve endpoints must warn: Google Home is reported not " +
+			"to show the water-valve device type")
 	}
 }
 
-// TestCompatFlagsTheAlexaBridgeKiller pins the finding that costs the
-// most: one unsupported device type does not merely hide its own
-// endpoint on Alexa, it takes the whole bridge down with it.
-func TestCompatFlagsTheAlexaBridgeKiller(t *testing.T) {
+// TestCompatFlagsALeakDetectorOnAlexa: Alexa is reported to become
+// unresponsive for the whole bridge when it meets a water-leak detector
+// (notes/parity/controller_profiles.md; not reproduced).
+func TestCompatFlagsALeakDetectorOnAlexa(t *testing.T) {
 	t.Parallel()
 
 	findings := Compat([]datatype.VendorID{0x1217}, map[datatype.DeviceTypeID]int{deviceTypeWaterLeakDetector: 1}, 5)
@@ -47,7 +45,7 @@ func TestCompatFlagsTheAlexaBridgeKiller(t *testing.T) {
 		}
 	}
 	if found == nil {
-		t.Fatalf("no bridge-killer finding for a leak detector on an Alexa fabric; got %+v", findings)
+		t.Fatalf("no device_type_breaks_bridge finding for a leak detector on an Alexa fabric; got %+v", findings)
 	}
 	if found.Ecosystem != EcosystemAmazon {
 		t.Errorf("ecosystem = %q, want amazon", found.Ecosystem)
@@ -57,19 +55,19 @@ func TestCompatFlagsTheAlexaBridgeKiller(t *testing.T) {
 	}
 }
 
-// TestCompatWarnsNearTheAlexaEndpointCeiling covers the failure that
-// arrives with fleet growth rather than with a single device, and
-// therefore looks like a regression in whatever was added last.
+// TestCompatWarnsNearTheAlexaEndpointCeiling: the finding comes with the
+// first endpoint past amazonEndpointCeiling, about which Alexa is reported to
+// drop devices without an error (notes/parity/controller_profiles.md).
 func TestCompatWarnsNearTheAlexaEndpointCeiling(t *testing.T) {
 	t.Parallel()
 
 	if got := Compat([]datatype.VendorID{0x1217}, nil, amazonEndpointCeiling); len(got) != 0 {
-		t.Errorf("at the ceiling itself the bridge still works; got %+v", got)
+		t.Errorf("at the ceiling itself nothing is reported; got %+v", got)
 	}
 	over := Compat([]datatype.VendorID{0x1217}, nil, amazonEndpointCeiling+1)
 	if len(over) == 0 {
-		t.Error("one endpoint past the ceiling must warn — Alexa drops devices without reporting an error, " +
-			"so the symptom appears long after the exposure that caused it")
+		t.Error("one endpoint past the ceiling must warn: Alexa is reported to drop devices " +
+			"beyond it without an error")
 	}
 }
 

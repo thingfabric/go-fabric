@@ -6,7 +6,7 @@ Router (`0x0091`) carry two clusters whose rules live in
 WiFiNetworkManagement (`0x0451`) and ThreadNetworkDirectory (`0x0453`).
 matter.js serves both as the generated behaviour stub, with no logic, so
 this module follows connectedhomeip's servers at the harness commit
-`6170af84`. Both are entries of the *Ahead of matter.js* register. The kit
+`043d5633`. Both are entries of the *Ahead of matter.js* register. The kit
 mounts these servers by default, with or without a declaration. Neither
 server holds a radio: the host supplies the network's state.
 

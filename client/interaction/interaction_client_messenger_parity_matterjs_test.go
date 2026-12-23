@@ -6,9 +6,10 @@ package interaction_test
 // A port of matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
 // at effbe2151: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
-// trimming of DataVersionFilters is im's TestMessengerParity_*; the
-// abandonSubscription group and write chunking have no Go counterpart and
-// stay in the register's missing list.
+// trimming of DataVersionFilters is im's TestMessengerParity_*, the chunking of
+// a write TestInteractionClientMessengerWriteChunking; the abandonSubscription
+// group (:361-539) has no messenger-level counterpart and stays in the
+// register's missing list.
 
 import (
 	"bytes"

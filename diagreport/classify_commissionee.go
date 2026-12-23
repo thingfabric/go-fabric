@@ -173,7 +173,7 @@ func armed(c *Commissionee) bool {
 	return false
 }
 
-// classifyBeforeFailSafe is §4's rows before a fail-safe exists: the end
+// classifyBeforeFailSafe is the verdict before a fail-safe exists: the end
 // is a PASE or a window event.
 func classifyBeforeFailSafe(c *Commissionee, a *PASEAttempt, rd radio, note func(string, ...any)) Code {
 	if c.End == endFailedAttempts || (a != nil && a.Reason == "locked-out") {
@@ -233,7 +233,7 @@ func classifyBeforeFailSafe(c *Commissionee, a *PASEAttempt, rd radio, note func
 	return CodePASEAbandoned
 }
 
-// classifyWithFailSafe is §4's rows with a fail-safe: the furthest
+// classifyWithFailSafe is the verdict with a fail-safe: the furthest
 // command answered with success × the fail-safe's end × the radio.
 func classifyWithFailSafe(c *Commissionee, rd radio, note func(string, ...any)) (Code, []StepHint) {
 	st, code := furthestStage(c, note)
@@ -297,7 +297,7 @@ func furthestStage(c *Commissionee, note func(string, ...any)) (stage, Code) {
 	return st, ""
 }
 
-// stageCode is §4's code for the furthest stage, the fail-safe's end and
+// stageCode is the code for the furthest stage, the fail-safe's end and
 // its sub-signal.
 func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...any)) (Code, []StepHint) {
 	switch st {

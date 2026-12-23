@@ -549,3 +549,4 @@ matterjs-server	packages/ws-controller/.mocharc.cjs	2022-2023 Project CHIP Autho
 zigbee-herdsman-converters	*	2018 Koen Kanters
 cie-rgb-converter	*	2017 www.usolved.net
 aioesphomeapi	*	2018 Otto Winter
+grandcat/zeroconf	*	2016 Stefan Smarzly; 2014 Oleksandr Lobunets

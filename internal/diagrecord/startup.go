@@ -388,8 +388,7 @@ func LastKnownGood(ctx context.Context, st store.Settings, key store.SettingKey,
 // the build floor and the last-known-good time — the persisted floor, the
 // newest build time seen on this store. A clock behind it is
 // [diagreport.CodeClockImplausible] — a finding: only "before the
-// release" is decidable from one host (§1.7, the verdict; §4, "Clock
-// floor").
+// release" is decidable from one host.
 func ClockCheck(now, build time.Time, buildSource string, lastKnownGood time.Time) (*diagreport.StartClock, diagreport.Finding) {
 	c := &diagreport.StartClock{Now: now, Floor: build, Source: buildSource}
 	if lastKnownGood.After(build) {

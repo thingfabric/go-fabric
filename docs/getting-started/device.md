@@ -549,7 +549,7 @@ its configured attestation chain.
 The root's TimeSynchronization serves the node's UTC: UTCTime,
 Granularity and TimeSource. `node.TimeSynchronizationFeatures` adds the
 features after connectedhomeip (`TimeSynchronizationCluster.cpp` at
-`6170af84`; matter.js's server is the generated behaviour):
+`043d5633`; matter.js's server is the generated behaviour):
 
 | Feature | Attributes and commands | What the host supplies |
 | --- | --- | --- |

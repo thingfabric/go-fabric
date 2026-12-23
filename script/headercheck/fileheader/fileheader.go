@@ -58,6 +58,7 @@ const (
 	ZigbeeConverters
 	CIERGBConverter
 	AioESPHomeAPI
+	Zeroconf
 	// SourceCount is the number of sources.
 	SourceCount
 )
@@ -77,6 +78,7 @@ var projects = [SourceCount]struct {
 	ZigbeeConverters: {name: "zigbee-herdsman-converters", licence: "MIT", licenceFile: "licenses/LICENSE-zigbee-herdsman-converters.txt"},
 	CIERGBConverter:  {name: "cie-rgb-converter", licence: "MIT", licenceFile: "licenses/LICENSE-cie-rgb-converter.txt"},
 	AioESPHomeAPI:    {name: "aioesphomeapi", licence: "MIT", licenceFile: "ble/esphome/licenses/LICENSE-aioesphomeapi.txt"},
+	Zeroconf:         {name: "grandcat/zeroconf", licence: "MIT", licenceFile: "licenses/LICENSE-grandcat-zeroconf.txt"},
 }
 
 // String is the project's name.

@@ -166,10 +166,9 @@ the peer stated — is refused with `camera.ErrPayloadTooLarge` and not sent
 camera host needs `cluster/camera` alone). connectedhomeip's session setup takes TCP for a
 session asked for with `TransportPayloadCapability::kLargePayload` when the
 peer advertises a TCP server (`src/transport/SessionManager.h:72-74`,
-`src/app/OperationalSessionSetup.cpp:324-329` at `6170af84`), and its
+`EstablishConnection` `src/app/OperationalSessionSetup.cpp:324-329` at `043d5633`), and its
 camera app asks for such a session for these signals
-(`examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:860-861`,
-`:887-888`, `:914-915`, `:941-942`). A
+(`EstablishCaseSession`, `examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:1040-1042`). A
 controller that reached the camera over TCP leaves the session the signals
 need.
 

@@ -47,7 +47,7 @@ touch no network, so a UI can show the plan before anything is written.
   pairs of every link from that source onto the node. A further entry of
   the same shape is added only when `TargetsPerAccessControlEntry` is
   reached. connectedhomeip's `ContentAppPlatform::ManageClientAccess` (at
-  `6170af84`) writes one CASE entry per subject in the same way, so that a subject can be
+  `043d5633`) writes one CASE entry per subject in the same way, so that a subject can be
   removed without touching the others.
 - **Every other entry round-trips untouched** — the administrator's entry,
   entries of other subjects or privileges, entries with several subjects, an
@@ -77,8 +77,8 @@ touch no network, so a UI can show the plan before anything is written.
   (`binding/resolve.go`). The plan writes no ACL for it and needs none in the
   state; `Evaluate` reports it `Local`. A source that sends a self-binding
   over CASE instead — connectedhomeip's `BindingManager` hands every unicast
-  entry to a CASE session (`src/app/clusters/bindings/BindingManager.cpp:165-171`
-  at `6170af84`) — is not granted by this operation. Whether such a node can
+  entry to a CASE session (`NotifyBoundClusterChanged`, `src/app/clusters/bindings/BindingManager.cpp:389-398`
+  at `043d5633`) — is not granted by this operation. Whether such a node can
   open CASE to itself is not verified.
 
 ## Limits
@@ -145,7 +145,7 @@ source's own node removes the binding only.
 matter.js has no controller operation that writes a Binding and its grant
 together; its Binding server leaves the grant to whoever wrote the binding.
 chip-tool has none either. connectedhomeip's one compound is
-`ContentAppPlatform::ManageClientAccess` (at `6170af84`), a device granting access to
+`ContentAppPlatform::ManageClientAccess` (at `043d5633`), a device granting access to
 itself: this operation follows its order and entry shape; merging into
 existing entries, the limits, the rollback, the removal and the evaluation
 are this module's own. The package is registered *Ahead of matter.js* in

@@ -124,7 +124,7 @@ func requireBridgeBinary(t *testing.T) string {
 // requireBridgeFlags asks the daemon what its command line is, rather than
 // asserting one. The reference daemon is a moving target — it is the
 // module's second consumer and changes whenever the public API does — so a
-// hard-coded argv here would fail as a mysterious startup error long after
+// hard-coded argv here would fail as a startup error long after
 // the change that caused it. `--help` is the daemon's own answer.
 //
 // Go's flag package writes its usage to stderr and exits non-zero for

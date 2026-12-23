@@ -61,7 +61,7 @@ and nothing in `packages/*/src` wires `thread-br-client` into any of them
 finds only the model, the types and the device type).
 `NetworkCommissioningServer.ts` carries no Thread branch either.
 
-**What chip has at the harness pin (`6170af84`).** The CSA reference serves
+**What chip had at the harness pin of that day, `6170af84`.** The CSA reference serves
 the cluster with logic, and `CLAUDE.md` makes chip the authority where
 matter.js models nothing.
 `ThreadBorderRouterManagementCluster.cpp`

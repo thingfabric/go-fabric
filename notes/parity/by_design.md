@@ -466,7 +466,7 @@ behaviour; SetTemperature is the host's. `cluster/thermo.TemperatureControlServe
 checks the request before it calls the host, following Matter Application
 Cluster Specification 1.6.1 §8.8 as connectedhomeip implements it
 (`src/app/clusters/temperature-control-server/TemperatureControlCluster.cpp`,
-harness pin 6170af84):
+harness pin 043d5633):
 
 - only the field of the server's own feature is read; the other one is
   ignored (`HandleSetTemperature` :174-217);
@@ -2426,7 +2426,7 @@ reassembly and keeps no index.
 matter.js `BooleanStateConfigurationServer` adds no logic to the generated
 behaviour (`cluster/boolcfg/boolcfg.go:4-19` quotes it). `cluster/boolcfg`
 therefore follows connectedhomeip's `BooleanStateConfigurationCluster`
-(harness pin 6170af84; each rule cites its line in the Go source): the
+(harness pin 043d5633; each rule cites its line in the Go source): the
 SupportedSensitivityLevels clamp, the DefaultSensitivityLevel and
 CurrentSensitivityLevel caps, SuppressAlarm refused without the
 VisualAlarm or AudibleAlarm feature, a `Delegate` refusal answered as
@@ -4800,9 +4800,9 @@ signers from `on.dcl.csa-iot.org`, `SOURCE` manifest, refreshed only by
 beneath the online `dcl.CertificateStore` (`attestation.Trust`, `Layered`;
 `TrustMode` Development / Production / None), because consuming it into
 `controller/dcl` would import `attestation` from both sides. The CD-signer
-set is named by key id after chip's
-`src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:146-256`
-(harness pin `6170af84`; the five ids equal the ledger's child listing of
+set is named by key id after chip's `gCdSigningKey002Kid` and its siblings
+(`src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:146-256`,
+harness pin `043d5633`; the five ids equal the ledger's child listing of
 the CSA root, checked 2026-10-17). Revocation is never answered from the
 snapshot (`TestSnapshotIsNoRevocationSource`; Matter PKI CP §1.4.5,
 §4.9.6). The terms are in `notes/reference/dcl-data-terms-2026-10-17.md`.
@@ -4843,7 +4843,7 @@ matter.js's `NetworkCommissioningServer.ts` is an 18-line generated stub at
 `LastNetworkingStatus`, `LastNetworkID`, `LastConnectErrorValue`) are taken
 from chip's
 `src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp`
-(harness pin `6170af84`), as the parity contract allows where matter.js has
+(harness pin `043d5633`), as the parity contract allows where matter.js has
 no behaviour. `core.WiFiNetworkCommissioning` sits behind
 `contract.WiFiDriver` and the public `node.Network.WiFi.Driver`, no
 longer a test seam (the heading keeps its words for the links to it);
@@ -4853,11 +4853,11 @@ composition the harness certifies do not move. The committed networks — SSID
 and credentials — are kept in the node's `store.Settings`
 (`WiFiNetworkCommissioningConfig.Store`), as the Linux driver keeps its
 network in the KVS (`NetworkCommissioningWiFiDriver.cpp`
-`CommitConfiguration` :135-167, `Init` :77-128), and `Start` rejoins the
+`CommitConfiguration` :135-168, `Init` :77-128), and `Start` rejoins the
 first one when the node starts, recording the result as chip's
 `OnNetworkingStatusChange` does when the link returns
 (`NetworkCommissioningCluster.cpp:283-307`); a network is connected while the
-link is on it (`WiFiNetworkIterator::Next`, driver :275-310): after a
+link is on it (`WiFiNetworkIterator::Next`, driver :288-323): after a
 failsafe revert the committed network reads connected once the link is back
 on it, which the rejoin brings about (`BD-chip-WiFiRejoinBackoff`), and after
 a failed join none does. The revert and the rejoin are reported to
@@ -6315,7 +6315,7 @@ deleted fabric's entries from every such attribute of every behaviour
 matter.js's `WiFiNetworkManagementServer` is the empty subclass
 (`packages/node/src/behaviors/wi-fi-network-management/WiFiNetworkManagementServer.ts:14`
 at `862ad75f`), so `cluster/netinfra/wifimgmt.go` follows connectedhomeip's
-`WiFiNetworkManagementCluster.cpp` at the harness commit `6170af84`: the credentials are
+`WiFiNetworkManagementCluster.cpp` at the harness commit `043d5633`: the credentials are
 host state set through `SetNetworkCredentials` / `ClearNetworkCredentials` with chip's
 SSID and WPA-personal checks (`:44-56`, `:62-103` — a passphrase of 8 to 63 bytes or a
 64-hex-digit PSK); a new passphrase advances `PassphraseSurrogate`;
@@ -7756,7 +7756,7 @@ The peripheral never writes `Adapter1.Powered` and keeps its registrations acros
 ### BD-Matter-GeneratedServerSuffices — clusters whose generated server is complete: no source carries behaviour beyond the model
 
 Read on 2026-10-27 (connectedhomeip at the harness
-commit `6170af84`, matter.js at `862ad75f`): for every cluster this module
+commit of that day, `6170af84`, matter.js at `862ad75f`): for every cluster this module
 serves, chip's server was checked for command handlers and validation
 beyond the data model. Every cluster where chip carries such rules already
 has a hand-written server here (`cluster/core`, `energy`, `media`,

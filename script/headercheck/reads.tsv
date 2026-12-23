@@ -1480,7 +1480,7 @@ diagreport/startup.go	4b5ea90a5bf4	own	-	-	whole	-
 diagreport/troubleshooting_doc_test.go	23663c1a664f	own	-	-	whole	-
 doc.go	9a75a7275fb5	own	-	-	whole	-
 eligibility/compat.go	ad16d859b334	own	-	-	whole	-
-eligibility/compat_internal_test.go	d6570ba7addc	own	-	-	whole	-
+eligibility/compat_internal_test.go	8e3bc8052198	own	-	-	whole	-
 eligibility/eligibility.go	983bc35189d7	own	-	-	whole	-
 eligibility/eligibility_test.go	ed2cbb56fdfb	own	-	-	whole	-
 eligibility/vendor_name.go	657f228e5675	own	-	-	whole	-

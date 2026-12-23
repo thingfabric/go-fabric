@@ -9,7 +9,7 @@
     catalogue of *intentional* divergences). Nothing here is a deliberate
     divergence — every item is a fix, and closing one removes it from this list.
 
-**Method.** Code-against-code review of `**` (this module) against the
+**Method.** Code-against-code review of this module against the
 matter.js HEAD checkout at `../matter.js` (Go file:line vs matter.js file:line).
 Comments and prior parity docs were deliberately ignored; only running code was
 trusted. Scenario scoped to this deployment: a pure Matter **bridge**

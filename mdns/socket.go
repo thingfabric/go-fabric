@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from grandcat/zeroconf, Copyright 2016 Stefan Smarzly, Copyright 2014 Oleksandr Lobunets, MIT.
 
 package mdns
 
@@ -29,6 +29,12 @@ import (
 // :751) at effbe2151). The wildcard multicast bind coexists with the OS
 // responder (avahi, mDNSResponder) and with the
 // module's own querier (query_conn.go).
+//
+// The bind to the wildcard multicast address, the join of the group on each
+// interface (bindMcast4, bindMcast6) and listMulticastInterfaces are taken
+// from grandcat/zeroconf connection.go at e4f60f8 (joinUdp4Multicast,
+// joinUdp6Multicast, listMulticastInterfaces; MIT,
+// licenses/LICENSE-grandcat-zeroconf.txt).
 
 var (
 	mdnsGroup4 = &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}

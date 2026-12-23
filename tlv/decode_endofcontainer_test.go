@@ -16,7 +16,7 @@ import (
 // is a malformed stream (no conformant encoder emits it -- see
 // [Encoder.EndContainer]), so [Decoder.Next] rejects it instead of
 // silently treating it as an anonymous close and leaving the tag bytes
-// unconsumed. Mirrors chip TLVReader.cpp:852-856 VerifyElement
+// unconsumed. Mirrors chip TLVReader.cpp:844-849 VerifyElement
 // (CHIP_ERROR_INVALID_TLV_TAG when mElemTag != AnonymousTag() for
 // EndOfContainer).
 func TestNext_EndOfContainerConsumesTagBytesBeforeClassifying(t *testing.T) {

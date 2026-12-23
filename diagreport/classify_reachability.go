@@ -13,8 +13,8 @@ import (
 // reachable has no diagnosis unless its record explains an incident the
 // peer recovered from (a restart, a moved address, a lost session); a
 // verdict that rests on a correlation is [Diagnosis].Likely, and where
-// the signal cannot tell causes apart the evidence says so — the five
-// ambiguities of §3.2 are written into it, never guessed away.
+// the signal cannot tell causes apart the evidence says so — the
+// ambiguities listed below are written into it, never guessed away.
 type reachabilityClassifier struct{}
 
 func (reachabilityClassifier) Kind() Kind { return KindReachability }
@@ -141,7 +141,7 @@ const (
 	ProbeQueries       = "dns-sd-queries"
 )
 
-// classifyNodeReach is the device side's verdict on one fabric (§3.1).
+// classifyNodeReach is the device side's verdict on one fabric.
 func classifyNodeReach(r *Report, b *Reachability, note func(string, ...any), likely *bool) Code {
 	es := events(b.Events)
 	fab := b.FabricIndex
@@ -385,7 +385,7 @@ func nodeSilence(b *Reachability, es events, fab uint8, end *ReachEvent, since t
 	return CodeControllerSilent
 }
 
-// classifyControllerReach is the controller's verdict on one node (§3.2).
+// classifyControllerReach is the controller's verdict on one node.
 func classifyControllerReach(r *Report, b *Reachability, note func(string, ...any)) Code {
 	es := events(b.Events)
 	if b.Reachable {

@@ -14,7 +14,7 @@ Three servers serve the endpoint, all over one border router:
 
 | Cluster | Server | Rules from |
 | --- | --- | --- |
-| ThreadBorderRouterManagement (`0x0452`) | `threadbr.ManagementServer` | connectedhomeip `ThreadBorderRouterManagementCluster.cpp` at `6170af84` |
+| ThreadBorderRouterManagement (`0x0452`) | `threadbr.ManagementServer` | connectedhomeip `ThreadBorderRouterManagementCluster.cpp` at `043d5633` |
 | ThreadNetworkDiagnostics (`0x0035`) | `threadbr.DiagnosticsServer` | connectedhomeip `DirectThreadNetworkDiagnosticsProvider.cpp` |
 | NetworkCommissioning, Thread feature (`0x0031`) | `core.ThreadNetworkCommissioning` | connectedhomeip `GenericNetworkCommissioningThreadDriver.cpp` |
 
@@ -123,9 +123,9 @@ endpoint that also carries SecondaryNetworkInterface
 (`thread-border-router.ts:34-39`). The device kit composes one device type
 per endpoint, so the kit does not mount this server. Neither does the reference
 daemon: connectedhomeip's own border-router app at the harness commit
-`6170af84` composes endpoint 1 of ThreadNetworkDiagnostics and
+`043d5633` composes endpoint 1 of ThreadNetworkDiagnostics and
 ThreadBorderRouterManagement only, with NetworkCommissioning on endpoint 0 for
-the primary interface (`examples/thread-br-app/thread-br-common/thread-br-app.matter:1759-1979`).
+the primary interface (`examples/thread-br-app/thread-br-common/thread-br-app.matter:1786-2006`).
 `core.ThreadNetworkCommissioning` is for a host whose device is itself a Thread
 participant.
 

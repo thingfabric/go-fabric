@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13026,
+  "entry_points": 13028,
   "initializers": 429,
   "entry_packages": [
     ".",
@@ -33612,31 +33612,31 @@
     },
     {
       "package": "eligibility",
-      "identifier": "TestCompatFlagsTheAlexaBridgeKiller",
+      "identifier": "TestCompatFlagsALeakDetectorOnAlexa",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "eligibility/compat_internal_test.go",
-      "line": 38
+      "line": 36
     },
     {
       "package": "eligibility",
       "identifier": "TestCompatMessagesSayWhatIsReported",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "eligibility/compat_internal_test.go",
-      "line": 79
+      "line": 77
     },
     {
       "package": "eligibility",
       "identifier": "TestCompatWarnsNearTheAlexaEndpointCeiling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "eligibility/compat_internal_test.go",
-      "line": 63
+      "line": 61
     },
     {
       "package": "eligibility",
       "identifier": "TestCompatWarnsOnlyForCommissionedEcosystems",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "eligibility/compat_internal_test.go",
-      "line": 17
+      "line": 15
     },
     {
       "package": "eligibility",
@@ -33657,7 +33657,7 @@
       "identifier": "TestEcosystemForVendorFallsBackToUnknown",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "eligibility/compat_internal_test.go",
-      "line": 98
+      "line": 96
     },
     {
       "package": "eligibility",
