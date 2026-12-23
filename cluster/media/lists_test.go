@@ -355,6 +355,8 @@ func (b *basicTuner) SkipChannel(ctx context.Context, st *channeldef.State, req 
 	return b.inner.SkipChannel(ctx, st, req)
 }
 
+// channels are three of the channels connectedhomeip's example app has
+// (examples/chef/common/clusters/channel/ChannelManager.cpp:38-60).
 func channels() []channeldef.ChannelInfoStruct {
 	return []channeldef.ChannelInfoStruct{
 		{MajorNumber: 6, MinorNumber: 0, Name: spectest.Ptr("ABC")},

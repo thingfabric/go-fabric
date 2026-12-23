@@ -8,7 +8,7 @@
 // at port 8081, and Matter over Thread reaches this module as UDP over the
 // border router's IPv6 routes.
 //
-// [Client] is a port of matter.js
+// [Client] has the behaviour of matter.js
 // packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at effbe2151:
 // the read-only endpoints under /node and /diagnostics, the key-casing
 // detection of OtbrRestCapability.ts (pascal on older builds, camel after

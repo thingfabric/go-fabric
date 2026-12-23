@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 12873,
+  "entry_points": 12863,
   "initializers": 427,
   "entry_packages": [
     ".",
@@ -344,9 +344,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30030,
-    "reachable": 22839,
-    "whitelisted": 7175,
+    "total_exported": 30021,
+    "reachable": 22834,
+    "whitelisted": 7171,
     "unreachable": 16
   },
   "by_package": [
@@ -444,7 +444,7 @@
       "package": "cluster/core",
       "identifier": "OperationalCredentials.RolledBackUpdates",
       "file": "cluster/core/operational_credentials.go",
-      "line": 734,
+      "line": 730,
       "kind": "method"
     },
     {
@@ -472,21 +472,21 @@
       "package": "controller/client",
       "identifier": "ICDClient.OnAvailableChanged",
       "file": "controller/client/icd.go",
-      "line": 429,
+      "line": 431,
       "kind": "method"
     },
     {
       "package": "icd",
       "identifier": "ModeState.IsActive",
       "file": "icd/mode.go",
-      "line": 94,
+      "line": 96,
       "kind": "method"
     },
     {
       "package": "icd",
       "identifier": "PeerTable.NotePeerActive",
       "file": "icd/peer_table.go",
-      "line": 244,
+      "line": 246,
       "kind": "method"
     },
     {
@@ -1309,13 +1309,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/report_state_ends_test.go",
       "line": 203
-    },
-    {
-      "package": "bridge",
-      "identifier": "TestAnEventOfAGoneFabricReachesNobody",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "bridge/event_gone_fabric_test.go",
-      "line": 17
     },
     {
       "package": "bridge",
@@ -13040,14 +13033,14 @@
       "identifier": "ProfilesConfig",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "client/peer/network.go",
-      "line": 63
+      "line": 65
     },
     {
       "package": "client/peer",
       "identifier": "Templates",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "client/peer/network.go",
-      "line": 59
+      "line": 61
     },
     {
       "package": "client/peer",
@@ -14671,7 +14664,7 @@
       "identifier": "TestAccessControlConcurrentWritesTellInStoreOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 200
+      "line": 219
     },
     {
       "package": "cluster/core",
@@ -14783,7 +14776,7 @@
       "identifier": "TestAccessControlHookMayUseTheContextItWasHanded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 148
+      "line": 167
     },
     {
       "package": "cluster/core",
@@ -14895,49 +14888,42 @@
       "identifier": "TestCommissionerControlApproved",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 190
+      "line": 189
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlCASEOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 137
+      "line": 136
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 343
+      "line": 342
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlCloseBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 367
+      "line": 366
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 272
-    },
-    {
-      "package": "cluster/core",
-      "identifier": "TestCommissionerControlDropsTheRequestOfAGoneFabric",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/core/commissioner_control_test.go",
-      "line": 470
+      "line": 271
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlExpired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 317
+      "line": 316
     },
     {
       "package": "cluster/core",
@@ -14951,7 +14937,7 @@
       "identifier": "TestCommissionerControlPasscodeIsDrawn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 418
+      "line": 417
     },
     {
       "package": "cluster/core",
@@ -14965,21 +14951,21 @@
       "identifier": "TestCommissionerControlRandFailure",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 401
+      "line": 400
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissionerControlTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 301
+      "line": 300
     },
     {
       "package": "cluster/core",
       "identifier": "TestCommissioningApprovalRequestMatches",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/commissioner_control_test.go",
-      "line": 442
+      "line": 441
     },
     {
       "package": "cluster/core",
@@ -15018,17 +15004,17 @@
     },
     {
       "package": "cluster/core",
-      "identifier": "TestDropOfAFabricWaitsForNoHook",
+      "identifier": "TestDropOfAFabricWaitsForItsEvents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 130
+      "line": 131
     },
     {
       "package": "cluster/core",
       "identifier": "TestDropOfAFabricWhoseExtensionWasEmptied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 276
+      "line": 295
     },
     {
       "package": "cluster/core",
@@ -16470,7 +16456,7 @@
       "identifier": "TestSameACLGrant",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/access_control_events_order_internal_test.go",
-      "line": 239
+      "line": 258
     },
     {
       "package": "cluster/core",
@@ -30638,7 +30624,7 @@
       "identifier": "TestManagerForgetsNodesThatLeft",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 128
+      "line": 127
     },
     {
       "package": "controller/internal/updates",
@@ -30687,14 +30673,14 @@
       "identifier": "TestManagerNodeDeleted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 261
+      "line": 260
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestManagerNodeDeletedDisarmsWithoutAQueuedUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 302
+      "line": 301
     },
     {
       "package": "controller/internal/updates",
@@ -30820,7 +30806,7 @@
       "identifier": "TestManagerSettersReadUnderTheLock",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 166
+      "line": 165
     },
     {
       "package": "controller/internal/updates",
@@ -30967,7 +30953,7 @@
       "identifier": "TestQueryUpdatesReturnsTheProductFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_lifecycle_test.go",
-      "line": 229
+      "line": 228
     },
     {
       "package": "controller/internal/updates",
@@ -37960,21 +37946,7 @@
       "identifier": "TestEventLogDropFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/eventlog_drop_fabric_test.go",
-      "line": 16
-    },
-    {
-      "package": "im",
-      "identifier": "TestEventLogDropFabricAgainstAppenders",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "im/eventlog_drop_fabric_test.go",
-      "line": 85
-    },
-    {
-      "package": "im",
-      "identifier": "TestEventLogRefusesTheEventsOfAGoneFabric",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "im/eventlog_drop_fabric_test.go",
-      "line": 51
+      "line": 15
     },
     {
       "package": "im",
@@ -47487,7 +47459,7 @@
       "identifier": "Eraser",
       "reason": "the method set store.Port embeds; node and controller call Erase through Port, so no call edge names the interface itself",
       "file": "store/port.go",
-      "line": 358
+      "line": 353
     },
     {
       "package": "store",

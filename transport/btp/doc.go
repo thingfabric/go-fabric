@@ -10,7 +10,7 @@
 // radio: the GATT characteristics a session writes to and is fed from
 // are callbacks (ADR 0024, decision 2).
 //
-// A port of matter.js at 0ceb202d: packages/protocol/src/ble/BleConsts.ts
+// Its behaviour is that of matter.js at 0ceb202d: packages/protocol/src/ble/BleConsts.ts
 // (the constants), packages/protocol/src/codec/BtpCodec.ts (the codec and
 // the BLE advertisement's service data) and
 // packages/protocol/src/ble/BtpSessionHandler.ts (the session, both

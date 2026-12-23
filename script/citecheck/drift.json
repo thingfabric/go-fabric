@@ -294,7 +294,7 @@
   },
   {
     "file": "client/interaction/report.go",
-    "line": 87,
+    "line": 89,
     "citation": "ClientSubscriptionHandler.ts:89",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts",
     "identifier": "reportStarted",
@@ -358,7 +358,7 @@
   },
   {
     "file": "client/interaction/write_chunk.go",
-    "line": 153,
+    "line": 155,
     "citation": "InteractionMessenger.ts:1471-1507",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#chunkWriteRequest",
@@ -444,7 +444,7 @@
   },
   {
     "file": "cluster/core/groupcast.go",
-    "line": 546,
+    "line": 547,
     "citation": "GroupcastServer.ts:313-328",
     "resolved": "packages/node/src/behaviors/groupcast/GroupcastServer.ts",
     "at": "effbe2151",
@@ -668,7 +668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 200,
+    "line": 202,
     "citation": "ThermostatServer.ts:1904-1916",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "effbe2151",
@@ -785,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 816,
+    "line": 818,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "effbe2151",
@@ -815,7 +815,7 @@
   },
   {
     "file": "controller/dcl/certstore.go",
-    "line": 944,
+    "line": 946,
     "citation": "DclCertificateService.ts:1144-1147",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "at": "effbe2151",
@@ -825,7 +825,7 @@
   },
   {
     "file": "controller/dcl/crl.go",
-    "line": 70,
+    "line": 72,
     "citation": "DclCertificateService.ts:249-253",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",

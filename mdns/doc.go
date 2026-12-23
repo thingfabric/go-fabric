@@ -27,10 +27,10 @@
 //     module's own mDNS responder, which announces each service's full
 //     record set (the service-type enumeration, service and subtype PTRs,
 //     SRV, TXT, A/AAAA — every record 120 s, as matter.js) and answers
-//     for it on UDP/5353, modelled on matter.js's MdnsServer. [NewNoop]
+//     for it on UDP/5353, as matter.js's MdnsServer does. [NewNoop]
 //     is a stub for tests.
 //
-// The package ports parts of matter.js
+// The behaviour is that of matter.js
 // packages/protocol/src/mdns/InterfaceResponder.ts and MdnsServer.ts.
 //
 // The implementation does *not* aim to be a general-purpose mDNS

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to packages/node/src/behaviors/thermostat/ThermostatServer.ts (matter.js) — the order of its steps is the behaviour, held by TestParityMatterJS_Thermostat_ReconcileSequences.
+
 package thermo
 
 import (

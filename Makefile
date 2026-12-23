@@ -403,6 +403,10 @@ compared: no-untracked-go ## take the final rows of a table of reads (FROM) into
 	@test -n "$(FROM)" || { echo "compared: set FROM"; exit 2; }
 	$(GO) run ./script/headercheck -compared "$(FROM)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
 
+.PHONY: structure-list
+structure-list: ## list the files that declare the structure of a source file, as TSV: source, project, reason, code lines, the source's commits in the six months before its pin (REASON='pin lifts' keeps one reason)
+	@$(GO) run ./script/headercheck -structures -reason "$(REASON)" -matterjs $(MATTERJS_DIR) -server $(MATTERJS_SERVER_DIR) -chip $(CHIP_ROOT)
+
 .PHONY: ledger
 ledger: ## print the open cells of the provenance ledger and its totals (script/headercheck)
 	$(GO) run ./script/headercheck -ledger

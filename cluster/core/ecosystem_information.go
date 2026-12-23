@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 )
 
-// Parts of this file are ported from connectedhomeip:
+// Parts of this file have the behaviour of connectedhomeip:
 //   - src/app/clusters/ecosystem-information-server/ecosystem-information-server.cpp: the checks of a device entry.
 
 // The bounds connectedhomeip holds an EcosystemInformation entry to

@@ -9,8 +9,8 @@ package main
 // the state and the rules; the host's media stack moves the camera, plays
 // the chime and carries the WebRTC session. The method sets of
 // the ports of CameraAvSettingsUserLevelManagement, CameraAvStreamManagement,
-// PushAvStreamTransport and WebRtcTransportProvider are ported from
-// connectedhomeip; each port's doc names the file.
+// PushAvStreamTransport and WebRtcTransportProvider are those of
+// connectedhomeip's delegates; each port's doc names the file.
 var cameraPorts = map[string]portSet{
 	"WebRtcTransportRequestor": {
 		ports: []portDecl{{

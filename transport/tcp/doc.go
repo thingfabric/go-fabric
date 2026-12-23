@@ -3,7 +3,7 @@
 
 // Package tcp implements the Matter TCP transport: the length-framed
 // stream Matter uses for large payloads (Matter Core Specification
-// §4.15). A port of matter.js
+// §4.15). Its behaviour is that of matter.js
 // packages/protocol/src/transport/tcp/TcpChannel.ts (the per-connection
 // framing) and TcpTransport.ts (the listener, the dialer and the
 // connection registry).

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package lock contains the DoorLock cluster server (0x0101): a port of
-// matter.js DoorLockBaseServer (packages/node/src/behaviors/
+// Structure: parallel to packages/node/src/behaviors/door-lock/DoorLockServer.ts (matter.js) — pin lifts are followed function by function.
+
+// Package lock contains the DoorLock cluster server (0x0101), with the
+// behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
 // effbe2151).
 //
