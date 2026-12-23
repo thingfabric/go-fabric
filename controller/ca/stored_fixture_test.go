@@ -19,13 +19,13 @@ import (
 
 // storedFixture is a CA record as [ca.SettingStore] wrote it, in
 // testdata/stored: the records of go-fabric 0.45, with test keys made for them.
-func storedFixture(t *testing.T, name string) (*mapSettings, string) {
+func storedFixture(t *testing.T, name string) (settings *mapSettings, text string) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "stored", name+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := strings.TrimSpace(string(b))
+	text = strings.TrimSpace(string(b))
 	return &mapSettings{m: map[string]string{ca.DefaultSettingKey.Name(): text}}, text
 }
 

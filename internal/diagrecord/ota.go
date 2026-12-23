@@ -503,6 +503,7 @@ func (b *OTABook) Status(k OTAKey, status core.OTAUpdateStatus, version uint32) 
 		ev.Kind, ev.Text, ended = diagreport.OTAEventDone, "", true
 	case core.OTAUpdateCancelled:
 		ev.Kind, ev.Text, ended = diagreport.OTAEventCancelled, "", true
+	default: // under way
 	}
 	b.mu.Lock()
 	b.peerLocked(k, at).events.Add(ev)

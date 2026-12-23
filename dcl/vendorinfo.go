@@ -233,6 +233,8 @@ func (s *VendorInfoService) run(t clock.Ticker) {
 	}
 }
 
+func (s *VendorInfoService) isClosed() bool { return s.life.Err() != nil }
+
 // Offline reports whether the service never asks the ledger (DclVendorInfoService.ts:214-216).
 func (s *VendorInfoService) Offline() bool { return s.opts.Offline }
 
@@ -264,7 +266,7 @@ func (s *VendorInfoService) Vendors() []VendorInfo {
 // instead of a second, and its outcome is this call's; a failure is logged
 // and returned, the vendors known stay. Each refresh is reported to the observers ([Observe]).
 func (s *VendorInfoService) Update(ctx context.Context) error {
-	if s.life.Err() != nil || s.opts.Offline {
+	if s.isClosed() || s.opts.Offline {
 		return nil
 	}
 	s.fetchMu.Lock()
@@ -322,7 +324,7 @@ func (s *VendorInfoService) fetchVendors(ctx context.Context) (int, error) {
 // offline service and for a product the ledger does not have (NOT_FOUND);
 // another error of the ledger is returned.
 func (s *VendorInfoService) ProductInfoFor(ctx context.Context, vid datatype.VendorID, pid uint16) (ProductInfo, bool, error) {
-	if s.life.Err() != nil || s.opts.Offline {
+	if s.isClosed() || s.opts.Offline {
 		return ProductInfo{}, false, nil
 	}
 	m, err := s.client.Model(ctx, vid, pid)
