@@ -39,7 +39,7 @@ func TestSession_SendQueueIsBounded(t *testing.T) {
 		}
 	}
 	f.s.mu.Lock()
-	queued, active := len(f.s.queue), f.s.active
+	queued, active := len(f.s.queue), f.s.state == sessionOpen
 	f.s.mu.Unlock()
 	if !active {
 		t.Fatal("the session closed")

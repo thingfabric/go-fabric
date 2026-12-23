@@ -77,7 +77,12 @@ type Fabrics interface {
 	// [FabricCommitted], or [FabricPendingAdd] for an AddNOC that
 	// CommissioningComplete has not committed; [FabricPendingUpdate] or an
 	// unknown state is refused and nothing is inserted.
-	AddFabric(ctx context.Context, rec FabricRecord) (datatype.FabricIndex, error)
+	//
+	// held are indexes the allocation skips as if they were taken, though no
+	// row has them: the caller still runs what the removal of their fabric
+	// entails. With every index taken or held it is [ErrFabricExhausted]. An
+	// index rec carries is taken as given.
+	AddFabric(ctx context.Context, rec FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error)
 	// GetFabric returns [ErrFabricNotFound] for an index the table does
 	// not hold.
 	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (FabricRecord, error)

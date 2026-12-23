@@ -9,10 +9,10 @@
 // The cluster's identity is its generated definition
 // (cluster/spec/servicearea, ADR 0013): ids, revision, the structs and
 // their codecs, the enums, the feature-dependent attribute list, the
-// privileges and the write answers. The rules are a port of matter.js
+// privileges and the write answers. The rules are those of matter.js
 // packages/node/src/behaviors/service-area/ServiceAreaServer.ts
-// (ServiceAreaBaseServer) onto a hand-written server, the way
-// cluster/opstate ports OperationalStateServer: the server holds the
+// (ServiceAreaBaseServer) in a hand-written server, the way
+// cluster/opstate has OperationalStateServer's: the server holds the
 // state, and every setter enforces what that server's reactors enforce —
 //
 //   - SupportedMaps: MapID and Name unique (#assertSupportedMaps, ServiceAreaServer.ts:75-92);

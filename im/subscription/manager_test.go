@@ -1189,7 +1189,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	// Fire a Critical event at t0: in the log first, as the bridge does.
 	log := im.NewEventLog()
 	m.SetEventSource(log)
-	num := log.AppendRecord(im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
+	num := appended(log, im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
 	m.OnEventFired(subscription.EventFiring{
 		Path:     eventPath,
 		Number:   num,

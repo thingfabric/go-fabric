@@ -172,7 +172,11 @@ func (b *Bridge) attachGeneralCommissioning(servers []contract.GeneralCommission
 // never reported and what the fabric index owes is not settled before the
 // new fabric uses it. With either cluster absent there is nothing to
 // connect, and the result is nil.
-func rootAdminEntryLink(servers []contract.ClusterServer) (connect func() (stop func()), err error) {
+//
+// The event log admits the entry's fabric before it is reported: the report
+// is the new fabric's first event, and an earlier fabric may have left the
+// index ([im.EventLog.AdmitFabric]).
+func rootAdminEntryLink(servers []contract.ClusterServer, log *im.EventLog) (connect func() (stop func()), err error) {
 	var source contract.ClusterServer
 	var reporter contract.ClusterServer
 	for _, s := range servers {
@@ -194,7 +198,12 @@ func rootAdminEntryLink(servers []contract.ClusterServer) (connect func() (stop 
 	if !ok {
 		return nil, fmt.Errorf("bridge: the root's AccessControl server %T lacks contract.AdminEntryReporter: the Administer entry AddNOC installs would never be reported", reporter)
 	}
-	return func() func() { return src.OnAdminEntryInstalled(rep.NotifyAdminEntryInstalled) }, nil
+	return func() func() {
+		return src.OnAdminEntryInstalled(func(entry contract.ACLEntry) {
+			log.AdmitFabric(entry.FabricIndex)
+			rep.NotifyAdminEntryInstalled(entry)
+		})
+	}, nil
 }
 
 // notifySessionsClosing sends a CloseSession on each of ids that is still

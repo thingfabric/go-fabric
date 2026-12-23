@@ -11,7 +11,7 @@
 // thingfabric.dev/go-fabric/ble/bluez (ADR 0024, decision 3), an
 // in-memory one is in ble/bletest.
 //
-// A port of matter.js at 0ceb202d: the scanner of
+// Its behaviour is that of matter.js at 0ceb202d: the scanner of
 // packages/protocol/src/common/BleScanner.ts (records, deduplication by
 // service data, aging, discoveries by identifier) over the advertisement
 // codec of packages/protocol/src/codec/BtpCodec.ts, and the central's

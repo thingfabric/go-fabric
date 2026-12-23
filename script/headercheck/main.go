@@ -19,8 +19,8 @@
 //     the port of a source's test file names the source;
 //   - carried.tsv lists the files with portions of a source that do not
 //     say so, each with its source file;
-//   - kept.tsv lists the files that keep the notice of a package comment that
-//     no longer states a port, until their code is read against the source.
+//   - kept.tsv lists the files that keep the notice of a comment that no
+//     longer states a port.
 //
 // What none of them decides fails: a sentence with a verb of taking over and a
 // source the file does not name, and a production file annotated line by line,
@@ -70,6 +70,10 @@
 // -ledger prints what is open: the state of every check of every tracked
 // file, computed offline from the tree and the records (ledger.go).
 //
+// -structures (`make structure-list`) lists the files that declare the
+// structure of a source file, with the reason and how much the source moves
+// (structures.go).
+//
 // -spectext (`make spectext-check`, `make spectext-report`) compares the
 // tracked text with that of the Matter specification, which is not in the
 // repository (spectext.go).
@@ -96,6 +100,8 @@ func main() {
 		dry     = flag.Bool("n", false, "print what would change, change nothing")
 		overlap = flag.Bool("overlap", false, "measure the comment text shared with the sources")
 		ledger  = flag.Bool("ledger", false, "print the open cells of the ledger and the totals; with -n every cell")
+		list    = flag.Bool("structures", false, "print the files that declare the structure of a source file, tab-separated")
+		reason  = flag.String("reason", "", "with -structures: only the declarations whose reason contains this text")
 		spec    = flag.Bool("spectext", false, "compare the tracked text with the specification's, whose text files $"+specEnv+" names")
 		from    = flag.String("compared", "", "write compared.tsv from the final rows of this table of reads")
 		at      = flag.String("upstream", "", "measure against this revision of every clone and report what the next lift brings; writes nothing")
@@ -116,6 +122,8 @@ func main() {
 		err = runUpstream(&out, *root, dirs, *at)
 	case *ledger:
 		err = runLedger(&out, *root, *dry)
+	case *list:
+		err = runStructures(&out, *root, dirs, *reason)
 	case *spec:
 		err = runSpecText(&out, *root, os.Getenv(specEnv), *update)
 	case *overlap:

@@ -4,7 +4,7 @@
 // Package ca is the controller's certificate authority: the root of trust
 // of a fabric the controller owns (its RCAC, optionally an ICAC), which
 // issues the controller's own NOC and the NOC of every node it
-// commissions. It is the port of matter.js
+// commissions. Its behaviour is that of matter.js
 // packages/protocol/src/certificate/CertificateAuthority.ts at 0ceb202d
 // (ADR 0020, stage 2), with the Matter TLV certificate encoder the
 // commissioner of bridge/bridgetest uses (ca.go there) grown into

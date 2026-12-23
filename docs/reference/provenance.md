@@ -23,13 +23,22 @@ its package comments describe the measurements in detail.
    A portion is about five statements, members or table rows in the source's
    order that neither a protocol nor a required behaviour fixes. In doubt it is
    a portion. A notice goes only when a read of the code against the source
-   found none; rewording comments or messages removes no notice.
+   found none; rewording comments or messages removes no notice. A comment that
+   said "port" where the file has the source's behaviour only names the
+   behaviour instead, and the notice stays by a row of `kept.tsv`.
 4. **A file with the structure of a source file declares it:**
    `// Structure: parallel to <path> (<project>) — <reason>.`, a comment of its
    own. The reason is one of these:
    - `pin lifts are followed function by function`
    - `the order of its steps is the behaviour, held by Test…`
    - `the protocol fixes its steps`
+
+   A file that follows a source and declares nothing fails, unless a row of
+   `reads.tsv` gives the reason: the domain divides the matter so, or only a
+   passage follows the source. `make structure-list` prints the declared files
+   as tab-separated columns: file, source, project, reason, lines of code, and
+   the commits of the source in the six months before its pin;
+   `REASON='pin lifts'` keeps the rows of one reason.
 5. **What a file says of its origin is true.** A statement of a port that no
    measurement and no read supports is as wrong as a missing one.
 6. **Another project is described, not judged.** A text states what it does,
@@ -92,9 +101,9 @@ All below `script/headercheck/`:
 | `spectext.tsv` | the runs of the specification's words, by file | `make spectext-report` |
 | `notices.tsv` | the copyright notices of the sources | `make header-report` |
 | `compared.tsv` | functions compared with a source's: a portion, the behaviour, or a protocol layout with its section | `make compared FROM=…` |
-| `reads.tsv` | the class a read found, by the hash of the code that was read | by hand |
+| `reads.tsv` | the class a read found, by the hash of the code that was read, and why a file that follows a source declares nothing | by hand |
 | `carried.tsv`, `chip.tsv` | the source files of a portion | by hand |
-| `kept.tsv` | files that keep the notice a package comment gave them, until their code is read against the source | by hand |
+| `kept.tsv` | files that keep the notice a comment gave them that names the behaviour now | by hand |
 | `decided.tsv` | what was read and is no portion, with the reason | by hand |
 | `exempt.tsv` | shared runs that stay, with the reason: a name, a quotation with its source, a text a peer reads | by hand |
 | `unchecked.tsv` | files a check leaves out, with class and reason | by hand |
@@ -133,6 +142,6 @@ The weekly job
 - **Works not on the list** are not compared, and one that is used and named
   nowhere leaves no trace for the check.
 - **Judging words** are a list; a judgement in other words passes.
-- **Shell scripts.** Their functions are not measured.
+- **Shell scripts.** Their functions are not measured; each has a read.
 - **History.** The rules hold for the tree at a commit, not for earlier commits,
   tags, module versions or published builds.

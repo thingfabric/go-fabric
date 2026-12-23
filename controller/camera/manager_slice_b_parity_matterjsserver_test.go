@@ -366,7 +366,7 @@ func sliceBClaimed(m *manager) int {
 	defer m.sessions.mu.Unlock()
 	n := 0
 	for _, r := range m.sessions.starts {
-		if r.claimed != unclaimed {
+		if r.refusal != trackAccepted {
 			n++
 		}
 	}

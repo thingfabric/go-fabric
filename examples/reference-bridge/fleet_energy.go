@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from connectedhomeip, Copyright 2024 Project CHIP Authors, Apache-2.0.
 
+// Structure: parallel to examples/water-heater-app/water-heater-common/src/WaterHeaterDelegateImpl.cpp (connectedhomeip) — pin lifts are followed function by function.
+
 package main
 
 import (

@@ -14,7 +14,6 @@ client/interaction/provider.go	matter.js	packages/protocol/src/peer/PeerExchange
 client/interaction/provider.go	matter.js	packages/protocol/src/protocol/ExchangeProvider.ts	names
 client/interaction/report.go	matter.js	packages/protocol/src/action/client/InputChunk.ts	names
 client/interaction/subscriptions.go	matter.js	packages/protocol/src/action/client/subscription/ClientSubscriptions.ts	names
-client/interaction/sustained.go	matter.js	packages/protocol/src/action/client/subscription/SustainedSubscription.ts	names
 client/interaction/sustained_icd_parity_matterjs_test.go	matter.js	packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts	bodies
 client/peer/peer.go	matter.js	packages/protocol/src/peer/Peer.ts	names
 client/peer/reboot_armer_parity_matterjs_test.go	matter.js	packages/protocol/test/peer/RebootResubscribeArmerTest.ts	bodies
@@ -47,7 +46,6 @@ cluster/spec/colorcontrol/colorconversion.go	matter.js	packages/node/src/behavio
 cluster/spec/colorcontrol/colorconversion_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/color-control/ColorConversionUtilsTest.ts	bodies
 cluster/spec/redact.go	matter.js	packages/model/src/logic/SecretRedaction.ts	names
 cluster/specserver/conformance_parity_matterjs_test.go	matter.js	packages/node/test/behavior/state/validation/conformanceTest.ts	bodies
-cluster/switch/server.go	matter.js	packages/node/src/behaviors/switch/SwitchServer.ts	names
 cluster/switch/switch_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/switch/SwitchServerTest.ts	bodies
 cluster/thermo/events_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/ThermostatEventsTest.ts	bodies
 cluster/thermo/schedules_atomic_write_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts	bodies
@@ -63,7 +61,6 @@ controller/camera/manager_slice_a_parity_matterjsserver_test.go	matterjs-server	
 controller/camera/manager_slice_b_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
 controller/camera/manager_slice_c_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
 controller/camera/manager_slice_d_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/CameraStreamManagerTest.ts	bodies
-controller/camera/manager_video.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	names, bodies
 controller/camera/policy_sdp.go	matterjs-server	packages/ws-controller/src/camera/sdpConstraints.ts	names, bodies
 controller/camera/policy_sdp_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/SdpConstraintsTest.ts	bodies
 controller/camera/policy_snapshot.go	matterjs-server	packages/ws-controller/src/camera/snapshotPolicy.ts	names, bodies

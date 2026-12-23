@@ -45,9 +45,9 @@ func (s *stallingStore) stall(kind string) {
 	}
 }
 
-func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
+func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord, held ...datatype.FabricIndex) (datatype.FabricIndex, error) {
 	s.stall("AddFabric")
-	return s.restartStore.AddFabric(ctx, rec)
+	return s.restartStore.AddFabric(ctx, rec, held...)
 }
 
 func (s *stallingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {

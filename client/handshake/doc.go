@@ -7,8 +7,8 @@
 // the client of the certificate-authenticated handshake a controller
 // opens to a node on its fabric, with session resumption. Both run on
 // the unsecured session of a client/exchange Manager and return the
-// secure session they established, registered with that manager. They
-// are the ports of matter.js packages/protocol/src/session/pase/PaseClient.ts
+// secure session they established, registered with that manager. Their
+// behaviour is that of matter.js packages/protocol/src/session/pase/PaseClient.ts
 // and session/case/CaseClient.ts (ADR 0020, stage 1); the cryptography
 // is secure/spake2's Prover and secure/sigma's Initiator.
 package handshake

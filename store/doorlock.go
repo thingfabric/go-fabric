@@ -12,7 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Parts of this file are ported from matter.js:
+// Parts of this file have the behaviour of matter.js:
 //   - packages/node/src/behaviors/door-lock/LockAuth.ts: the credential and user records;
 //   - packages/node/src/behaviors/door-lock/LockSchedule.ts: the schedule records.
 

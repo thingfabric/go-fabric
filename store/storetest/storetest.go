@@ -61,6 +61,7 @@ var cases = []testCase{
 	{"fabrics/counter-does-not-reuse", fabricsCounterDoesNotReuse},
 	{"fabrics/explicit-index", fabricsExplicitIndex},
 	{"fabrics/exhausted-and-wrap", fabricsExhaustedAndWrap},
+	{"fabrics/held-index", fabricsHeldIndex},
 	{"fabrics/duplicate-root-and-id", fabricsDuplicate},
 	{"fabrics/pending-add", fabricsPendingAdd},
 	{"fabrics/vid-verification", fabricsVIDVerification},
@@ -349,6 +350,32 @@ func fabricsExplicitIndex(ctx context.Context, t *testing.T, p store.Port) {
 	// An explicit index does not move the counter.
 	if idx := addFabric(ctx, t, p, 3); idx != 1 {
 		t.Fatalf("auto index after an explicit 9 = %d, want 1", idx)
+	}
+}
+
+// fabricsHeldIndex: the allocation passes over a held index as over a taken
+// one, whatever the counter says; the index is free again without the hold,
+// and with every other index taken there is none.
+func fabricsHeldIndex(ctx context.Context, t *testing.T, p store.Port) {
+	must(t, p.SetMetadataCounter(ctx, "next_fabric_index", 254))
+	if idx, err := p.AddFabric(ctx, fabric(1), 254, 1); err != nil || idx != 2 {
+		t.Fatalf("index with 254 and 1 held = %d, %v, want 2", idx, err)
+	}
+	must(t, p.SetMetadataCounter(ctx, "next_fabric_index", 254))
+	if idx, err := p.AddFabric(ctx, fabric(2)); err != nil || idx != 254 {
+		t.Fatalf("index with none held = %d, %v, want 254", idx, err)
+	}
+	for i := 3; i <= 253; i++ { // index 253 is left
+		addFabric(ctx, t, p, byte(i))
+	}
+	if _, err := p.AddFabric(ctx, fabric(0), 253); !errors.Is(err, store.ErrFabricExhausted) {
+		t.Fatalf("AddFabric with the one free index held = %v, want ErrFabricExhausted", err)
+	}
+	if fabrics, err := p.ListFabrics(ctx); err != nil || len(fabrics) != 253 {
+		t.Fatalf("%d fabrics after the refusal, %v, want 253", len(fabrics), err)
+	}
+	if idx, err := p.AddFabric(ctx, fabric(0)); err != nil || idx != 253 {
+		t.Fatalf("the index held before = %d, %v, want 253", idx, err)
 	}
 }
 

@@ -250,15 +250,18 @@ func TestVerdict(t *testing.T) {
 
 // TestKeptNotice: a file of a package whose comment no longer states a port
 // keeps its notice while kept.tsv has it, the others lose it; a row beside
-// another rule, or of a file that is gone, keeps nothing.
+// another rule, or of a file that is gone, keeps nothing, unless its source
+// file has a notice of its own.
 func TestKeptNotice(t *testing.T) {
 	t.Parallel()
-	kept, err := ParseList("p/gone.go	matter.js	packages/x/src\np/kept.go	matter.js	packages/x/src\np/stated.go	matter.js	packages/x/src\n")
+	kept, err := ParseList("p/gone.go	matter.js	packages/x/src\np/held.go	matter.js	packages/x/src/Y.ts\np/kept.go	matter.js	packages/x/src\np/stated.go	matter.js	packages/x/src\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tree := newTree("", nil, &List{})
 	tree.kept = kept
+	tree.notices[MatterJS] = map[string][]Notice{"packages/x/src/Y.ts": {{Holder: "Somebody Else", First: 2020, Last: 2020}}}
+	tree.add("p/held.go", []byte(head+"package p\n\n// f is a port of matter.js X.ts:"+"1-9.\nfunc f() {}\n"))
 	tree.add("p/doc.go", []byte(head+"// Package p behaves as matter.js's packages/x does.\npackage p\n"))
 	tree.add("p/kept.go", []byte(head+"package p\n"))
 	tree.add("p/own.go", []byte(head+"package p\n"))

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package attestation is the commissioner's device attestation check: the
-// port of matter.js
+// Package attestation is the commissioner's device attestation check, with
+// the behaviour of matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts
 // (DeviceAttestationValidator.validate, :283-293, and the
 // validateCollecting it wraps, :295-694) at effbe2151, ADR 0020

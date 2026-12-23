@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// ValidPushURL is a port of connectedhomeip's ValidateUrl
+// ValidPushURL has the rules of connectedhomeip's ValidateUrl
 // (PushAVStreamTransportLogic.cpp:477-540) over net/url in place of
 // uriparser: a well-formed URI of the https scheme (any case) with a host,
 // a path that ends in "/", and neither a query nor a fragment. uriparser's

@@ -8,7 +8,7 @@
 // endpoint assembler can attach them without knowing the device-specific
 // model types.
 //
-// The [ColorControlServer] is a port of matter.js ColorControlServer
+// The [ColorControlServer] has the behaviour of matter.js ColorControlServer
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts) built on
 // the generated ColorControl definition (cluster/spec/colorcontrol, ADR
 // 0013). The host declares the features it serves at construction
@@ -289,7 +289,7 @@ type quietAttribute struct {
 }
 
 // ColorControlServer is the ColorControl cluster server (cluster 0x0300),
-// a port of matter.js ColorControlServer for the features it is configured
+// with the behaviour of matter.js ColorControlServer for the features it is configured
 // with. It holds the colour state in-process and, when sinks are wired
 // ([ColorControlServer.SetWriter], [ColorControlServer.SetColorWriter]),
 // pushes every value it applies down to the device. Without a sink the

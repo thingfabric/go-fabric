@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
+// Structure: parallel to packages/model/src/logic/SecretRedaction.ts (matter.js) — pin lifts are followed function by function.
+
 package spec
 
 import "thingfabric.dev/go-fabric/tlv"
