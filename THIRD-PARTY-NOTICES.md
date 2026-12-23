@@ -5,8 +5,9 @@ and [`NOTICE`](./NOTICE); `v0.4.0` and earlier were MIT). On the Matter side it
 follows `matter.js` as its reference implementation, and it depends on a
 small set of Go modules. Of matter.js's files the tree holds eleven test
 fixtures, in `thread/otbr/otbrtest/fixtures.go`, and no other. The parts
-derived from matter.js, from connectedhomeip, from matterjs-server and from
-zigbee-herdsman-converters are listed under their headings below; the Go files
+derived from matter.js, from connectedhomeip, from matterjs-server, from
+zigbee-herdsman-converters and from cie-rgb-converter are listed under their
+headings below; the Go files
 that mirror or port one of them cite the upstream file and function in a
 file-top or inline comment, so the provenance stays auditable.
 
@@ -17,7 +18,8 @@ the license obligations travel with any redistribution.
 Full license texts referenced below live under [`licenses/`](./licenses/):
 [`MIT.txt`](./licenses/MIT.txt), [`Apache-2.0.txt`](./licenses/Apache-2.0.txt),
 [`LICENSE-filippo.io-nistec.txt`](./licenses/LICENSE-filippo.io-nistec.txt),
-[`LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt)
+[`LICENSE-openthread.txt`](./licenses/LICENSE-openthread.txt),
+[`LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt)
 and [`LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt),
 alongside the reproduced upstream
 [`NOTICE-matter.js.txt`](./licenses/NOTICE-matter.js.txt) and
@@ -381,6 +383,17 @@ source.
 - Copyright: Copyright (c) 2018 Koen Kanters
 - License: MIT, reproduced in
   [`licenses/LICENSE-zigbee-herdsman-converters.txt`](./licenses/LICENSE-zigbee-herdsman-converters.txt).
+
+### cie-rgb-converter — MIT
+
+`RGBToXY` and `XYToRGB` of `cluster/spec/colorcontrol/colorconversion.go` hold
+the formulas and matrices matter.js takes from this project's
+`cie_rgb_converter.js` and names as their source.
+
+- Source: <https://github.com/usolved/cie-rgb-converter>
+- Copyright: Copyright (c) 2017 www.usolved.net
+- License: MIT, its `LICENSE.txt` at `79a9eb81abfd` reproduced in
+  [`licenses/LICENSE-cie-rgb-converter.txt`](./licenses/LICENSE-cie-rgb-converter.txt).
 
 ---
 

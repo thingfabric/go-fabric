@@ -56,6 +56,7 @@ const (
 	CHIP
 	MatterJSServer
 	ZigbeeConverters
+	CIERGBConverter
 	AioESPHomeAPI
 	// SourceCount is the number of sources.
 	SourceCount
@@ -74,6 +75,7 @@ var projects = [SourceCount]struct {
 	CHIP:             {name: "connectedhomeip", licence: "Apache-2.0"},
 	MatterJSServer:   {name: "matterjs-server", licence: "Apache-2.0"},
 	ZigbeeConverters: {name: "zigbee-herdsman-converters", licence: "MIT", licenceFile: "licenses/LICENSE-zigbee-herdsman-converters.txt"},
+	CIERGBConverter:  {name: "cie-rgb-converter", licence: "MIT", licenceFile: "licenses/LICENSE-cie-rgb-converter.txt"},
 	AioESPHomeAPI:    {name: "aioesphomeapi", licence: "MIT", licenceFile: "ble/esphome/licenses/LICENSE-aioesphomeapi.txt"},
 }
 
