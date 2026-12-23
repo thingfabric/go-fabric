@@ -113,6 +113,9 @@ type structure struct {
 
 	events  []emission
 	delayed []EventData
+	// saves are the unbuffered writes of the reports applied, for the
+	// caller of [structure.mutate] to add ([structure.takeSaves]).
+	saves []saveJob
 
 	// maxImageBytes is the node's image quota, zero or less the default
 	// ([structure.quota]); droppedLogged and quotaLogged keep the image
@@ -163,6 +166,14 @@ func (s *structure) cacheFabricFiltered() bool {
 func (s *structure) takeEmissions() []emission {
 	out := s.events
 	s.events = nil
+	return out
+}
+
+// takeSaves returns the unbuffered writes of what was applied and forgets
+// them.
+func (s *structure) takeSaves() []saveJob {
+	out := s.saves
+	s.saves = nil
 	return out
 }
 
@@ -427,9 +438,9 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	s.pruneUnlistedAttributes(c, b.values)
 	s.invalidateOnDefinitionChange(c, b.values)
 	if q.epoch != s.epoch || !q.epoch.trusted {
-		c.cache.externalSetUnversioned(b.values)
+		s.saves = append(s.saves, c.cache.externalSetUnversioned(b.values)...)
 	} else {
-		c.cache.externalSet(b.values, b.version)
+		s.saves = append(s.saves, c.cache.externalSet(b.values, b.version)...)
 	}
 	// Mirrors matter.js ClientStructure.ts:717-719 at effbe2151
 	// (#updateCluster): the Descriptor lists the batch carries count as

@@ -72,10 +72,11 @@ func newCache(p *persister, ep datatype.EndpointNumber, cluster datatype.Cluster
 // and #applyExternal (DatasourceCache.ts:161-235): a nil value deletes the
 // key (EndpointStore.ts:86-87), a version replaces the cluster's
 // (DatasourceCache.ts:191-194); buffered, the keys are marked dirty and the node's flusher
-// armed (:198-204), else the store is written now (:206-213).
-func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version *datatype.DataVersion) {
+// armed (DatasourceCache.ts:198-204), else the write of them is returned, for
+// the caller to add ([persister.addLocked]).
+func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version *datatype.DataVersion) []saveJob {
 	if c.erased {
-		return
+		return nil
 	}
 	if version != nil {
 		c.version, c.hasVersion = *version, true
@@ -97,20 +98,20 @@ func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version 
 			c.versionDirty = true
 		}
 		c.p.markDirty(c)
-		return
+		return nil
 	}
-	c.p.save(c, slices.Collect(maps.Keys(values)))
+	return c.save(slices.Collect(maps.Keys(values)))
 }
 
 // externalSetUnversioned is externalSet with the version set unknown —
 // #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:692-696 at effbe2151).
-func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Node) {
+func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Node) []saveJob {
 	if c.erased {
-		return
+		return nil
 	}
 	c.hasVersion = false
 	c.versionDirty = c.p.interval > 0
-	c.externalSet(values, nil)
+	return c.externalSet(values, nil)
 }
 
 // forgetVersion makes the version unknown in memory and in the store, after
@@ -206,9 +207,6 @@ type persister struct {
 	writes storeWrites
 	// image is the node's lock, which guards the caches.
 	image sync.Locker
-	// collect, set under the node's lock while a report is applied,
-	// gathers the unbuffered writes for the job queue.
-	collect *[]saveJob
 
 	// mu guards dirty, stopped and timer.
 	mu      sync.Mutex
@@ -230,23 +228,16 @@ type saveJob struct {
 	forgets uint64
 }
 
-// save adds the write of c's keys and its version — or, while collect is set (a
-// report applied), encodes them and collects the write for the node's job
-// queue; a store error is logged,
-// never raised (DatasourceCache.ts:297-303). The caller holds the node's
+// save is the write of the keys and the version, none when they do not encode,
+// which is logged (DatasourceCache.ts:297-303). The caller holds the node's
 // lock.
-func (p *persister) save(c *cache, keys []datatype.AttributeID) {
+func (c *cache) save(keys []datatype.AttributeID) []saveJob {
 	values, err := c.encode(keys)
 	if err != nil {
-		p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
-		return
+		c.p.log.Warn("matter.controller.client.store_write_failed", slog.Int("endpoint", int(c.ep)), slog.Uint64("cluster", uint64(c.cluster)), slog.Any("err", err))
+		return nil
 	}
-	j := saveJob{c: c, values: values, ver: c.versionPtr(), forgets: c.forgets}
-	if p.collect != nil {
-		*p.collect = append(*p.collect, j)
-		return
-	}
-	p.addLocked([]saveJob{j})
+	return []saveJob{{c: c, values: values, ver: c.versionPtr(), forgets: c.forgets}}
 }
 
 // write adds collected writes in their order and returns once they are done,

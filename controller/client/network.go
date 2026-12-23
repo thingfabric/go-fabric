@@ -754,7 +754,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
 // packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151.
-func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
+func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing
 	n.mu.RUnlock()
@@ -784,12 +784,12 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData) {
 			n.log.Warn("matter.controller.client.event_undecodable", slog.Uint64("cluster", uint64(path.Cluster)), slog.Uint64("event", uint64(path.Event)), slog.Any("err", err))
 		}
 	}
-	rec := RecordedEvent{EventData: *e, Decoded: value}
+	rec := RecordedEvent{EventData: *e, Decoded: value, live: live}
 	n.events.record(rec)
 	// The registry's own reactions run before the observers (D6 of brief
 	// AL).
 	if r := n.owner; r != nil {
-		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, n.deliveryLive.Load()) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
+		r.onEvent(n, path.Endpoint, path.Cluster, path.Event, value, live) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 	fire(ctx, n, "event", &n.on.event, &n.all.event, rec)
 	n.mu.Lock()

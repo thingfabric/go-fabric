@@ -166,7 +166,7 @@ func MaxEventNumber(n *Node) datatype.EventNumber {
 }
 
 // DeliverEvent hands e to the node as an event of a report.
-func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e) }
+func DeliverEvent(n *Node, e interaction.EventData) { n.deliverEvent(context.Background(), &e, false) }
 
 // ICDTable is the registry's ICD peer table of a fabric — matter.js
 // FabricManager.for(index).icd in the IcdClient tests.
@@ -245,7 +245,7 @@ func PatchRemoveFabric(r *Registry, fn func(fabricIndex datatype.FabricIndex, in
 // LateReaction is r's reaction to the event n is just telling its observers
 // of, for the case to run whenever it likes — nil when there is none.
 func LateReaction(r *Registry, n *Node, e RecordedEvent) func() {
-	return r.reactionTo(n, e.Path.Event, e.Decoded, n.deliveryLive.Load())
+	return r.reactionTo(n, e.Path.Event, e.Decoded, e.live)
 }
 
 // NoteLeaveOnLatch arms a decommission's leave latch for fabricIndex on n,

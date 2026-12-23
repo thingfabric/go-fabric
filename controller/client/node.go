@@ -44,14 +44,6 @@ type Node struct {
 	// jobs runs subscription reports' store writes and hooks off their
 	// exchanges, in order (applyDeferred).
 	jobs *jobQueue
-	// deliveryLive is whether the default subscription was active when
-	// the report whose hooks run now arrived (applyWith): the hooks run
-	// on jobs, after the report, so the subscription may have become
-	// active since — a priming report's events are delivered once it is
-	// established. Set by deliver for its emissions, read by the
-	// registry's reactions on the same goroutine (onEvent); the job queue
-	// runs one delivery at a time.
-	deliveryLive atomic.Bool
 	// finalFlush is set while the store's final flush of a Stop whose
 	// context ended is queued on jobs and has not begun.
 	finalFlush atomic.Bool
@@ -243,16 +235,15 @@ func (n *Node) applyDeferred(ctx context.Context, sc scope, r *Report, emitEvent
 
 func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, deferred bool, in *epoch) {
 	// Whether the report arrived on an established subscription is read
-	// now, as it arrives, not when its hooks run (deliveryLive).
+	// now, as it arrives: its hooks run on jobs, after it, and a priming
+	// report's events are delivered once the subscription is established
+	// (RecordedEvent.live).
 	live := n.SubscriptionActive()
 	n.mu.Lock()
 	before := n.configurationVersionsLocked()
 	icdBefore := n.icdModeLocked()
-	var saves []saveJob
-	n.persist.collect = &saves
 	n.s.mutate(sc, r, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
-	n.persist.collect = nil
-	em := n.s.takeEmissions()
+	em, saves := n.s.takeEmissions(), n.s.takeSaves()
 	if !n.frozen {
 		n.props = nil
 	}
@@ -368,10 +359,9 @@ func (n *Node) IntervalBounds(floor, ceiling *time.Duration) (minFloor, maxCeili
 
 // deliver tells the observers what the structure emitted, in order; live
 // is whether the default subscription was active when the report arrived
-// (deliveryLive). A panic in an observer is logged, never raised
+// (applyWith). A panic in an observer is logged, never raised
 // (ClientStructureEvents.ts:155-161).
 func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
-	n.deliveryLive.Store(live)
 	for i := range em {
 		e := &em[i]
 		switch e.kind {
@@ -387,7 +377,7 @@ func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
 			fire(ctx, n, "changed", &n.on.changed, &n.all.changed, struct{}{})
 			n.evaluateSeeded(ctx)
 		case emitEvent:
-			n.deliverEvent(ctx, &e.event)
+			n.deliverEvent(ctx, &e.event, live)
 		}
 	}
 }

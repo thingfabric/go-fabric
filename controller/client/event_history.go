@@ -21,6 +21,9 @@ const DefaultEventHistory = 100
 type RecordedEvent struct {
 	EventData
 	Decoded any
+	// live is whether the default subscription was active when the report
+	// that carried the event arrived.
+	live bool
 }
 
 // eventHistory is a node's bounded event history: a ring of the newest

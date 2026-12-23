@@ -120,7 +120,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	p, image := newTestPersister(st, 0, newManualClock())
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7)))
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7))))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	values, version, ok := stored(t, st, 1, 6)
@@ -128,9 +128,9 @@ func TestCacheWriteThrough(t *testing.T) {
 		t.Fatalf("stored %v version %v", values, version)
 	}
 	image.Lock()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil))
 	c.invalidateVersion()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	values, version, _ = stored(t, st, 1, 6)
@@ -139,7 +139,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	}
 	image.Lock()
 	c.erase()
-	c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil)
+	p.addLocked(c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil))
 	image.Unlock()
 	_ = p.writes.drain(t.Context())
 	if _, _, ok := stored(t, st, 1, 6); ok {
