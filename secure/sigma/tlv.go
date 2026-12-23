@@ -4,210 +4,204 @@
 package sigma
 
 import (
+	"errors"
 	"fmt"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
-
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// Thin wrappers around `tlv` tailored to the
-// Sigma{1,2,3} message shape. The wrappers exist so the Sigma encoders
-// stay readable — every field is "context-tagged primitive in an
-// anonymous struct" — without dragging the full TLV package surface
-// into every call site.
+// Every CASE message, and what the encrypted ones seal, is one anonymous
+// structure whose members have context tags. encodeStruct writes one, and
+// decodeStruct reads one by the list of its members.
 
-type sigmaEncoder struct {
-	enc *tlv.Encoder
-}
-
-func sigmaTLVEncoder() *sigmaEncoder {
-	return &sigmaEncoder{enc: tlv.NewEncoder()}
-}
-
-func (e *sigmaEncoder) startStruct() {
-	e.enc.StartStruct(tlv.AnonymousTag())
-}
-
-// startStructTag opens a nested structure tagged with `tag`. Used by
-// the Sigma2 responderSessionParams (context-tag 5) sub-struct per
-// Matter §4.13.2.1 SessionParameters TLV.
-func (e *sigmaEncoder) startStructTag(tag uint8) {
-	e.enc.StartStruct(tlv.ContextTag(tag))
-}
-
-func (e *sigmaEncoder) endContainer() {
-	_ = e.enc.EndContainer()
-}
-
-func (e *sigmaEncoder) putOctets(tag uint8, b []byte) {
-	e.enc.PutOctets(tlv.ContextTag(tag), b)
-}
-
-func (e *sigmaEncoder) putUint(tag uint8, v uint64) {
-	e.enc.PutUint(tlv.ContextTag(tag), v)
-}
-
-// putUint16 writes an explicit 2-byte unsigned integer regardless of
-// the value's magnitude. Required for spec-typed TLV fields such as
-// `responderSessionId` in Sigma2 — matter.js's TlvUInt16 decoder
-// rejects a UInt1 element even when the value fits, surfacing as
-// SecureChannel INVALID_PARAMETER on the wire.
-func (e *sigmaEncoder) putUint16(tag uint8, v uint16) {
-	e.enc.PutUint16(tlv.ContextTag(tag), v)
-}
-
-// putUint32 writes an explicit 4-byte unsigned integer regardless of
-// the value's magnitude. SessionParameters.SessionIdleInterval and
-// SessionActiveInterval are TlvUInt32 per matter.js
-// SessionParameters.ts; magnitude-variable encoding would surface as
-// SecureChannel INVALID_PARAMETER on chip and matter.js.
-func (e *sigmaEncoder) putUint32(tag uint8, v uint32) {
-	e.enc.PutUint32(tlv.ContextTag(tag), v)
-}
-
-func (e *sigmaEncoder) bytes() []byte {
-	out, err := e.enc.Bytes()
-	if err != nil {
-		// invariant: Bytes only returns an error on encoder mis-use
-		// (unbalanced containers) — every open/close call in this file
-		// is authored locally, so an unbalanced container is a caller
-		// bug, not something a remote peer's input can trigger; the
-		// caller would be shipping malformed wire bytes anyway.
-		panic(fmt.Sprintf("sigma: encoder.Bytes: %v", err))
+// encodeStruct is the anonymous structure whose members put writes.
+func encodeStruct(put func(e *tlv.Encoder)) []byte {
+	e := tlv.NewEncoder()
+	e.StartStruct(tlv.AnonymousTag())
+	put(e)
+	err := e.EndContainer()
+	out, bytesErr := e.Bytes()
+	if err = errors.Join(err, bytesErr); err != nil {
+		// Only a put that leaves a container open gets here; no message of a
+		// peer can.
+		panic(fmt.Sprintf("sigma: encode: %v", err))
 	}
 	return out
 }
 
-type sigmaDecoder struct {
-	dec *tlv.Decoder
+// member is one member of a message: its context tag, its name for an error,
+// and how its value is read once decodeStruct is at its element.
+type member struct {
+	tag      uint8
+	name     string
+	read     func(el tlv.Element, dec *tlv.Decoder) error
+	optional bool
 }
 
-func sigmaTLVDecoder(b []byte) *sigmaDecoder {
-	return &sigmaDecoder{dec: tlv.NewDecoder(b)}
+// opt is m as a member that a message may leave out.
+func opt(m member) member {
+	m.optional = true
+	return m
 }
 
-// openStruct reads the leading anonymous-structure container marker.
-// Returns an error when the wire bytes do not start with a structure: an
-// Array or a List is refused as well, not read as if it were one — the
-// rule [sessionParamsOf] states for the nested session parameters
-// (R2-P6-wire-0101). Mirrors matter.js, which refuses another top-level
-// type (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151);
-// connectedhomeip does the same for TBE2 and TBE3
-// (src/protocols/secure_channel/CASESession.cpp:1754-1756, src/protocols/secure_channel/CASESession.cpp:2176-2177 at
-// 043d5633).
-func (d *sigmaDecoder) openStruct() error {
-	el, err := d.dec.Next()
+// decodeStruct reads b, one anonymous structure, into members. It refuses
+// anything else at the top level, an array or a list included; a member without
+// a context tag; one whose element has another type or length than its member's;
+// and a structure that lacks a member that is not optional. A member with a tag
+// that is not listed is skipped with all it contains, and one that comes twice
+// is read twice.
+//
+// matter.js refuses the same: another top-level type
+// (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), a missing member
+// (:257-261), another type or length
+// (packages/types/src/tlv/TlvString.ts:67, :92-100). connectedhomeip does for
+// the sealed structures (src/protocols/secure_channel/CASESession.cpp:1751-1792,
+// :2173-2203 at 043d5633).
+func decodeStruct(b []byte, members ...member) error {
+	dec := tlv.NewDecoder(b)
+	top, err := dec.Next()
 	if err != nil {
-		return fmt.Errorf("read struct: %w", err)
+		return fmt.Errorf("read the structure: %w", err)
 	}
-	if el.Type != tlv.TypeStructure {
-		return fmt.Errorf("sigma: expected a structure, got TLV type 0x%02X", uint8(el.Type))
+	if top.Type != tlv.TypeStructure {
+		return fmt.Errorf("TLV type 0x%02X, want a structure", uint8(top.Type))
+	}
+	seen := make([]bool, len(members))
+	for {
+		el, err := dec.Next()
+		if err != nil {
+			return fmt.Errorf("read a member: %w", err)
+		}
+		if el.IsEndContainer {
+			break
+		}
+		if el.Tag.Kind != tlv.TagKindContext || el.Tag.Number > 0xFF {
+			return fmt.Errorf("a member with a tag of kind %d and number %d, want a context tag", el.Tag.Kind, el.Tag.Number)
+		}
+		known := false
+		for i, m := range members {
+			if uint32(m.tag) == el.Tag.Number {
+				if err := m.read(el, dec); err != nil {
+					return fmt.Errorf("%s: %w", m.name, err)
+				}
+				seen[i], known = true, true
+			}
+		}
+		if !known && el.IsContainer {
+			if err := skipContainer(dec); err != nil {
+				return err
+			}
+		}
+	}
+	for i, m := range members {
+		if !seen[i] && !m.optional {
+			return fmt.Errorf("%s is missing", m.name)
+		}
 	}
 	return nil
 }
 
-// sigmaValue is the union of decoded element payloads the Sigma
-// messages care about. `tag` is the context-tag number (1..255).
-type sigmaValue struct {
-	octets    []byte
-	u         uint64
-	elemType  tlv.ElementType
-	container bool // true for Structure/Array/List headers — caller must skip via skipContainer.
-}
-
-// next returns the next field of the current container. `end=true`
-// signals the end of the struct opened by openStruct (the matching
-// `EndContainer` element).
-func (d *sigmaDecoder) next() (tag uint8, val sigmaValue, end bool, err error) {
-	el, err := d.dec.Next()
-	if err != nil {
-		return 0, sigmaValue{}, false, fmt.Errorf("decode: %w", err)
-	}
-	if el.IsEndContainer {
-		return 0, sigmaValue{}, true, nil
-	}
-	if el.Tag.Kind != tlv.TagKindContext {
-		return 0, sigmaValue{}, false, fmt.Errorf("sigma: expected context tag, got kind=%d", el.Tag.Kind)
-	}
-	if el.Tag.Number > 255 {
-		return 0, sigmaValue{}, false, fmt.Errorf("sigma: context tag out of range: %d", el.Tag.Number)
-	}
-	return uint8(el.Tag.Number & 0xFF), sigmaValue{
-		octets:    el.Octets,
-		u:         el.Uint,
-		elemType:  el.Type,
-		container: el.IsContainer,
-	}, false, nil
-}
-
-// sessionIDOf is a session-id member's value (Sigma1 tag 2, Sigma2 tag 2,
-// Sigma2_Resume tag 3, TlvUInt16): an unsigned integer whose value fits 16
-// bits — a wider encoding of such a value included. Any other element
-// refuses the message, as the session parameters' fields are refused
-// ([sessionparams.DecodeFields]).
-func sessionIDOf(v sigmaValue) (datatype.SessionID, error) {
-	switch v.elemType {
-	case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
-	default:
-		return 0, fmt.Errorf("sigma: session id: TLV type 0x%02X, want an unsigned integer", uint8(v.elemType))
-	}
-	if v.u > 0xFFFF {
-		return 0, fmt.Errorf("sigma: session id: value %d exceeds 16 bits", v.u)
-	}
-	return datatype.SessionID(v.u & 0xFFFF), nil
-}
-
-// anyLength is [octetsOf]'s want for a member of any length.
-const anyLength = -1
-
-// octetsOf is an octet-string member's value. Any other element — a
-// UTF-8 string, an integer or a container — refuses the message rather
-// than reading as an empty value (R2-P6-wire-0102). want is the exact
-// length the member must have, or [anyLength].
-func octetsOf(v sigmaValue, want int) ([]byte, error) {
-	switch v.elemType {
-	case tlv.TypeOctetStr1, tlv.TypeOctetStr2, tlv.TypeOctetStr4, tlv.TypeOctetStr8:
-	default:
-		return nil, fmt.Errorf("sigma: TLV type 0x%02X, want an octet string", uint8(v.elemType))
-	}
-	if want != anyLength && len(v.octets) != want {
-		return nil, fmt.Errorf("sigma: length %d, want %d", len(v.octets), want)
-	}
-	return append([]byte(nil), v.octets...), nil
-}
-
-// sessionParamsOf reads the session-parameters member whose header v is:
-// it must be a structure — any other element, an array or a list
-// included, refuses the message, as matter.js refuses an element of
-// another type at a structure field (packages/types/src/tlv/TlvObject.ts:206-207
-// at effbe2151). The member is the messages' optional session-parameters
-// structure (packages/protocol/src/session/case/CaseMessages.ts:34, :46,
-// :55).
-func sessionParamsOf(dec *sigmaDecoder, v sigmaValue) (sessionparams.Parameters, error) {
-	if v.elemType != tlv.TypeStructure {
-		return sessionparams.Parameters{}, fmt.Errorf("sigma: session parameters: TLV type 0x%02X, want a structure", uint8(v.elemType))
-	}
-	return parseSessionParameters(dec)
-}
-
-// skipContainer drains elements until the matching End-of-Container.
-// Required after [next] returns a container value the caller does not
-// want to descend into (e.g. the Sigma1 SessionParameters struct).
-func (d *sigmaDecoder) skipContainer() error {
-	depth := 1
-	for depth > 0 {
-		el, err := d.dec.Next()
+// skipContainer reads on to the end of the container dec has just entered.
+func skipContainer(dec *tlv.Decoder) error {
+	for depth := 1; depth > 0; {
+		el, err := dec.Next()
 		if err != nil {
-			return fmt.Errorf("skip container: %w", err)
+			return fmt.Errorf("skip a container: %w", err)
 		}
-		if el.IsContainer {
+		switch {
+		case el.IsContainer:
 			depth++
-		}
-		if el.IsEndContainer {
+		case el.IsEndContainer:
 			depth--
 		}
 	}
 	return nil
+}
+
+// octetsOf is the value of el, an octet string and nothing else: a text, a
+// number or a container is no empty value (R2-P6-wire-0102). The slice is el's.
+func octetsOf(el tlv.Element) ([]byte, error) {
+	switch el.Type {
+	case tlv.TypeOctetStr1, tlv.TypeOctetStr2, tlv.TypeOctetStr4, tlv.TypeOctetStr8:
+		return el.Octets, nil
+	default:
+		return nil, fmt.Errorf("TLV type 0x%02X, want an octet string", uint8(el.Type))
+	}
+}
+
+// octets is an octet string of any length.
+func octets(tag uint8, name string, to *[]byte) member {
+	return member{tag: tag, name: name, read: func(el tlv.Element, _ *tlv.Decoder) error {
+		v, err := octetsOf(el)
+		if err != nil {
+			return err
+		}
+		*to = append([]byte(nil), v...)
+		return nil
+	}}
+}
+
+// octetsN is an octet string of exactly size bytes.
+func octetsN(tag uint8, name string, size int, to *[]byte) member {
+	return member{tag: tag, name: name, read: func(el tlv.Element, _ *tlv.Decoder) error {
+		v, err := octetsOf(el)
+		if err != nil {
+			return err
+		}
+		if len(v) != size {
+			return fmt.Errorf("length %d, want %d", len(v), size)
+		}
+		*to = append([]byte(nil), v...)
+		return nil
+	}}
+}
+
+// octets32 is an octet string of 32 bytes.
+func octets32(tag uint8, name string, to *[32]byte) member {
+	var v []byte
+	m := octetsN(tag, name, len(to), &v)
+	read := m.read
+	m.read = func(el tlv.Element, dec *tlv.Decoder) error {
+		if err := read(el, dec); err != nil {
+			return err
+		}
+		copy(to[:], v)
+		return nil
+	}
+	return m
+}
+
+// sessionID is a session id: an unsigned integer whose value fits 16 bits, in
+// whatever width it comes.
+func sessionID(tag uint8, name string, to *datatype.SessionID) member {
+	return member{tag: tag, name: name, read: func(el tlv.Element, _ *tlv.Decoder) error {
+		switch el.Type {
+		case tlv.TypeUnsignedInt1, tlv.TypeUnsignedInt2, tlv.TypeUnsignedInt4, tlv.TypeUnsignedInt8:
+		default:
+			return fmt.Errorf("TLV type 0x%02X, want an unsigned integer", uint8(el.Type))
+		}
+		if el.Uint > 0xFFFF {
+			return fmt.Errorf("value %d exceeds 16 bits", el.Uint)
+		}
+		*to = datatype.SessionID(el.Uint & 0xFFFF)
+		return nil
+	}}
+}
+
+// sessionParams is the optional structure of a node's session parameters
+// ([sessionparams.DecodeFields]), which *to is nil without.
+func sessionParams(tag uint8, to **sessionparams.Parameters) member {
+	return member{tag: tag, name: "sessionParams", optional: true, read: func(el tlv.Element, dec *tlv.Decoder) error {
+		if el.Type != tlv.TypeStructure {
+			return fmt.Errorf("TLV type 0x%02X, want a structure", uint8(el.Type))
+		}
+		p, err := sessionparams.DecodeFields(dec)
+		if err != nil {
+			return err
+		}
+		*to = &p
+		return nil
+	}}
 }

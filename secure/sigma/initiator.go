@@ -505,120 +505,35 @@ func (i *Initiator) Result() (InitiatorResult, bool) {
 	return res, true
 }
 
-// UnmarshalSigma2 decodes a Matter TLV Sigma2 (Matter §4.14.2.3). Unknown
-// optional tags are skipped. Mirrors matter.js
-// packages/protocol/src/session/case/CaseMessages.ts:TlvCaseSigma2.
+// UnmarshalSigma2 decodes a Sigma2; a refusal is [ErrSessionState]. The members
+// are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:41-47 at effbe2151).
 func UnmarshalSigma2(b []byte) (Sigma2, error) {
 	var s Sigma2
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: sigma2 open struct: %w", ErrSessionState, err)
-	}
-	seen := 0
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: sigma2 next: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			random, err := octetsOf(val, RandomSize)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2 random: %w", ErrSessionState, err)
-			}
-			copy(s.ResponderRandom[:], random)
-			seen |= 1
-		case 2:
-			id, err := sessionIDOf(val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2 responderSessionId: %w", ErrSessionState, err)
-			}
-			s.ResponderSessionID = id
-			seen |= 2
-		case 3:
-			if s.ResponderEphPubKey, err = octetsOf(val, EphPubKeySize); err != nil {
-				return s, fmt.Errorf("%w: sigma2 ephPub: %w", ErrSessionState, err)
-			}
-			seen |= 4
-		case 4:
-			if s.Encrypted2, err = octetsOf(val, anyLength); err != nil {
-				return s, fmt.Errorf("%w: sigma2 encrypted2: %w", ErrSessionState, err)
-			}
-			seen |= 8
-		case 5:
-			sp, err := sessionParamsOf(dec, val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2 sessionParams: %w", ErrSessionState, err)
-			}
-			s.SessionParams = &sp
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: sigma2 skip tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if seen != 15 {
-		return s, fmt.Errorf("%w: sigma2 missing mandatory field (mask=%04b)", ErrSessionState, seen)
+	if err := decodeStruct(b,
+		octets32(1, "responderRandom", &s.ResponderRandom),
+		sessionID(2, "responderSessionId", &s.ResponderSessionID),
+		octetsN(3, "responderEphPubKey", EphPubKeySize, &s.ResponderEphPubKey),
+		octets(4, "encrypted2", &s.Encrypted2),
+		sessionParams(5, &s.SessionParams),
+	); err != nil {
+		return s, fmt.Errorf("%w: sigma2: %w", ErrSessionState, err)
 	}
 	return s, nil
 }
 
-// UnmarshalSigma2Resume decodes a Matter TLV Sigma2_Resume (Matter
-// §4.14.2.3). Mirrors matter.js CaseMessages.ts:TlvCaseSigma2Resume.
+// UnmarshalSigma2Resume decodes a Sigma2_Resume; a refusal is
+// [ErrSessionState]. The members are matter.js's
+// (packages/protocol/src/session/case/CaseMessages.ts:51-56 at effbe2151).
 func UnmarshalSigma2Resume(b []byte) (Sigma2Resume, error) {
 	var s Sigma2Resume
-	dec := sigmaTLVDecoder(b)
-	if err := dec.openStruct(); err != nil {
-		return s, fmt.Errorf("%w: sigma2resume open struct: %w", ErrSessionState, err)
-	}
-	seen := 0
-	for {
-		tag, val, end, err := dec.next()
-		if err != nil {
-			return s, fmt.Errorf("%w: sigma2resume next: %w", ErrSessionState, err)
-		}
-		if end {
-			break
-		}
-		switch tag {
-		case 1:
-			if s.ResumptionID, err = octetsOf(val, ResumptionIDSize); err != nil {
-				return s, fmt.Errorf("%w: sigma2resume resumptionId: %w", ErrSessionState, err)
-			}
-			seen |= 1
-		case 2:
-			if s.Sigma2ResumeMIC, err = octetsOf(val, aesccm.TagSize); err != nil {
-				return s, fmt.Errorf("%w: sigma2resume mic: %w", ErrSessionState, err)
-			}
-			seen |= 2
-		case 3:
-			id, err := sessionIDOf(val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2resume responderSessionId: %w", ErrSessionState, err)
-			}
-			s.ResponderSessionID = id
-			seen |= 4
-		case 4:
-			sp, err := sessionParamsOf(dec, val)
-			if err != nil {
-				return s, fmt.Errorf("%w: sigma2resume sessionParams: %w", ErrSessionState, err)
-			}
-			s.SessionParams = &sp
-		default:
-			if val.container {
-				if err := dec.skipContainer(); err != nil {
-					return s, fmt.Errorf("%w: sigma2resume skip tag=%d: %w", ErrSessionState, tag, err)
-				}
-			}
-		}
-	}
-	if seen != 7 {
-		return s, fmt.Errorf("%w: sigma2resume missing mandatory field (mask=%03b)", ErrSessionState, seen)
+	if err := decodeStruct(b,
+		octetsN(1, "resumptionId", ResumptionIDSize, &s.ResumptionID),
+		octetsN(2, "sigma2ResumeMic", aesccm.TagSize, &s.Sigma2ResumeMIC),
+		sessionID(3, "responderSessionId", &s.ResponderSessionID),
+		sessionParams(4, &s.SessionParams),
+	); err != nil {
+		return s, fmt.Errorf("%w: sigma2resume: %w", ErrSessionState, err)
 	}
 	return s, nil
 }
