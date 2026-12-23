@@ -27,9 +27,9 @@ from those lines, not observed in a run.
 - Step 4b (`:198-210`), under `TIMESYNC.S.C00.Rsp`: SetUTCTime, must succeed
   ("Thermostat suggestions feature needs UTCTime", `:210`).
 - Else (`:211-215`): steps 4a and 4b are skipped.
-- The case's own texts: step 3 "TH checks if the Thermostat does not have a
-  valid UTC time", step 4a "Verify that the AddThermostatSuggestion command
-  returns INVALID_IN_STATE". The description is "3.1.5 [TC-TSTAT-4-3]" (a
+- The case's own texts: step 3 looks whether the Thermostat lacks a
+  valid UTC time, step 4a expects INVALID_IN_STATE of
+  AddThermostatSuggestion. The description is "3.1.5 [TC-TSTAT-4-3]" (a
   test-plan number). **The case cites no specification section.**
 - `043d5633`: the only change to the file is step 1 losing
   `is_commissioning=True` (`git diff 6170af84 043d5633`). Steps 3/4a/4b are
