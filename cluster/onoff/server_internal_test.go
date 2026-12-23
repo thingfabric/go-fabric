@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
-	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -50,10 +49,10 @@ func TestTickHoldsAt0xFFFF(t *testing.T) {
 	}
 	var running bool
 	var st state
-	_ = s.queued(context.Background(), func(tx *specserver.Tx) error {
+	_ = s.queued(false, func() error {
 		s.timedOn.running, s.delayedOff.running = true, true
-		s.timedOnTick(context.Background(), tx)
-		s.delayedOffTick(context.Background(), tx)
+		s.timedOnTick(context.Background())
+		s.delayedOffTick(context.Background())
 		running = s.timedOn.running || s.delayedOff.running
 		st = s.load()
 		return nil

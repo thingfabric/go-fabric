@@ -685,6 +685,11 @@ type originSetter interface {
 	SetAttributesFrom(ctx context.Context, origin contract.Origin, patch specserver.Patch) error
 }
 
+// FollowOnOff implements [onoffseam.Follower] over the module's OnOff server.
+func (p onOffPort) FollowOnOff(stored func(onoffseam.Switched) (tell func(ctx context.Context))) bool {
+	return onoffseam.Follow(p.srv, stored)
+}
+
 // switcher is an On/Off server that runs the On or Off command's logic
 // whatever its features ([onoff.Server.Switch]).
 type switcher interface {

@@ -562,7 +562,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 }
 
 // write is [Server.MatterWrite] whose notifications go to tell, each once the
-// window the write ran in is released: at once, or collected ([Tx.Write]).
+// window the write ran in is released: at once, or with a [Tx] ([changetx.Write]).
 func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, tell func(notify func())) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
 		return s.matterWrite(ctx, attrID, value, nil, tell)

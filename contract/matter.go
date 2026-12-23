@@ -914,6 +914,12 @@ type ChangeNotifier interface {
 // listeners, before any listener runs. Unlike matter.js's, the context
 // is never nil.
 //
+// From inside cb, do not send a command to the server that tells it: Thermostat,
+// the alarm and mode clusters, DoorLock, ClosureControl, ServiceArea,
+// IcdManagement, Groupcast, LevelControl with transitions and ColorControl tell
+// while they hold the queue the command would wait for, and it never returns;
+// send it from a goroutine of its own. OnOff takes one.
+//
 // Returns a closure that ends the subscription; further calls of it do
 // nothing.
 type AttributeChangeNotifier interface {

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
 )
 
 // Transitions turns on the module's transition engine for a LevelControl
@@ -587,13 +588,14 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 // LevelControlServer.ts:715-716, :755-756, :763-765 at effbe2151): the
 // change it causes is the command's, which the reaction to the On/Off
 // cluster skips ([Server.followOnOff]). matter.js scopes that to the
-// command's transaction; here it is the change towards on while the call
-// runs, the On/Off server telling its change before SetOnOff returns.
+// command's transaction; here it is the change stored with s as its author
+// ([onoffseam.WithAuthor]), or, over a port that names none, the change
+// towards on while the call runs.
 func (s *Server) switchOnOff(ctx context.Context, on bool) error {
 	i := switchIndex(on)
 	s.levelSwitch[i].Add(1)
 	defer s.levelSwitch[i].Add(-1)
-	return s.onOff.SetOnOff(ctx, on)
+	return s.onOff.SetOnOff(onoffseam.WithAuthor(ctx, s), on)
 }
 
 // switchIndex is the index of a switch towards on in [Server.levelSwitch].

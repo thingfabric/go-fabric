@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -174,6 +175,11 @@ func TestConcurrentSetIsNotHeld(t *testing.T) {
 	}
 }
 
+// writeIn is the module's seam for a write as a part of a Tx.
+func writeIn(tx *specserver.Tx, ctx context.Context, id datatype.AttributeID, v any) ([]datatype.AttributeID, error) { //nolint:revive // the seam's signature
+	return changetx.Write.(func(*specserver.Tx, context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error))(tx, ctx, id, v) //nolint:forcetypeassert // its documented type
+}
+
 // TestTxWriteIsToldAtTheCommit: a controller's write through a Tx is
 // stored, answered and versioned at once, and told when the Tx commits, from
 // the controller; a refused one is told never.
@@ -188,10 +194,10 @@ func TestTxWriteIsToldAtTheCommit(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	v0 := srv.MatterDataVersion()
 	tx := srv.Begin(ctx)
-	if _, err := tx.Write(ctx, hepa.AttrCondition, uint8(20)); err == nil {
+	if _, err := writeIn(tx, ctx, hepa.AttrCondition, uint8(20)); err == nil {
 		t.Error("a write of a read-only attribute was taken")
 	}
-	changed, err := tx.Write(ctx, hepa.AttrLastChangedTime, uint32(9))
+	changed, err := writeIn(tx, ctx, hepa.AttrLastChangedTime, uint32(9))
 	if err != nil || !slices.Equal(changed, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Fatalf("Write = %v, %v", changed, err)
 	}

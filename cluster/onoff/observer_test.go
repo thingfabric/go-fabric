@@ -177,3 +177,73 @@ func TestRecallThatPanics(t *testing.T) {
 		t.Errorf("a command under the recall's context: %v", err)
 	}
 }
+
+// TestChangesAreToldInTheOrderStored: of two changes the listeners hear the
+// one stored first first, each of them, also while a listener takes its time
+// over it: a command's before the host's Set that followed it.
+func TestChangesAreToldInTheOrderStored(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := onoffServer(t, onoff.Config{})
+		release := make(chan struct{})
+		s.OnAttributeChange(func(_ context.Context, c contract.Change) {
+			if c.Origin == contract.OriginCommand {
+				<-release
+			}
+		})
+		var told []contract.Origin
+		s.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c.Origin) })
+		go func() {
+			if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOn, nil); err != nil {
+				t.Error(err)
+			}
+		}()
+		synctest.Wait()
+		go s.Set(t.Context(), false)
+		synctest.Wait()
+		if s.OnOff() {
+			t.Error("the Set waits for the listener")
+		}
+		close(release)
+		synctest.Wait()
+		if !slices.Equal(told, []contract.Origin{contract.OriginCommand, contract.OriginHostSet}) {
+			t.Errorf("told %v, want the command's change before the Set's", told)
+		}
+	})
+}
+
+// TestAPeersCommandIsToldBeforeItsAnswer: a peer's command that another
+// goroutine's telling holds up answers once its own change is told.
+func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := onoffServer(t, onoff.Config{})
+		release := make(chan struct{})
+		told := 0
+		s.OnAttributeChange(func(_ context.Context, c contract.Change) {
+			if c.Origin == contract.OriginHostSet {
+				<-release
+			}
+			told++
+		})
+		go s.Set(t.Context(), true)
+		synctest.Wait()
+		answered := false
+		go func() {
+			peer := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
+			if _, err := s.MatterInvoke(peer, onoffdef.CmdOff, nil); err != nil {
+				t.Error(err)
+			}
+			answered = true
+		}()
+		synctest.Wait()
+		if answered {
+			t.Error("answered before its change was told")
+		}
+		close(release)
+		synctest.Wait()
+		if !answered || told != 2 {
+			t.Errorf("answered %v, told %d changes; want both told", answered, told)
+		}
+	})
+}

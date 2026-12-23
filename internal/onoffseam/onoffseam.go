@@ -9,8 +9,12 @@
 // place: the OnOff server runs its logic, and asks the ramp where it would
 // have asked the Sink.
 //
-// Direction of the edges: package device's On/Off port implements [Joiner],
-// cluster/levelcontrol calls it and installs [RecallOn] from its init,
+// It also carries what LevelControl's reaction to OnOff needs and a change
+// listener does not have: each change's value and author ([Follower]).
+//
+// Direction of the edges: package device's On/Off port implements [Joiner] and
+// [Follower], cluster/levelcontrol calls them and installs [RecallOn] from its
+// init, cluster/onoff installs [Follow] from its own,
 // cluster/onoff reads the call from its context ([Take]), cluster/core calls
 // RecallOn.
 package onoffseam
@@ -35,6 +39,42 @@ type Joiner interface {
 // two cannot be one call — the device does not ramp by itself, takes both
 // apart, or is on already.
 var RecallOn func(ctx context.Context, srv contract.ClusterServer, level uint8) (joined bool, err error)
+
+// Switched is one change of OnOff, as it was stored. By is who made it
+// ([WithAuthor]), nil for anybody.
+type Switched struct {
+	On     bool
+	Origin contract.Origin
+	By     any
+}
+
+// Follower is an On/Off port whose every change of OnOff can be followed in
+// the order stored, with the value of each: a change listener is told that
+// OnOff changed, and by the time it reads it may have changed again.
+// FollowOnOff is false for a server that cannot be followed so.
+type Follower interface {
+	FollowOnOff(stored func(Switched) (tell func(ctx context.Context))) bool
+}
+
+// Follow is [Follower] for srv, an OnOff server; package onoff installs it.
+// stored runs while the change is stored, under the server's lock, so it must
+// not call the server nor wait; tell, where it returns one, runs with the
+// change's telling, before the change listeners, in the order stored.
+var Follow func(srv any, stored func(Switched) (tell func(ctx context.Context))) bool
+
+// authorKey is the context key of who switches.
+type authorKey struct{}
+
+// ModuleRequestKey marks authorKey as a module-owned context key.
+func (authorKey) ModuleRequestKey() {}
+
+// WithAuthor is ctx for a switch author makes, which its changes name.
+func WithAuthor(ctx context.Context, author any) context.Context {
+	return context.WithValue(ctx, authorKey{}, author)
+}
+
+// AuthorOf is the author of ctx's switch, nil for none.
+func AuthorOf(ctx context.Context) any { return ctx.Value(authorKey{}) }
 
 // deviceKey is the context key of the call in the Sink's place.
 type deviceKey struct{}

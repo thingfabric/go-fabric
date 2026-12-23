@@ -511,7 +511,7 @@ func (n *NativeSource) rampOn(ctx context.Context, target uint8, duration func(c
 	n.joining++
 	n.mu.Unlock()
 	defer n.deliver()
-	return n.onOff.(onoffseam.Joiner).SwitchJoined(ctx, true, func(ctx context.Context) error {
+	return n.onOff.(onoffseam.Joiner).SwitchJoined(onoffseam.WithAuthor(ctx, n), true, func(ctx context.Context) error {
 		return n.drive(ctx, target, d, true)
 	})
 }
@@ -576,7 +576,7 @@ func (n *NativeSource) switchOff(ctx context.Context) error {
 	}
 	var err error
 	if j, ok := n.onOff.(onoffseam.Joiner); ok {
-		err = j.SwitchJoined(ctx, false, nil)
+		err = j.SwitchJoined(onoffseam.WithAuthor(ctx, n), false, nil)
 	} else {
 		err = n.onOff.SetOnOff(ctx, false)
 	}

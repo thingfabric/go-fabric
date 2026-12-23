@@ -43,6 +43,14 @@ type Notifier interface {
 	ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 }
 
+// Write is func(*specserver.Tx, context.Context, datatype.AttributeID, any)
+// ([]datatype.AttributeID, error): a controller's write
+// (specserver.Server.MatterWrite) as a part of the Tx, stored at once and told
+// when it commits. It is for a server that holds a queue of its own around the
+// write and tells after it (cluster/onoff). cluster/specserver installs it from
+// its init; this package cannot import it, so the type is in this comment.
+var Write any
+
 // Tx is the collector of one host set, bound to the [Notifier] of the
 // server whose set it is, and to the context of that set. [Begin] makes one that collects; [Now] one that
 // tells every notification at once, the form a setter is handed outside a
