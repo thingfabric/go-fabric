@@ -533,7 +533,7 @@ cluster/core/bridged_device_basic_information.go	2db1306758c8	mirrors behaviour	
 cluster/core/bridged_device_basic_information_identity_parity_matterjs_test.go	dd801e5858c1	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/basic-information-validators.ts	whole	-
 cluster/core/bridged_device_basic_information_parity_test.go	71622c8a3515	mirrors behaviour	matter.js	packages/model/src/standard/elements/bridged-device-basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/capability_minima_parity_matterjs_test.go	9482ce12e788	ported test	matter.js	packages/node/test/behaviors/basic-information/CapabilityMinimaTest.ts	passages	-
-cluster/core/commissioner_control.go	890c4ab34a77	mirrors behaviour	connectedhomeip	src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp	whole	-
+cluster/core/commissioner_control.go	af1a736432a6	mirrors behaviour	connectedhomeip	src/app/clusters/commissioner-control-server/CommissionerControlCluster.cpp	whole	-
 cluster/core/commissioner_control_ctx_test.go	84687f18db2c	own	-	-	whole	-
 cluster/core/committed_ctx.go	756af0e4dd11	own	-	-	whole	-
 cluster/core/configuration_version_parity_matterjs_test.go	8411cdc19009	ported test	matter.js	packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts	passages	-
@@ -1546,7 +1546,7 @@ examples/reference-bridge/bridge_sim_test.go	afacdc27b124	mirrors behaviour	matt
 examples/reference-bridge/camera.go	185571b8b95f	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/camera-avsettingsuserlevel-mgmt/camera-avsettingsuserlevel-manager.cpp	passages	a passage only, camera-avsettingsuserlevel-manager.cpp:144-163,167-214,216-311; the rest of the file is own
 examples/reference-bridge/camera_webrtc.go	c87833ac63cf	mirrors behaviour	connectedhomeip	examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp	whole	-
 examples/reference-bridge/consumer_features_test.go	6315dbc0a56e	mirrors behaviour	connectedhomeip	src/python_testing/TC_CC_2_1.py	whole	-
-examples/reference-bridge/control.go	c56a1219bfe2	mirrors behaviour	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	whole	-
+examples/reference-bridge/control.go	860e563c49f9	mirrors behaviour	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	whole	-
 examples/reference-bridge/control_actions.go	d071e6f7385e	mirrors behaviour	connectedhomeip	examples/all-clusters-app/linux/AllClustersCommandDelegate.cpp	whole	-
 examples/reference-bridge/control_energy_market.go	540a9b63952f	own	-	-	whole	-
 examples/reference-bridge/dcl.go	3e8541fbefbf	own	-	-	whole	-
@@ -1554,7 +1554,7 @@ examples/reference-bridge/dcl_test.go	2bb4f9741779	own	-	-	whole	-
 examples/reference-bridge/fifo_other.go	2f2aa2b961d6	own	-	-	whole	-
 examples/reference-bridge/fifo_unix.go	c77734f82757	own	-	-	whole	-
 examples/reference-bridge/fifo_unix_test.go	36bbdc8e56cf	own	-	-	whole	-
-examples/reference-bridge/fleet.go	3fb6fe1d84c2	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one ends in one function
+examples/reference-bridge/fleet.go	a0241b9544fe	own	matter.js	packages/node/src/behaviors/level-control/LevelControlServer.ts	whole	the names are the commands the level port demands; every one ends in one function
 examples/reference-bridge/fleet_acs.go	4ee937067802	mirrors behaviour	connectedhomeip	examples/all-devices-app/posix/named_pipe/translators/AmbientContextTranslator.cpp	whole	-
 examples/reference-bridge/fleet_appliances.go	f8bfb9a99461	mirrors behaviour	matter.js	support/chip-testing/src/RvcTestInstance.ts	whole	-
 examples/reference-bridge/fleet_cert.go	cb99621ad0b9	own	-	-	whole	-
@@ -1568,14 +1568,14 @@ examples/reference-bridge/fleet_evse.go	89da80755017	parallel structure	connecte
 examples/reference-bridge/fleet_kitchen.go	385432541d6d	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/oven-operational-state-delegate.cpp	whole	-
 examples/reference-bridge/fleet_lighting.go	757e21bdbc79	mirrors behaviour	matter.js	support/chip-testing/src/devices/ExtendedColorLightEndpoint.ts	whole	-
 examples/reference-bridge/fleet_nim.go	a4518b8f368d	own	-	-	whole	-
-examples/reference-bridge/fleet_node.go	e7bce5faafd8	own	-	-	whole	-
+examples/reference-bridge/fleet_node.go	e029f49c57b1	own	-	-	whole	-
 examples/reference-bridge/fleet_safety.go	72488079af33	mirrors behaviour	matter.js	support/chip-testing/src/AllClustersTestInstance.ts	whole	-
 examples/reference-bridge/fleet_sensors.go	beecce2b7b69	mirrors behaviour	matter.js	support/chip-testing/src/simulators/SwitchSimulator.ts	whole	-
 examples/reference-bridge/fleet_servicearea.go	b47c335b26b4	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestServiceAreaServer.ts	whole	-
 examples/reference-bridge/icd.go	89a678a69eae	mirrors behaviour	matter.js	support/chip-testing/src/cluster/IcdTestEventServer.ts	whole	-
 examples/reference-bridge/jointfabric.go	636df16cc368	mirrors behaviour	-	-	whole	-
 examples/reference-bridge/light_switch.go	9607e8f33647	parallel structure	matter.js	support/chip-testing/src/LightSwitchTestInstance.ts	whole	-
-examples/reference-bridge/main.go	c5553e09a6ee	own	-	-	whole	-
+examples/reference-bridge/main.go	80accb3063ae	own	-	-	whole	-
 examples/reference-bridge/media.go	a672af954698	mirrors behaviour	matter.js	support/chip-testing/src/cluster/TestAccountLoginServer.ts	whole	-
 examples/reference-bridge/messages.go	324d8ddcd1a4	mirrors behaviour	connectedhomeip	examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp	whole	-
 examples/reference-bridge/metrics.go	693d55bfb0f6	own	-	-	whole	-
