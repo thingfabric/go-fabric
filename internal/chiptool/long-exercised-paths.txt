@@ -168,6 +168,7 @@ internal/metriclabel/
 internal/moved/
 internal/nodeseam/
 internal/observe/
+internal/onoffseam/
 internal/ordered/
 internal/outbox/
 internal/pairsignal/
