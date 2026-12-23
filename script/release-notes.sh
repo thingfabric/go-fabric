@@ -55,8 +55,8 @@ if [ "$size" -gt "$max" ]; then
 		printf 'The full notes are the CHANGELOG section, longer than a release body may be (%s characters): [CHANGELOG.md § %s](%s/blob/%s/CHANGELOG.md#%s).\n\n' "$size" "$version" "$base" "$tag" "$anchor"
 		printf '| Section | Entries |\n| --- | --- |\n'
 		awk '/^### /{if (name != "") printf "| %s | %d |\n", name, n; name=substr($0, 5); n=0; next} /^- /{n++} END{if (name != "") printf "| %s | %d |\n", name, n}' "$out"
-		breaking=$(grep -c '^- \*\*Breaking' "$out" || true)
-		printf '\n%s entries are marked **Breaking**.\n' "$breaking"
+		breaking=$(grep -cE '^- \*\*(Break|Breaking)\b' "$out" || true)
+		printf '\n%s entries are marked as a break.\n' "$breaking"
 	} >"$short"
 	mv "$short" "$out"
 	echo "release-notes: the section has ${size} characters, above ${max}: the short form" >&2

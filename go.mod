@@ -26,3 +26,5 @@ require (
 )
 
 tool golang.org/x/exp/cmd/apidiff
+
+retract [v0.1.0, v0.45.0] // use v0.46.0 or later
