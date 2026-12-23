@@ -1,5 +1,17 @@
 {
  "carriedRuns": {
+  "THIRD-PARTY-NOTICES.md": [
+   {
+    "hash": "112ad0d71e06cc54",
+    "words": 12,
+    "source": "connectedhomeip",
+    "file": "src/python_testing/TC_RVCCLEANM_1_2.py",
+    "windows": "4fbf6e6a153919d2943a1c0c",
+    "reason": "the path of a source file the table of notices names",
+    "at": "97-298",
+    "from": "18-37"
+   }
+  ],
   "notes/parity/matterjs_tests.md": [
    {
     "hash": "28030bd7874fe21d",

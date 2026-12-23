@@ -132,7 +132,7 @@ ble/esphome/esphometest/esphometest.go	1490b1b7b5a1	0
 ble/esphome/esphometest/esphometest_internal_test.go	0a101bbb32ed	0
 ble/esphome/esphometest/mdns.go	292fcd5dea93	0
 ble/esphome/export_test.go	151eea9de591	0
-ble/esphome/gatt.go	594182079e1c	0
+ble/esphome/gatt.go	2e57adc372cf	0
 ble/esphome/go.mod	60234af96d1e	0
 ble/esphome/header_bytes_ext_test.go	4e8b40e3aa12	0
 ble/esphome/internal/wire/fieldnumber_a8_test.go	956110029998	0
@@ -2297,7 +2297,7 @@ cluster/spec/meteridentification/definition_gen_test.go	cb872f4fa0ab	0
 cluster/spec/meteridentification/server_gen.go	159a24ce83b7	0
 cluster/spec/microwaveovencontrol/definition_gen.go	33fb5654297f	0
 cluster/spec/microwaveovencontrol/definition_gen_test.go	4139d36b3fe3	0
-cluster/spec/microwaveovencontrol/server_gen.go	ccdee2eb8a2c	0
+cluster/spec/microwaveovencontrol/server_gen.go	1aba100b232c	0
 cluster/spec/microwaveovenmode/definition_gen.go	337ea8d0e32a	0
 cluster/spec/microwaveovenmode/definition_gen_test.go	d8737496f0c5	0
 cluster/spec/microwaveovenmode/server_gen.go	a7a8ff24ad8c	0
@@ -5492,7 +5492,7 @@ script/clustergen/names.go	4e0496dcfd65	0
 script/clustergen/nullable_struct_default_p10_test.go	3f2de7d1e918	0
 script/clustergen/port_types_test.go	295648e2eeda	0
 script/clustergen/ports_camera.go	fe44b5366bb6	0
-script/clustergen/ports_device.go	97631aaeeca9	0
+script/clustergen/ports_device.go	7edb4b927567	0
 script/clustergen/ports_jointfabric.go	e973f4b29bbd	0
 script/clustergen/ports_media.go	3c0a858e3180	0
 script/clustergen/ports_tls.go	368feaedacfe	0
@@ -5563,7 +5563,7 @@ script/headercheck/chip.tsv	e8d5acc7b4f4	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	e07b631f832e	0
-script/headercheck/exempt.tsv	44b759935faa	0
+script/headercheck/exempt.tsv	e525dba0e901	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/class.go	f5ae3d937004	0
 script/headercheck/fileheader/comments.go	f2b00d673e6b	0
