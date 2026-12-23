@@ -49,6 +49,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Changed
 
+- **Break:** `groups`, `cluster/core`: the outcome of a group message is `GroupcastTestResultEnum` of `cluster/spec/groupcast`, no longer a `uint8`: `groups.GroupMessageEvent.Result` and `ResultFor`, `core.GroupcastTestingEvent.GroupcastTestResult`. The constants `groups.TestResultSuccess` to `TestResultSendFailure` are gone. Migration: `groupcast.GroupcastTestResultSuccess` and its siblings in their place. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) use none of them.
 - `groups`: the listeners of `Manager.OnGroupMessage` run in the order they were registered, and one that panics is logged and the others still run.
 - `transport/btp`: `Accept` calls `open` without a lock held, so the owner may close the connection in it; the central's writes wait until it returns. The observer hears of the connect before anything else of the connection, and the reason of its end is the one that came first.
 - **Break:** `bdx`: `NewMessenger(ex, clk, timeout)` takes the clock its waits are measured on; nil is `clock.System`. Migration: `bdx.NewMessenger(ex, nil, timeout)`. openccu-loom (0a386c9e), go-ha2fabric (fc8ace1), go-fabric-ui (3b6f76c) and go-fabric-server (4e5a9e4) do not call it.

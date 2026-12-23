@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 )
 
@@ -371,17 +372,17 @@ func TestGroupcastStoreFailures(t *testing.T) {
 func TestGroupMessageListeners(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager(t)
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultFailedAuth}) // no listener
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultFailedAuth}) // no listener
 	var a, b []GroupMessageEvent
 	unA := m.OnGroupMessage(func(ev GroupMessageEvent) { a = append(a, ev) })
 	unB := m.OnGroupMessage(func(ev GroupMessageEvent) { b = append(b, ev) })
 	m.OnGroupMessage(nil)()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultMessageReplay, FabricIndex: 1})
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultMessageReplay, FabricIndex: 1})
 	unA()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultSuccess})
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultSuccess})
 	unB()
-	m.ReportGroupMessage(GroupMessageEvent{Result: TestResultNoAvailableKey})
-	if len(a) != 1 || a[0].Result != TestResultMessageReplay || len(b) != 2 || b[1].Result != TestResultSuccess {
+	m.ReportGroupMessage(GroupMessageEvent{Result: groupcastdef.GroupcastTestResultNoAvailableKey})
+	if len(a) != 1 || a[0].Result != groupcastdef.GroupcastTestResultMessageReplay || len(b) != 2 || b[1].Result != groupcastdef.GroupcastTestResultSuccess {
 		t.Errorf("a=%+v b=%+v", a, b)
 	}
 }

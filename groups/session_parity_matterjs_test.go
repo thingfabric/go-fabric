@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -367,7 +368,7 @@ func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 			ev.HeaderGroupFabricIndex != 1 || !ev.SourceIP.Equal(net.ParseIP("fd00::1")) {
 			t.Errorf("event %+v", ev)
 		}
-		if ev.ResultFor(1) != TestResultFailedAuth || ev.ResultFor(2) != TestResultNoAvailableKey {
+		if ev.ResultFor(1) != groupcastdef.GroupcastTestResultFailedAuth || ev.ResultFor(2) != groupcastdef.GroupcastTestResultNoAvailableKey {
 			t.Errorf("resultFor 1 = %d, 2 = %d; want FailedAuth, NoAvailableKey", ev.ResultFor(1), ev.ResultFor(2))
 		}
 	})

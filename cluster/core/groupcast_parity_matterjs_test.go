@@ -655,7 +655,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	src := net.ParseIP("fe80::1")
 	allowed := true
 	got := report(groups.GroupMessageEvent{
-		Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: 1, HasGroupID: true, SourceIP: src,
+		Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: 1, GroupID: 1, HasGroupID: true, SourceIP: src,
 		HasPath: true, HasEndpoint: true, EndpointID: 3, ClusterID: 6, ElementID: 2, AccessAllowed: &allowed,
 	})
 	if len(got) != 1 {
@@ -668,12 +668,12 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	}
 	// Another fabric's message is not reported; an unauthenticated one is,
 	// on the fabric under test, from the IANA address for an unknown group.
-	if got := report(groups.GroupMessageEvent{Result: groups.TestResultMessageReplay, FabricIndex: 2, GroupID: 1, HasGroupID: true}); len(got) != 0 {
+	if got := report(groups.GroupMessageEvent{Result: groupcastdef.GroupcastTestResultMessageReplay, FabricIndex: 2, GroupID: 1, HasGroupID: true}); len(got) != 0 {
 		t.Errorf("another fabric's message reported: %+v", got)
 	}
-	got = report(groups.GroupMessageEvent{Result: groups.TestResultFailedAuth, CandidateFabrics: []datatype.FabricIndex{1}, HeaderGroupID: 9, HasHeaderGroupID: true, SourceIP: net.IPv4(10, 0, 0, 1)})
+	got = report(groups.GroupMessageEvent{Result: groupcastdef.GroupcastTestResultFailedAuth, CandidateFabrics: []datatype.FabricIndex{1}, HeaderGroupID: 9, HasHeaderGroupID: true, SourceIP: net.IPv4(10, 0, 0, 1)})
 	if len(got) != 1 || got[0].GroupID != nil || got[0].SourceIPAddress != nil ||
-		!slices.Equal(got[0].DestinationIPAddress, net.ParseIP("ff05::fa").To16()) || got[0].GroupcastTestResult != groups.TestResultFailedAuth || got[0].FabricIndex != 1 {
+		!slices.Equal(got[0].DestinationIPAddress, net.ParseIP("ff05::fa").To16()) || got[0].GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth || got[0].FabricIndex != 1 {
 		t.Errorf("FailedAuth event = %+v", got)
 	}
 
@@ -682,7 +682,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	if v, _ := f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004); v != datatype.FabricIndex(0) {
 		t.Errorf("FabricUnderTest after the period = %v", v)
 	}
-	if got := report(groups.GroupMessageEvent{Result: groups.TestResultFailedAuth}); len(got) != 0 {
+	if got := report(groups.GroupMessageEvent{Result: groupcastdef.GroupcastTestResultFailedAuth}); len(got) != 0 {
 		t.Errorf("reported after testing ended: %+v", got)
 	}
 
@@ -1738,25 +1738,25 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		f.join(admin, t, ianaReq(0x0001, []datatype.EndpointNumber{1}, true))
 		enable(t, f, 1)
 		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-			Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: 1, HasGroupID: true,
+			Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: 1, GroupID: 1, HasGroupID: true,
 			SourceIP: net.ParseIP("fd00::1"), HasEndpoint: true, EndpointID: 1, AccessAllowed: &allowed,
 		})
 		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-			Result: groups.TestResultNoAvailableKey, HeaderGroupID: 1, HasHeaderGroupID: true, SourceIP: net.ParseIP("fe80::1"),
+			Result: groupcastdef.GroupcastTestResultNoAvailableKey, HeaderGroupID: 1, HasHeaderGroupID: true, SourceIP: net.ParseIP("fe80::1"),
 		})
-		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{Result: groups.TestResultNoAvailableKey, SourceIP: net.ParseIP("fd00::2")})
+		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{Result: groupcastdef.GroupcastTestResultNoAvailableKey, SourceIP: net.ParseIP("fd00::2")})
 		evs := events(f)
 		if len(evs) != 3 {
 			t.Fatalf("events %+v, want 3", evs)
 		}
-		if e := evs[2]; e.GroupcastTestResult != groups.TestResultNoAvailableKey || e.GroupID != nil || !slices.Equal(e.DestinationIPAddress, iana) {
+		if e := evs[2]; e.GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || e.GroupID != nil || !slices.Equal(e.DestinationIPAddress, iana) {
 			t.Errorf("event 2 %+v", e)
 		}
-		if e := evs[0]; e.GroupcastTestResult != groups.TestResultSuccess || e.GroupID == nil || *e.GroupID != 1 || e.AccessAllowed == nil || !*e.AccessAllowed ||
+		if e := evs[0]; e.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || e.GroupID == nil || *e.GroupID != 1 || e.AccessAllowed == nil || !*e.AccessAllowed ||
 			!slices.Equal(e.SourceIPAddress, net.ParseIP("fd00::1").To16()) || !slices.Equal(e.DestinationIPAddress, iana) {
 			t.Errorf("event 0 %+v", e)
 		}
-		if e := evs[1]; e.GroupcastTestResult != groups.TestResultNoAvailableKey || e.GroupID != nil ||
+		if e := evs[1]; e.GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || e.GroupID != nil ||
 			!slices.Equal(e.SourceIPAddress, net.ParseIP("fe80::1").To16()) || !slices.Equal(e.DestinationIPAddress, iana) {
 			t.Errorf("event 1 %+v", e)
 		}
@@ -1784,7 +1784,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	}
 	rejection := func(candidates []datatype.FabricIndex, group datatype.GroupID, owner uint8) groups.GroupMessageEvent {
 		return groups.GroupMessageEvent{
-			Result: groups.TestResultNoAvailableKey, CandidateFabrics: candidates,
+			Result: groupcastdef.GroupcastTestResultNoAvailableKey, CandidateFabrics: candidates,
 			HeaderGroupID: group, HasHeaderGroupID: true, HeaderGroupFabricIndex: datatype.FabricIndex(owner), SourceIP: net.ParseIP("fd00::1"),
 		}
 	}
@@ -1793,15 +1793,15 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f := twoFabrics(t)
 		for _, fabric := range []uint8{2, 1} {
-			for _, result := range []uint8{groups.TestResultSuccess, groups.TestResultMessageReplay} {
+			for _, result := range []groupcastdef.GroupcastTestResultEnum{groupcastdef.GroupcastTestResultSuccess, groupcastdef.GroupcastTestResultMessageReplay} {
 				f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
 					Result: result, FabricIndex: datatype.FabricIndex(fabric), GroupID: 1, HasGroupID: true, SourceIP: net.ParseIP("fd00::1"),
 				})
 			}
 		}
 		evs := events(f)
-		if len(evs) != 2 || evs[0].FabricIndex != 1 || evs[0].GroupcastTestResult != groups.TestResultSuccess ||
-			evs[1].FabricIndex != 1 || evs[1].GroupcastTestResult != groups.TestResultMessageReplay {
+		if len(evs) != 2 || evs[0].FabricIndex != 1 || evs[0].GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess ||
+			evs[1].FabricIndex != 1 || evs[1].GroupcastTestResult != groupcastdef.GroupcastTestResultMessageReplay {
 			t.Errorf("events %+v, want Success and MessageReplay of fabric 1", evs)
 		}
 	})
@@ -1811,7 +1811,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		f := twoFabrics(t)
 		f.mgr.ReportGroupMessage(rejection(nil, 1, 2))
 		evs := events(f)
-		if len(evs) != 1 || evs[0].FabricIndex != 1 || evs[0].GroupcastTestResult != groups.TestResultNoAvailableKey ||
+		if len(evs) != 1 || evs[0].FabricIndex != 1 || evs[0].GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey ||
 			evs[0].GroupID != nil || !slices.Equal(evs[0].DestinationIPAddress, iana) {
 			t.Errorf("events %+v, want one NoAvailableKey on fabric 1 from the IANA address", evs)
 		}
@@ -1824,7 +1824,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 			f.mgr.ReportGroupMessage(rejection(candidates, 1, 0))
 		}
 		evs := events(f)
-		if len(evs) != 2 || evs[0].GroupcastTestResult != groups.TestResultNoAvailableKey || evs[1].GroupcastTestResult != groups.TestResultFailedAuth ||
+		if len(evs) != 2 || evs[0].GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || evs[1].GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth ||
 			evs[0].FabricIndex != 1 || evs[1].FabricIndex != 1 || evs[0].GroupID != nil || evs[1].GroupID != nil {
 			t.Errorf("events %+v, want NoAvailableKey then FailedAuth on fabric 1 without a group id", evs)
 		}
@@ -1888,7 +1888,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		evs := events(f)
-		if len(evs) != 1 || evs[0].GroupcastTestResult != groups.TestResultFailedAuth || evs[0].GroupID != nil ||
+		if len(evs) != 1 || evs[0].GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth || evs[0].GroupID != nil ||
 			evs[0].FabricIndex != 1 || !slices.Equal(evs[0].DestinationIPAddress, addr.To16()) {
 			t.Errorf("events %+v, want one FailedAuth on fabric 1 without a group id from %v", evs, addr)
 		}
@@ -1920,7 +1920,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		enable(t, f, 1)
 		for _, gid := range []uint16{1, 2} {
 			f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-				Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: datatype.GroupID(gid), HasGroupID: true,
+				Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: 1, GroupID: datatype.GroupID(gid), HasGroupID: true,
 				SourceIP: net.ParseIP("fd00::1"), HasEndpoint: true, EndpointID: 1, AccessAllowed: &allowed,
 			})
 		}
@@ -1949,7 +1949,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		}
 		enable(t, f, 1)
 		f.mgr.ReportGroupMessage(groups.GroupMessageEvent{
-			Result: groups.TestResultSuccess, FabricIndex: 1, GroupID: 2, HasGroupID: true,
+			Result: groupcastdef.GroupcastTestResultSuccess, FabricIndex: 1, GroupID: 2, HasGroupID: true,
 			SourceIP: net.ParseIP("fd00::1"), AccessAllowed: &allowed,
 		})
 		evs := events(f)

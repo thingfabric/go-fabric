@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/contract"
 
@@ -140,19 +141,19 @@ func TestGroupcastEndToEnd(t *testing.T) {
 			t.Fatalf("GroupcastTesting events = %+v, want four", evs)
 		}
 		success, replay, noKey, failed := evs[0], evs[1], evs[2], evs[3]
-		if success.GroupcastTestResult != groups.TestResultSuccess || success.GroupID == nil || *success.GroupID != 0x0202 ||
+		if success.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || success.GroupID == nil || *success.GroupID != 0x0202 ||
 			success.EndpointID == nil || *success.EndpointID != lamps[2] || *success.ClusterID != 0x0006 || *success.ElementID != 0x02 ||
 			success.AccessAllowed == nil || !*success.AccessAllowed || !slices.Equal(success.DestinationIPAddress, groups.MulticastAddress(harnessFabricID, 0x0202).To16()) {
 			t.Errorf("Success event = %+v", success)
 		}
-		if replay.GroupcastTestResult != groups.TestResultMessageReplay || replay.GroupID == nil || *replay.GroupID != 0x0202 {
+		if replay.GroupcastTestResult != groupcastdef.GroupcastTestResultMessageReplay || replay.GroupID == nil || *replay.GroupID != 0x0202 {
 			t.Errorf("replay event = %+v", replay)
 		}
-		if noKey.GroupcastTestResult != groups.TestResultNoAvailableKey || noKey.GroupID != nil ||
+		if noKey.GroupcastTestResult != groupcastdef.GroupcastTestResultNoAvailableKey || noKey.GroupID != nil ||
 			!slices.Equal(noKey.DestinationIPAddress, groups.IANAGroupcastAddress.To16()) {
 			t.Errorf("unknown-key event = %+v (privacy hides the group, so the IANA address is the arrival)", noKey)
 		}
-		if failed.GroupcastTestResult != groups.TestResultFailedAuth || failed.GroupID != nil || failed.FabricIndex != gh.fabric {
+		if failed.GroupcastTestResult != groupcastdef.GroupcastTestResultFailedAuth || failed.GroupID != nil || failed.FabricIndex != gh.fabric {
 			t.Errorf("tampered event = %+v", failed)
 		}
 		if got := gh.counts(); got[uint16(lamps[2])] != 1 {
@@ -302,7 +303,7 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 			t.Fatalf("GroupcastTesting events = %d, want %d", len(evs), 2*rounds)
 		}
 		for i := 0; i < len(evs); i += 2 {
-			if evs[i].GroupcastTestResult != groups.TestResultSuccess || evs[i+1].GroupcastTestResult != groups.TestResultMessageReplay {
+			if evs[i].GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || evs[i+1].GroupcastTestResult != groupcastdef.GroupcastTestResultMessageReplay {
 				t.Fatalf("round %d: events %v then %v, want Success then MessageReplay", i/2, evs[i].GroupcastTestResult, evs[i+1].GroupcastTestResult)
 			}
 		}

@@ -20,6 +20,7 @@ import (
 	"slices"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -66,7 +67,7 @@ func emPlainHeader(sessionID datatype.SessionID, payload []byte) []byte {
 
 // emWantReport asserts err is a rejection whose Event reports result for
 // fabric 1.
-func emWantReport(t *testing.T, err error, result uint8) {
+func emWantReport(t *testing.T, err error, result groupcastdef.GroupcastTestResultEnum) {
 	t.Helper()
 	var rejected *DecodeError
 	if !errors.As(err, &rejected) {
@@ -102,7 +103,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 			if !slices.Equal(r.CandidateFabrics, []datatype.FabricIndex{1}) {
 				t.Fatalf("candidates %v, want [1]", r.CandidateFabrics)
 			}
-			if got := r.Event(emSourceIP).ResultFor(1); got != TestResultFailedAuth {
+			if got := r.Event(emSourceIP).ResultFor(1); got != groupcastdef.GroupcastTestResultFailedAuth {
 				t.Fatalf("result %d, want FailedAuth (never MessageReplay)", got)
 			}
 		}
@@ -119,7 +120,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		datagram := sealGroup(t, op, datatype.GroupID(sid), 2, 1, 0x2000, true, []byte{0x00, 0x50, 0x01})
 		for range 3 {
 			_, err := m.Decode(ctx, datagram)
-			emWantReport(t, err, TestResultFailedAuth)
+			emWantReport(t, err, groupcastdef.GroupcastTestResultFailedAuth)
 		}
 		if n := emWindows(m); n != 0 {
 			t.Fatalf("%d reception windows, want none", n)
@@ -138,7 +139,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 			if msg != nil || !errors.Is(err, ErrNoKey) {
 				t.Fatalf("Decode = %+v, %v; want ErrNoKey", msg, err)
 			}
-			emWantReport(t, err, TestResultNoAvailableKey)
+			emWantReport(t, err, groupcastdef.GroupcastTestResultNoAvailableKey)
 		}
 	})
 
@@ -209,7 +210,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		m, st, _ := secureSessionGroupFabric(t)
 		_, sid := emOpKey(t, st)
 		_, err := m.Decode(ctx, emPlainHeader(sid, make([]byte, 15)))
-		emWantReport(t, err, TestResultFailedAuth)
+		emWantReport(t, err, groupcastdef.GroupcastTestResultFailedAuth)
 	})
 
 	t.Run("reports a privacy group message with a payload shorter than the MIC as failed authentication", func(t *testing.T) {
@@ -218,7 +219,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		// 18 bytes of header, the masked part included.
 		datagram := emCheckIn(t, st, 1, 0x2000, checkIn)[:18+15]
 		_, err := m.Decode(ctx, datagram)
-		emWantReport(t, err, TestResultFailedAuth)
+		emWantReport(t, err, groupcastdef.GroupcastTestResultFailedAuth)
 	})
 
 	t.Run("reports a group message with a payload longer than AES-CCM allows as failed authentication", func(t *testing.T) {
@@ -226,7 +227,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		m, st, _ := secureSessionGroupFabric(t)
 		_, sid := emOpKey(t, st)
 		_, err := m.Decode(ctx, emPlainHeader(sid, make([]byte, 0x10010)))
-		emWantReport(t, err, TestResultFailedAuth)
+		emWantReport(t, err, groupcastdef.GroupcastTestResultFailedAuth)
 	})
 
 	t.Run("reports a short group message on session id 0 as without key", func(t *testing.T) {
@@ -236,7 +237,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		if !errors.Is(err, ErrNoKey) {
 			t.Fatalf("err = %v, want ErrNoKey", err)
 		}
-		emWantReport(t, err, TestResultNoAvailableKey)
+		emWantReport(t, err, groupcastdef.GroupcastTestResultNoAvailableKey)
 	})
 
 	t.Run("tries the keys of a group message whose payload is as long as the MIC", func(t *testing.T) {
@@ -253,7 +254,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		if !r.HasGroupID || r.GroupID != 2 || r.GroupFabricIndex != 1 {
 			t.Fatalf("rejection %+v, want group 2 owned by fabric 1: the key was not tried", r)
 		}
-		emWantReport(t, r, TestResultFailedAuth)
+		emWantReport(t, r, groupcastdef.GroupcastTestResultFailedAuth)
 	})
 
 	// ExchangeManagerTest.ts:728-758: the R or the A flag drops a group data
@@ -358,6 +359,6 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		if !slices.Equal(r.CandidateFabrics, []datatype.FabricIndex{1}) {
 			t.Fatalf("candidates %v, want [1]: the key was tried", r.CandidateFabrics)
 		}
-		emWantReport(t, r, TestResultFailedAuth)
+		emWantReport(t, r, groupcastdef.GroupcastTestResultFailedAuth)
 	})
 }

@@ -7,18 +7,8 @@ import (
 	"net"
 	"slices"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
-)
-
-// GroupcastTestResultEnum values (groupcast.element.ts), the outcome a
-// received group message is reported with.
-const (
-	TestResultSuccess        uint8 = 0
-	TestResultGeneralError   uint8 = 1
-	TestResultMessageReplay  uint8 = 2
-	TestResultFailedAuth     uint8 = 3
-	TestResultNoAvailableKey uint8 = 4
-	TestResultSendFailure    uint8 = 5
 )
 
 // GroupMessageEvent is the outcome of one received group message. Mirrors
@@ -26,8 +16,8 @@ const (
 // SessionManager.ts), which SessionManager.onGroupMessage carries to the
 // Groupcast server's GroupcastTesting.
 type GroupMessageEvent struct {
-	// Result is a GroupcastTestResultEnum value.
-	Result uint8
+	// Result is the outcome.
+	Result groupcastdef.GroupcastTestResultEnum
 	// FabricIndex names the fabric whose key set authenticated the
 	// message, 0 when none did: then the event is the rejection of a
 	// message no candidate key passed ([DecodeError.Event]), and its
@@ -71,14 +61,14 @@ type GroupMessageEvent struct {
 // keys was tried in vain, FailedAuth, or it had none, NoAvailableKey. Mirrors
 // matter.js GroupMessageRejection.resultFor (packages/protocol/src/session/
 // GroupSession.ts:74-81 at effbe2151).
-func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) uint8 {
+func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) groupcastdef.GroupcastTestResultEnum {
 	if ev.FabricIndex != 0 {
 		return ev.Result
 	}
 	if slices.Contains(ev.CandidateFabrics, fabricIndex) {
-		return TestResultFailedAuth
+		return groupcastdef.GroupcastTestResultFailedAuth
 	}
-	return TestResultNoAvailableKey
+	return groupcastdef.GroupcastTestResultNoAvailableKey
 }
 
 // OnGroupMessage registers fn for the outcome of every received group

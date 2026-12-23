@@ -19,6 +19,7 @@ import (
 	"sync"
 	"testing"
 
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -113,7 +114,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 				t.Fatalf("GroupcastTesting events = %+v, want two", evs)
 			}
 			for i, ev := range evs {
-				if ev.GroupcastTestResult != groups.TestResultSuccess || !slices.Equal(ev.SourceIPAddress, ips[i].To16()) {
+				if ev.GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess || !slices.Equal(ev.SourceIPAddress, ips[i].To16()) {
 					t.Errorf("event %d: result %d from %x, want Success from %s", i, ev.GroupcastTestResult, ev.SourceIPAddress, ips[i])
 				}
 			}
@@ -163,7 +164,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 					t.Fatalf("lamp counts %v, want the clean Toggle run once", got)
 				}
 				evs := gh.groupcastTestingEvents(uint64(mark + 1))
-				if len(evs) != 1 || evs[0].GroupcastTestResult != groups.TestResultSuccess {
+				if len(evs) != 1 || evs[0].GroupcastTestResult != groupcastdef.GroupcastTestResultSuccess {
 					t.Fatalf("GroupcastTesting events %+v, want one Success", evs)
 				}
 			})
