@@ -174,7 +174,7 @@ type blockingFabricStore struct {
 }
 
 func (s *blockingFabricStore) LoadFabric(ctx context.Context) (ca.FabricRecord, bool, error) {
-	return ca.FabricRecord{}, false, nil
+	return ca.FabricRecord{}, true, nil // the zero Fabric's
 }
 
 func (s *blockingFabricStore) SaveFabric(context.Context, ca.FabricRecord) error {

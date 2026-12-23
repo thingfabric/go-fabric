@@ -28,7 +28,8 @@ import (
 // returns the default one ([FabricAuthority.DefaultFabric]), which rotates
 // a stored fabric's operational key once per authority — once per runtime
 // — and reports every fabric it creates ([FabricAuthority.OnFabricAdded]).
-// It is safe for concurrent use.
+// It is safe for concurrent use; a store has one authority, as two over one
+// store are not protected from each other.
 //
 // matter.js's FabricManager holds several fabrics under one authority; a Go
 // controller keeps one in its ca.FabricStore, so the authority works on

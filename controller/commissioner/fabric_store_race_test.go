@@ -210,6 +210,48 @@ func TestSetLabelOnAnotherFabricsRecord(t *testing.T) {
 	}
 }
 
+// TestSetLabelOnAnEmptiedStore: a label set on a fabric whose store was
+// emptied since is refused; the operational key does not come back into it.
+func TestSetLabelOnAnEmptiedStore(t *testing.T) {
+	t.Parallel()
+	st := &emptiedFabricStore{st: &ca.MemoryStore{}}
+	f, err := NewFabric(context.Background(), faCA(t), FabricConfig{FabricID: 1, RootNodeID: 1, Label: "before", Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.empty()
+	if err := f.SetLabel(context.Background(), "after"); !errors.Is(err, ErrFabricMismatch) || f.CurrentLabel() != "before" {
+		t.Errorf("SetLabel = %v, label %q; want ErrFabricMismatch and the label unchanged", err, f.CurrentLabel())
+	}
+	if _, found, _ := st.LoadFabric(context.Background()); found {
+		t.Error("the label put the fabric back into the emptied store")
+	}
+}
+
+// emptiedFabricStore is a MemoryStore a test can empty.
+type emptiedFabricStore struct {
+	mu sync.Mutex
+	st *ca.MemoryStore
+}
+
+func (s *emptiedFabricStore) LoadFabric(ctx context.Context) (ca.FabricRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.LoadFabric(ctx)
+}
+
+func (s *emptiedFabricStore) SaveFabric(ctx context.Context, r ca.FabricRecord) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.SaveFabric(ctx, r)
+}
+
+func (s *emptiedFabricStore) empty() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st = &ca.MemoryStore{}
+}
+
 // TestFailedSaveLeavesTheRecord: whatever is minted or renewed, a save that
 // fails returns no fabric and leaves what was stored.
 func TestFailedSaveLeavesTheRecord(t *testing.T) {

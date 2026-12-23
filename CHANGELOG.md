@@ -226,7 +226,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
-- `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and is `ErrFabricMismatch`.
+- `controller/commissioner`: `Fabric.SetLabel` changes the label of the stored record and nothing else. On a fabric loaded before a rotation it stored the replaced key and NOC again; on a store that holds another fabric by now it replaced that one, and on an emptied one it put the key back; both are `ErrFabricMismatch`.
 - `controller/commissioner`: `FabricAuthority.CreateFabric` and `DefaultFabric` hold one lock from the read of the stored fabric to its save. Two calls at once on an empty store both made a fabric and the second replaced the first, whose key, NOC and IPK were then stored nowhere; two at once on a stored one could return a fabric with the key from before the rotation.
 - `cluster/core`: with a store that refuses every write of the ICDCounter, the counter stays within the 1000 values a restart skips; the Check-Ins due go out once a write succeeds. It ran on, so a client that registered then held a start value the restarted device was behind.
 - `secure/mattercert`: `Verifier.Verify` refuses, with `ErrMalformed`, a NOC whose issuer names neither an ICAC nor a root, as matter.js and connectedhomeip do; signed by the fabric's CA it was accepted straight under the root and under an ICAC of id 0.

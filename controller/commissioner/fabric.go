@@ -116,8 +116,11 @@ type Fabric struct {
 }
 
 // fabricRecords is a store of a fabric with the lock everything that changes
-// its record holds from the read the change rests on to the save. The
-// fabrics an authority returns share the authority's.
+// its record holds from the read the change rests on to the save. The lock is
+// the authority's, shared by the fabrics it returns, or, for a fabric of
+// [NewFabric], that fabric's own. It is no lock of the store: two authorities
+// over one store, or a fabric of NewFabric beside an authority, are not
+// protected from each other.
 type fabricRecords struct {
 	mu    *sync.Mutex
 	store ca.FabricStore
@@ -229,7 +232,7 @@ func (f *Fabric) CurrentLabel() string {
 // rule, decision 155): a longer one is [ErrLabel], an unchanged one is
 // nothing. The stored record keeps everything but its label, so a key
 // rotated since f was loaded stays; when the store holds another fabric by
-// now, that is [ErrFabricMismatch] and the record stays as it is. The
+// now, or none, that is [ErrFabricMismatch] and the store stays as it is. The
 // commissioner gives the new label to the nodes it commissions from then on;
 // a client.Registry reconciles it to the nodes commissioned before
 // (Registry.SetFabricLabel).
@@ -252,7 +255,9 @@ func (f *Fabric) setLabel(ctx context.Context, label string) error {
 			return err
 		}
 		if !found {
-			rec = fabricRecord(f, f.CA)
+			// The store was emptied since f was stored: f's record, and the
+			// key in it, is not to come back with a label.
+			return fmt.Errorf("%w: the store holds no fabric any more", ErrFabricMismatch)
 		}
 		if rec.FabricID != f.FabricID || rec.RootNodeID != f.RootNodeID || !bytes.Equal(rec.IPK, f.IPK) {
 			return fmt.Errorf("%w: the store holds another fabric", ErrFabricMismatch)
@@ -279,6 +284,9 @@ func (f *Fabric) setLabel(ctx context.Context, label string) error {
 // the cut label; a failed save is warned and the load goes on, the cut
 // repeated at the next load. cfg.Label itself is still [ErrLabel] when
 // longer.
+//
+// Calls on one store are not serialised with each other, nor with a
+// [FabricAuthority] over it: one owner opens a store's fabric.
 func NewFabric(ctx context.Context, c *ca.CA, cfg FabricConfig) (*Fabric, error) {
 	mu := new(sync.Mutex)
 	mu.Lock() // no one else has it yet: openFabric's rule
