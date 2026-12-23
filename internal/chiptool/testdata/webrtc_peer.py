@@ -67,7 +67,12 @@ class Peer:
         if op == "answer":
             self.client.set_remote_description(req["sdp"], "offer")
             self.client.create_answer()
-            return self.local()
+            # The library's answer leaves the DTLS role open (a=setup:actpass),
+            # which an answer may not (RFC 8842 section 5.3) and the other
+            # end's libdatachannel refuses; the answerer is the client.
+            answer = self.local()
+            answer["sdp"] = answer["sdp"].replace("a=setup:actpass", "a=setup:active")
+            return answer
         if op == "accept":
             self.client.set_remote_description(req["sdp"], "answer")
             return {}

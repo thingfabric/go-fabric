@@ -38,6 +38,9 @@ type goCertCounts struct {
 	// Findings are the steps that fail with a recorded daemon defect,
 	// "<step>: <finding id>".
 	Findings []string `json:"findings,omitempty"`
+	// Prompts is how many prompts of chip's script the DUT answered, for a
+	// case run through one: a pin whose script asks for less moves it.
+	Prompts int `json:"prompts,omitempty"`
 	// Role is "dut" for a case the Go controller runs as the DUT
 	// (roleDUT); empty is the TH.
 	Role string `json:"role,omitempty"`

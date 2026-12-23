@@ -156,9 +156,9 @@ type goCertCase struct {
 	// listen is the DUT daemon's --listen; "" is the Matter port. A case
 	// whose TH device receives group messages leaves the port to it.
 	listen string
-	// declare are PICS codes of the composition daemonArgs adds, which the
-	// committed slices (generated from the default composition) do not
-	// describe; each case states where its values come from.
+	// declare are PICS codes the committed slices do not describe: of the
+	// composition daemonArgs adds, or, for a DUT case, of the Go controller
+	// beyond goTHPICS; each case states where its values come from.
 	declare map[string]string
 	// role is the Go controller's role; the zero value is roleTH.
 	role goRole
@@ -171,6 +171,16 @@ type goCertCase struct {
 	// one the case starts itself (chip's camera-app): no daemon is started,
 	// and the case's PICS and steps' gates name nothing of the daemon's.
 	noDaemon bool
+	// image marks a case that needs the CHIP harness image: a case without
+	// it runs on Go alone. CI runs these in a group of their own
+	// (TestWorkflowGoCertGroups).
+	image bool
+	// observe runs the daemon with --th-observe: the case reads the fields
+	// of the commands it received ([goTH.receivedOpCreds]).
+	observe bool
+	// companion starts what the daemon talks to besides the controllers, on
+	// the test's own cleanup, and returns the daemon's flags for it.
+	companion func(t *testing.T) (daemonArgs []string)
 }
 
 // goStep is one TS step.
@@ -404,7 +414,16 @@ func runGoCertCase(t *testing.T, bin string, flags map[string]bool, pics *commit
 		}
 		return counts, false
 	}
+	if th.script != nil {
+		counts.Steps, counts.StepsSkipped, counts.Prompts = th.script.Steps, th.script.StepsSkipped, th.script.prompts
+	}
 	return counts, true
+}
+
+// scriptCounts are the counts of a chip script and of its prompts answered.
+type scriptCounts struct {
+	caseCounts
+	prompts int
 }
 
 // --- the TH ------------------------------------------------------------------
@@ -427,6 +446,11 @@ type goTH struct {
 	ctrls []*gocontroller.Controller
 	extra []*bridgeProcess
 	logs  syncBuffer
+	// observed is the daemon's --th-observe file, "" without one.
+	observed string
+	// script is what a case run through chip's script did
+	// ([goTH.runPrompted]); its counts are the case's.
+	script *scriptCounts
 	// extraEPs are the DUT's endpoints its daemonArgs add.
 	extraEPs []uint16
 	// local is the host's interface addresses, read once by the first
@@ -558,8 +582,16 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 	}
 	// The DUT serves UnitTesting, as matter.js's all-clusters app does
 	// (bridgeOptions.unitTesting); the TS cases address it on endpoint 1.
-	dut := startBridgeWith(t, bin, flags, bridgeOptions{appPipe: pipe, listen: listen, extraArgs: c.daemonArgs, unitTesting: true})
-	th := &goTH{t: t, ctx: ctx, c: c, bin: bin, flags: flags, pics: pics, dut: dut}
+	if c.companion != nil {
+		c.daemonArgs = append(slices.Clone(c.daemonArgs), c.companion(t)...)
+	}
+	extra, observed := c.daemonArgs, ""
+	if c.observe {
+		observed = filepath.Join(t.TempDir(), "observed.jsonl")
+		extra = append(slices.Clone(extra), "--th-observe", observed)
+	}
+	dut := startBridgeWith(t, bin, flags, bridgeOptions{appPipe: pipe, listen: listen, extraArgs: extra, unitTesting: true})
+	th := &goTH{t: t, ctx: ctx, c: c, bin: bin, flags: flags, pics: pics, dut: dut, observed: observed}
 	// The controllers' log, kept for a failing case's dump.
 	th.log = slog.New(slog.NewTextHandler(&th.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	th.checkTopology()
@@ -712,7 +744,11 @@ func (th *goTH) undeclared(expr string) []string {
 	}
 	var out []string
 	for _, code := range rePICSCode.FindAllString(expr, -1) {
-		if _, ok := goTHPICS[code]; !ok && !slices.Contains(out, code) {
+		_, ok := goTHPICS[code]
+		if !ok {
+			_, ok = th.c.declare[code]
+		}
+		if !ok && !slices.Contains(out, code) {
 			out = append(out, code)
 		}
 	}
