@@ -38,8 +38,8 @@ func TestClientTuningParity(t *testing.T) {
 			t.Fatalf("the device reports no Ethernet: %+v", props)
 		}
 		p := onlyPeer(t, cp)
-		if n := p.Network(); n.ID != peer.NetworkFast || n.AdditionalMrpDelay != 0 {
-			t.Errorf("profile %s margin %v, want fast 0", n.ID, n.AdditionalMrpDelay)
+		if n := p.Network(); n.ID != peer.NetworkFast || n.Margins.Messaging != 0 {
+			t.Errorf("profile %s margin %v, want fast 0", n.ID, n.Margins.Messaging)
 		}
 		// ClientTuningTest.ts:82-91 with the fast medium: the session's
 		// margin is the medium's.
@@ -77,8 +77,8 @@ func TestClientTuningParity(t *testing.T) {
 		if fast.ID != "fast" || fast.Connect == nil || fast.Connect.ID != "fast:connect" {
 			t.Errorf("fast %s connect %+v", fast.ID, fast.Connect)
 		}
-		if fast.AdditionalMrpDelay != 0 || conservative.AdditionalMrpDelay != 1500*time.Millisecond {
-			t.Errorf("margins fast %v conservative %v", fast.AdditionalMrpDelay, conservative.AdditionalMrpDelay)
+		if fast.Margins.Messaging != 0 || conservative.Margins.Messaging != 1500*time.Millisecond {
+			t.Errorf("margins fast %v conservative %v", fast.Margins.Messaging, conservative.Margins.Messaging)
 		}
 	})
 	t.Run("a configured bdxAdditionalMrpDelay propagates to NetworkProfiles", func(t *testing.T) {
@@ -91,10 +91,10 @@ func TestClientTuningParity(t *testing.T) {
 		thread, _ := profiles.Get(peer.NetworkThread)
 		wifi, _ := profiles.Get(peer.NetworkWiFi)
 		conservative, _ := profiles.Get(peer.NetworkConservative)
-		if thread.Margins.BDX != 3*time.Second || thread.AdditionalMrpDelay != 1500*time.Millisecond {
+		if thread.Margins.BDX != 3*time.Second || thread.Margins.Messaging != 1500*time.Millisecond {
 			t.Errorf("thread %+v", thread.Margins)
 		}
-		if wifi.Margins.BDX != 2*time.Second || wifi.AdditionalMrpDelay != time.Second {
+		if wifi.Margins.BDX != 2*time.Second || wifi.Margins.Messaging != time.Second {
 			t.Errorf("wifi %+v", wifi.Margins)
 		}
 		if conservative.Margins.BDX != 1500*time.Millisecond {

@@ -223,10 +223,7 @@ type NetworkProfile struct {
 	ID string
 	// Semaphore throttles the profile's exchanges.
 	Semaphore *Semaphore
-	// AdditionalMrpDelay is the profile's MRP margin.
-	AdditionalMrpDelay time.Duration
-	// Margins are the margins by traffic class: Messaging is
-	// AdditionalMrpDelay, BDX the BDX margin.
+	// Margins are the profile's MRP margins by traffic class.
 	Margins exchange.Margins
 	// Connect and ProbeAddress are the sub-profiles; nil is none.
 	Connect, ProbeAddress *NetworkProfile
@@ -306,10 +303,9 @@ func (n *NetworkProfiles) Configure(id string, limits Limits) *NetworkProfile {
 func (n *NetworkProfiles) configureLocked(id string, limits Limits, inherited time.Duration) *NetworkProfile {
 	delay := limits.AdditionalMrpDelay.Or(inherited)
 	p := &NetworkProfile{
-		ID:                 id,
-		Semaphore:          NewSemaphore(n.clock, "network semaphore "+id, limits.Exchanges, limits.Delay, limits.Timeout),
-		AdditionalMrpDelay: delay,
-		Margins:            exchange.Margins{Messaging: delay, BDX: limits.BDXAdditionalMrpDelay.Or(delay)},
+		ID:        id,
+		Semaphore: NewSemaphore(n.clock, "network semaphore "+id, limits.Exchanges, limits.Delay, limits.Timeout),
+		Margins:   exchange.Margins{Messaging: delay, BDX: limits.BDXAdditionalMrpDelay.Or(delay)},
 	}
 	if limits.Connect.given {
 		p.Connect = n.configureLocked(id+":connect", Limits{ConcreteLimits: limits.Connect.value}, delay)
@@ -326,15 +322,30 @@ func (n *NetworkProfiles) configureLocked(id string, limits Limits, inherited ti
 // Medium is the part of a peer's physical properties that selects its
 // profile, read from its attributes ([Peer.SetMedium]).
 type Medium struct {
-	SupportsThread, SupportsWifi, SupportsEthernet bool
+	Thread, WiFi, Ethernet NetworkInterface
 	// RootEndpointServers is the length of the root endpoint's ServerList.
 	RootEndpointServers int
-	// ThreadActive, WifiActive and EthernetActive report an operational
-	// interface; nil is unknown.
-	ThreadActive, WifiActive, EthernetActive *bool
 	// ThreadChannel is the Thread channel; 0 is unknown.
 	ThreadChannel uint16
 }
+
+// NetworkInterface is what is known of a peer's interface to one kind of
+// network.
+type NetworkInterface struct {
+	// Supported: the peer has one.
+	Supported bool
+	Link      LinkState
+}
+
+// LinkState is whether an interface is operational.
+type LinkState uint8
+
+// Link states. LinkUnknown, the zero value, is a peer that did not say.
+const (
+	LinkUnknown LinkState = iota
+	LinkDown
+	LinkUp
+)
 
 // ForPeer is the profile of p's medium: a peer whose medium is unknown
 // "unknown"; an active (or, without data, a supporting) Thread interface
@@ -358,14 +369,14 @@ func (n *NetworkProfiles) ForMedium(m *Medium) *NetworkProfile {
 	id, limits := NetworkUnknown, n.defaults.Unknown
 	switch {
 	case m == nil:
-	case truth(m.ThreadActive) || (m.ThreadActive == nil && m.SupportsThread):
+	case m.Thread.Link == LinkUp || (m.Thread.Link == LinkUnknown && m.Thread.Supported):
 		id, limits = NetworkThread, n.defaults.Thread
 		if m.ThreadChannel != 0 {
 			id = NetworkThread + ":" + strconv.Itoa(int(m.ThreadChannel))
 		}
-	case truth(m.WifiActive) || (m.WifiActive == nil && m.EthernetActive == nil && m.SupportsWifi):
+	case m.WiFi.Link == LinkUp || (m.WiFi.Link == LinkUnknown && m.Ethernet.Link == LinkUnknown && m.WiFi.Supported):
 		id, limits = NetworkWiFi, n.defaults.WiFi
-	case m.SupportsEthernet || (!m.SupportsWifi && !m.SupportsEthernet && !m.SupportsThread && m.RootEndpointServers > 0):
+	case m.Ethernet.Supported || (!m.WiFi.Supported && !m.Thread.Supported && m.RootEndpointServers > 0):
 		id, limits = NetworkFast, n.defaults.Fast
 	}
 	if p, ok := n.networks[id]; ok {
@@ -373,5 +384,3 @@ func (n *NetworkProfiles) ForMedium(m *Medium) *NetworkProfile {
 	}
 	return n.configureLocked(id, limits, 0)
 }
-
-func truth(b *bool) bool { return b != nil && *b }

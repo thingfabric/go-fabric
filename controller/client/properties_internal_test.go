@@ -75,6 +75,20 @@ func TestIntervalBounds(t *testing.T) {
 	}
 }
 
+// TestPropertiesMedium: each interface goes along with what is known of its
+// link, an unreported one as unknown.
+func TestPropertiesMedium(t *testing.T) {
+	t.Parallel()
+	got := Properties{SupportsThread: true, ThreadActive: ptr(false), SupportsWifi: true, WifiActive: ptr(true), SupportsEthernet: true, ThreadChannel: ptr(uint16(15))}.Medium()
+	want := peer.Medium{
+		Thread: peer.NetworkInterface{Supported: true, Link: peer.LinkDown}, WiFi: peer.NetworkInterface{Supported: true, Link: peer.LinkUp},
+		Ethernet: peer.NetworkInterface{Supported: true}, ThreadChannel: 15,
+	}
+	if got != want {
+		t.Fatalf("medium %+v, want %+v", got, want)
+	}
+}
+
 func networkInterfaces(t *testing.T, nis ...generaldiagnostics.NetworkInterface) spec.Node {
 	t.Helper()
 	e := tlv.NewEncoder()

@@ -324,9 +324,9 @@ func (p *Peer) connectNetwork(opts ConnectOptions) (*NetworkProfile, time.Durati
 		return nil, 0, err
 	}
 	medium := networks.ForPeer(p)
-	margin := medium.AdditionalMrpDelay
+	margin := medium.Margins.Messaging
 	if medium.Connect != nil {
-		margin = medium.Connect.AdditionalMrpDelay
+		margin = medium.Connect.Margins.Messaging
 	}
 	if opts.AdditionalMrpDelay != nil {
 		margin = *opts.AdditionalMrpDelay
