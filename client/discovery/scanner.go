@@ -294,12 +294,14 @@ type instance struct {
 	key  string
 	name *Name
 	// asked queries for the records a PTR's target lacked, since askedAt; nil
-	// when nothing does.
+	// when nothing does. asking keeps the name in the cache meanwhile, which
+	// has no record of it yet.
 	asked   *discovery
 	askedAt time.Time
-	// service and observer follow the name once it has records; nil before.
-	service  *Service
-	observer *nameObserver
+	asking  *nameHold
+	// service and following follow the name once it has records; nil before.
+	service   *Service
+	following *nameHold
 	// device is what the records describe, nil until a TXT makes them one.
 	device *Device
 	// onAddresses waits for the device's first address.
@@ -377,9 +379,6 @@ type Scanner struct {
 	cleanupTimer *timer
 	closed       bool
 }
-
-// keepAlive keeps the name of an instance that is asked for in the cache.
-var keepAlive = &nameObserver{}
 
 // NewScanner returns a scanner on names. Close it when done.
 func NewScanner(names *Names) *Scanner {
@@ -683,7 +682,7 @@ func (s *Scanner) dropUnused(in *instance) {
 
 // ask queries for types of an instance until endAsking.
 func (s *Scanner) ask(in *instance, types []mdns.DNSType) {
-	in.name.on(keepAlive)
+	in.asking = in.name.keep()
 	in.asked = s.names.solicitor.discover(
 		&solicitation{name: in.name, types: types},
 		fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
@@ -697,9 +696,9 @@ func (s *Scanner) endAsking(in *instance) {
 		return
 	}
 	in.asked.leave()
-	in.asked = nil
+	in.asking.release()
+	in.asked, in.asking = nil, nil
 	s.asking--
-	in.name.off(keepAlive)
 	s.dropUnused(in)
 }
 
@@ -708,12 +707,12 @@ func (s *Scanner) unfollow(in *instance) {
 	if in.service == nil {
 		return
 	}
-	in.name.off(in.observer)
+	in.following.release()
 	if in.onAddresses != nil {
 		in.service.offChanged(in.onAddresses)
 	}
 	in.service.close()
-	in.service, in.observer, in.device, in.onAddresses = nil, nil, nil, nil
+	in.service, in.following, in.device, in.onAddresses = nil, nil, nil, nil
 	s.dropUnused(in)
 }
 
@@ -758,8 +757,7 @@ func (s *Scanner) follow(in *instance) {
 	// The view first: it hears of a change before the instance does, which
 	// reads the addresses from it.
 	in.service = newService(s.names, in.name.qname, false)
-	in.observer = &nameObserver{fn: func(ch Changes) { s.changed(in, ch) }}
-	in.name.on(in.observer)
+	in.following = in.name.observe(func(ch Changes) { s.changed(in, ch) })
 	if s.becomeDevice(in) {
 		return
 	}

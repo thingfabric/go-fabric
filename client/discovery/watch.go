@@ -53,7 +53,7 @@ func (n *Names) Watch(suffixes []string, fn func(NameState)) (stop func()) {
 	for i, s := range suffixes {
 		lower[i] = strings.ToLower(s)
 	}
-	w := &watch{n: n, suffixes: lower, fn: fn, names: map[*Name]*nameObserver{}}
+	w := &watch{n: n, suffixes: lower, fn: fn, names: map[*Name]*nameHold{}}
 	n.turn(w.start)
 	return func() { n.turn(w.stop) }
 }
@@ -64,7 +64,7 @@ type watch struct {
 	suffixes []string
 	fn       func(NameState)
 	unlisten func()
-	names    map[*Name]*nameObserver
+	names    map[*Name]*nameHold
 	stopped  bool
 }
 
@@ -78,8 +78,8 @@ func (w *watch) start() {
 func (w *watch) stop() {
 	w.stopped = true
 	w.unlisten()
-	for nm, o := range w.names {
-		nm.off(o)
+	for _, held := range w.names {
+		held.release()
 	}
 	clear(w.names)
 }
@@ -103,10 +103,7 @@ func (w *watch) discovered(nm *Name) {
 	if _, ok := w.names[nm]; ok {
 		return
 	}
-	o := &nameObserver{}
-	o.fn = func(Changes) { w.changed(nm, o) }
-	w.names[nm] = o
-	nm.on(o)
+	w.names[nm] = nm.observe(func(Changes) { w.changed(nm) })
 	if !nm.notified {
 		// A name the packet in progress discovered has its change batch
 		// queued, which the observer now hears; report the others here.
@@ -133,11 +130,11 @@ func (w *watch) hasStopped() bool {
 
 // changed reports a watched name's change; a name that lost its last
 // record is reported once more and released.
-func (w *watch) changed(nm *Name, o *nameObserver) {
+func (w *watch) changed(nm *Name) {
 	st := w.state(nm)
-	if !st.Discovered {
+	if held := w.names[nm]; held != nil && !st.Discovered {
 		delete(w.names, nm)
-		nm.off(o)
+		held.release()
 	}
 	w.tell(st)
 }

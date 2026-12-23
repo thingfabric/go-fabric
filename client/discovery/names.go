@@ -191,7 +191,7 @@ type Names struct {
 	// [Name], [Service] with its [Status], [Solicitor], [Scanner], watch,
 	// browse and resolution built on it, which change together in one turn
 	// ([Names.turn]). It is held for no send, no callback and no wait. Only
-	// the outbox, the discovered listeners and a search's delivery queue have a
+	// the outbox, the listeners and a search's delivery queue have a
 	// lock taken inside it.
 	mu     sync.Mutex
 	closed bool

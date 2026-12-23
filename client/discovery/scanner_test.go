@@ -374,3 +374,22 @@ func TestScanner_InstancesInTheirStates(t *testing.T) {
 		t.Fatalf("%d names kept after Close", got)
 	}
 }
+
+// TestScanner_EndLeavesTheOtherScannersQuestion: two searches run on one cache
+// and both ask for the instance a pointer names; the end of the one, before a
+// record of the instance came, takes nothing from the other, which finds it.
+func TestScanner_EndLeavesTheOtherScannersQuestion(t *testing.T) {
+	t.Parallel()
+	n, _, _ := testNames(t)
+	ended, stays := NewScanner(n), NewScanner(n)
+	defer stays.Close()
+	deliver(t, n, 0, []dns.RR{ptrRR("_matterc._udp.local", cQ, 4500)})
+	if a, b := speculativeCount(t, ended), speculativeCount(t, stays); a != 1 || b != 1 {
+		t.Fatalf("asked for %d and %d instances, want the one by each", a, b)
+	}
+	ended.Close()
+	deliver(t, n, 0, []dns.RR{srvRR(cQ, cHost, 5540, 4500, true), txtRR(cQ, 4500, true, "D=100", "CM=1"), aaaaRR(cHost, "fd00::10", 4500, true)})
+	if got := stays.Discovered(AnyCommissionable()); len(got) != 1 || got[0].InstanceID != cInst {
+		t.Fatalf("the scanner that stays found %+v, want %s", got, cInst)
+	}
+}

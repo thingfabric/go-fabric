@@ -172,7 +172,7 @@ type srvEntry struct {
 	port         uint16
 	priority     uint16
 	weight       uint16
-	observer     *nameObserver
+	hold         *nameHold
 }
 
 // Service is the live view of one DNS-SD service name: its SRV targets,
@@ -186,7 +186,7 @@ type Service struct {
 	resolves bool
 
 	name         *Name
-	nameObserver *nameObserver
+	nameHold     *nameHold
 	services     *omap[string, *srvEntry]
 	addresses    *omap[netip.AddrPort, Address]
 	changed      []*changeObserver
@@ -229,8 +229,7 @@ func newService(names *Names, qname string, resolves bool) *Service {
 	}
 	s.status.s = s
 	s.name = names.get(qname)
-	s.nameObserver = &nameObserver{fn: s.onServiceChanged, resolution: resolves}
-	s.name.on(s.nameObserver)
+	s.nameHold = s.name.follow(s.onServiceChanged, resolves)
 	for _, r := range s.name.records.values() {
 		if r.Type == mdns.DNSTypeSRV {
 			s.updateService(r.TTL, r.SRV.Target, r.SRV.Port, r.SRV.Priority, r.SRV.Weight)
@@ -471,9 +470,9 @@ func (s *Service) close() {
 	}
 	s.closed = true
 	close(s.ended)
-	s.name.off(s.nameObserver)
+	s.nameHold.release()
 	for _, e := range s.services.values() {
-		e.name.off(e.observer)
+		e.hold.release()
 	}
 }
 
@@ -575,8 +574,7 @@ func (s *Service) updateService(ttl time.Duration, target string, port, priority
 		priority:     priority,
 		weight:       weight,
 	}
-	e.observer = &nameObserver{fn: func(c Changes) { s.onAddressChanged(e, c) }, resolution: s.resolves}
-	e.name.on(e.observer)
+	e.hold = e.name.follow(func(c Changes) { s.onAddressChanged(e, c) }, s.resolves)
 	s.onAddressChanged(e, Changes{Name: e.name, Updated: e.name.records.values()})
 	s.services.set(key, e)
 }
@@ -589,7 +587,7 @@ func (s *Service) deleteService(target string, port uint16) {
 		return
 	}
 	s.services.del(key)
-	e.name.off(e.observer)
+	e.hold.release()
 	s.onAddressChanged(e, Changes{Name: e.name, Deleted: e.name.records.values()})
 }
 
@@ -611,7 +609,7 @@ func (s *Service) deleteOldestService() {
 	s.names.logger.Debug("matter.discovery.srv_target_dropped",
 		slog.String("service", s.name.qname), slog.String("target", oldest.host), slog.Int("max", maxServiceTargets))
 	s.services.del(oldestKey)
-	oldest.name.off(oldest.observer)
+	oldest.hold.release()
 	s.onAddressChanged(oldest, Changes{Name: oldest.name, Deleted: oldest.name.records.values()})
 }
 
