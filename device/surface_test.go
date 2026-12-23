@@ -244,7 +244,7 @@ func optionalAttribute(t *testing.T) (cid datatype.ClusterID, attr datatype.Attr
 		ctx := spec.Context(r.Definition, r.Features|clusterMandatedFeatures(r.Definition))
 		for j := range r.Definition.Attributes {
 			a := &r.Definition.Attributes[j]
-			if a.Conformance.Applicability(ctx) == spec.ApplicabilityOptional && a.ID < 0xFFF0 {
+			if a.Conformance.Applicability(ctx) == schema.ApplicabilityOptional && a.ID < 0xFFF0 {
 				return r.ID, a.ID
 			}
 		}

@@ -55,17 +55,17 @@ func (f featureContext) feature(name string) *Feature {
 	return nil
 }
 
-// Revision implements [RevisionContext]: the definition's revision.
+// Revision implements [schema.RevisionContext]: the definition's revision.
 func (f featureContext) Revision() uint16 { return f.def.Revision }
 
 // featuresOnly hides the revision of a context, so a revision condition
-// stays conditional ([RevisionContext]).
-type featuresOnly struct{ FeatureContext }
+// stays conditional ([schema.RevisionContext]).
+type featuresOnly struct{ schema.FeatureContext }
 
 // Context returns the conformance context of a feature selection. It is a
-// [RevisionContext]: a "Rev >= vN" condition is decided against the
+// [schema.RevisionContext]: a "Rev >= vN" condition is decided against the
 // definition's revision.
-func Context(def *Cluster, features uint32) FeatureContext {
+func Context(def *Cluster, features uint32) schema.FeatureContext {
 	return featureContext{def: def, features: features}
 }
 
@@ -84,7 +84,7 @@ func CheckFeatures(def *Cluster, features uint32) error {
 	// :464-468).
 	ctx := featuresOnly{Context(def, features)}
 	type group struct {
-		choice   *Choice
+		choice   *schema.ConformanceChoice
 		selected []string
 		members  []string
 	}
@@ -94,18 +94,18 @@ func CheckFeatures(def *Cluster, features uint32) error {
 		f := &def.Features[fi]
 		selected := features&f.Mask() != 0
 		switch featureApplicability(f.Conformance, ctx) {
-		case ApplicabilityNone:
+		case schema.ApplicabilityNone:
 			if selected {
 				return fmt.Errorf("%w: %s feature %s is not allowed", ErrFeatureSelection, def.Name, f.Title)
 			}
-		case ApplicabilityMandatory:
+		case schema.ApplicabilityMandatory:
 			if !selected {
 				return fmt.Errorf("%w: %s feature %s is mandatory", ErrFeatureSelection, def.Name, f.Title)
 			}
 		default:
 		}
-		ch, expr, ok := f.Conformance.choiceOf()
-		if !ok || expr.Applicability(ctx) == ApplicabilityNone {
+		ch, expr, ok := choiceOf(f.Conformance)
+		if !ok || expr.Applicability(ctx) == schema.ApplicabilityNone {
 			continue
 		}
 		g := groups[ch.Name]
@@ -143,9 +143,9 @@ func CheckFeatures(def *Cluster, features uint32) error {
 // mandatory next to StateForecastReporting whenever STA, PAU, FA or CON is
 // set, a selection matter.js accepts and chip's TC-DEM-2.6 runs (--featureSet
 // 0x7C).
-func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
+func featureApplicability(c schema.Conformance, ctx schema.FeatureContext) schema.Applicability {
 	if c.Op != schema.ConfOtherwise {
-		return assessOuter(c, ctx, false)
+		return c.Applicability(ctx)
 	}
 	provisional := false
 	for i, node := range c.Args {
@@ -158,18 +158,18 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 			continue
 		}
 		applies, demands := featureEntry(node, ctx)
-		if applies == ApplicabilityNone {
+		if applies == schema.ApplicabilityNone {
 			continue // inapplicable here; a later entry may govern
 		}
-		if applies == ApplicabilityConditional {
-			return ApplicabilityConditional
+		if applies == schema.ApplicabilityConditional {
+			return schema.ApplicabilityConditional
 		}
-		if demands == ApplicabilityMandatory && provisional {
-			return ApplicabilityOptional
+		if demands == schema.ApplicabilityMandatory && provisional {
+			return schema.ApplicabilityOptional
 		}
 		return demands
 	}
-	return ApplicabilityNone
+	return schema.ApplicabilityNone
 }
 
 // featureEntry splits one otherwise-list entry into whether it applies to
@@ -179,23 +179,48 @@ func featureApplicability(c Conformance, ctx FeatureContext) Applicability {
 // optional (its choice group is counted by CheckFeatures); a bare feature
 // expression applies where it holds and mandates the feature; M, O, X and
 // the like always apply.
-func featureEntry(node Conformance, ctx FeatureContext) (applies, demands Applicability) {
+func featureEntry(node schema.Conformance, ctx schema.FeatureContext) (applies, demands schema.Applicability) {
 	switch node.Op {
 	case schema.ConfChoice:
-		return featureEntry(arg(node), ctx)
+		return featureEntry(operand(node), ctx)
 	case schema.ConfOptionalIf:
-		return assessInner(arg(node), ctx), ApplicabilityOptional
+		return operand(node).Applicability(ctx), schema.ApplicabilityOptional
 	case schema.ConfOptional, schema.ConfEmpty, "", schema.ConfProvisional:
-		return ApplicabilityMandatory, ApplicabilityOptional
+		return schema.ApplicabilityMandatory, schema.ApplicabilityOptional
 	case schema.ConfMandatory:
-		return ApplicabilityMandatory, ApplicabilityMandatory
+		return schema.ApplicabilityMandatory, schema.ApplicabilityMandatory
 	case schema.ConfDisallowed, schema.ConfDeprecated, schema.ConfObsolete:
-		return ApplicabilityMandatory, ApplicabilityNone
+		return schema.ApplicabilityMandatory, schema.ApplicabilityNone
 	case schema.ConfDesc, schema.ConfRevision:
-		return ApplicabilityConditional, ApplicabilityConditional
+		return schema.ApplicabilityConditional, schema.ApplicabilityConditional
 	default:
-		return assessInner(node, ctx), ApplicabilityMandatory
+		return node.Applicability(ctx), schema.ApplicabilityMandatory
 	}
+}
+
+// choiceOf returns the choice a conformance states at its top level or in
+// one of its otherwise terms ("O.a+", "[LEV].b"), with the expression it
+// qualifies.
+func choiceOf(c schema.Conformance) (*schema.ConformanceChoice, schema.Conformance, bool) {
+	if c.Op == schema.ConfChoice && c.Choice != nil {
+		return c.Choice, operand(c), true
+	}
+	if c.Op == schema.ConfOtherwise {
+		for _, t := range c.Args {
+			if ch, expr, ok := choiceOf(t); ok {
+				return ch, expr, true
+			}
+		}
+	}
+	return nil, schema.Conformance{}, false
+}
+
+// operand is the operand of a unary node.
+func operand(c schema.Conformance) schema.Conformance {
+	if len(c.Args) == 0 {
+		return schema.Conformance{Op: schema.ConfEmpty}
+	}
+	return c.Args[0]
 }
 
 // ResponseOf returns the response command the request command req names
@@ -234,7 +259,7 @@ func (c *Cluster) responseOf(req *Command) *Command {
 // enum supports: matter.js compiles a bare Deprecated flag as optional
 // (conformance-compiler.ts:233-240 at effbe2151), so ACL privilege ProxyView
 // is written as connectedhomeip's TC_ACL_2_4.py step 16 expects.
-func EnumSupported(e *Enum, v uint64, ctx FeatureContext) bool {
+func EnumSupported(e *Enum, v uint64, ctx schema.FeatureContext) bool {
 	for vi := range e.Values {
 		if ev := &e.Values[vi]; ev.Value == v {
 			return memberSupported(ev.Conformance, ctx)
@@ -250,6 +275,6 @@ func EnumSupported(e *Enum, v uint64, ctx FeatureContext) bool {
 
 // memberSupported is whether an enum member of conformance c may be a
 // value under ctx.
-func memberSupported(c Conformance, ctx FeatureContext) bool {
-	return c.Op == schema.ConfDeprecated || c.Applicability(ctx) != ApplicabilityNone
+func memberSupported(c schema.Conformance, ctx schema.FeatureContext) bool {
+	return c.Op == schema.ConfDeprecated || c.Applicability(ctx) != schema.ApplicabilityNone
 }

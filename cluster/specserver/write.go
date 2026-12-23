@@ -5,7 +5,6 @@ package specserver
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
@@ -253,43 +252,23 @@ func enumUndefined(e *spec.Enum, v uint64) bool {
 }
 
 // checkBitConformance refuses a value that sets a bit, or any bit of a
-// multi-bit member, whose conformance the instance's features disallow:
-// each member's conformance compiled with no record around it, judged
-// only where it refuses outright — a nonconformant or disallowed node, or
-// a value that is undefined. A conformance naming something only a record
-// decides (an attribute, an unknown name) or one the compiler cannot
-// decide leaves the bit unjudged. A clear bit is never judged, since the
-// conformance can forbid a bit but not demand it. The
-// refusal is CONSTRAINT_ERROR ([ErrConformance]), matter.js's
-// ConformanceError. Mirrors matter.js
-// packages/node/src/behavior/state/validation/ValueValidator.ts:199-304
-// (createBitmapValidator, the per-member conformance from
-// astToFunction(field, supervisor, { refusalOnly: true })) and
-// conformance-compiler.ts:73-184 (refusalOnly) at effbe2151.
+// multi-bit member, whose conformance the instance's features leave no room
+// for. It is judged on the features alone: a conformance naming something only
+// a record decides (an attribute, an unknown name) leaves it unjudged, as
+// one nobody can read does. A clear bit is never judged, since the
+// conformance can forbid a bit but not demand it. The refusal is
+// CONSTRAINT_ERROR ([ErrConformance]).
+//
+// Mirrors matter.js packages/node/src/behavior/state/validation/
+// ValueValidator.ts:199-304 (createBitmapValidator) at effbe2151.
 func (i *Elements) checkBitConformance(name string, b *spec.Bitmap, n uint64) error {
-	c := &confCompiler{inst: i}
 	for mi := range b.Members {
 		m := &b.Members[mi]
-		if n&m.Mask() == 0 || m.Conformance.Op == "" {
+		if n&m.Mask() == 0 {
 			continue
 		}
-		c.unreadable = false
-		node := c.compile(m.Conformance)
-		if c.unreadable {
-			// Nothing can be held to an unreadable conformance: the bit
-			// stays unjudged and the cluster is served, as in matter.js
-			// (state/validation/ValueValidator.ts:235-243).
-			continue
-		}
-		refused := false
-		switch node.code {
-		case codeNonconformant, codeDisallowed:
-			refused = true
-		case codeValue:
-			refused = !node.value.defined
-		default:
-		}
-		if refused {
+		j := conformanceJudge{elements: i}
+		if j.read(m.Conformance).refuses() && !j.malformed {
 			return spec.Errorf(contract.StatusConstraintError, "%s: %s.%s: conformance %q: the bit must stay clear: %w",
 				i.def.Name, name, m.Name, m.Conformance.Text, ErrConformance)
 		}
@@ -573,59 +552,6 @@ func (i *Elements) satisfiesInt(c spec.Constraint, v *big.Int, peers Siblings) b
 	return true
 }
 
-// boundExact is [Elements.bound] computed exactly ([Elements.evalBoundExact]).
-func (i *Elements) boundExact(b *spec.Bound, peers Siblings) (*big.Rat, bool) {
-	switch {
-	case b == nil:
-		return nil, false
-	case b.Expr != "":
-		return i.evalBoundExact(parseBoundExpr(b.Expr), peers)
-	case b.Ref == "":
-		return new(big.Rat).SetInt64(b.Int), true
-	}
-	v, ok := i.resolveName(b.Ref, peers)
-	if !ok {
-		return nil, false
-	}
-	return ratOf(v)
-}
-
-// ratOf is a numeric value as an exact rational: an integer of any width
-// exactly, a float as the binary value it holds. NaN, the infinities and
-// everything that is not numeric have none.
-func ratOf(v any) (*big.Rat, bool) {
-	v = specbase.Underlying(v)
-	if n, ok := asInt(v); ok {
-		return new(big.Rat).SetInt64(n), true
-	}
-	if n, ok := asUint(v); ok {
-		return new(big.Rat).SetInt(new(big.Int).SetUint64(n)), true
-	}
-	if f, ok := asFloat(v); ok && !math.IsNaN(f) && !math.IsInf(f, 0) {
-		return new(big.Rat).SetFloat64(f), true
-	}
-	return nil, false
-}
-
-func (i *Elements) bound(b *spec.Bound, peers Siblings) (float64, bool) {
-	switch {
-	case b == nil:
-		return 0, false
-	case b.Expr != "":
-		// An expression the generator keeps as its tree — arithmetic,
-		// maxOf / minOf, a dotted reference or a unit value it could not
-		// restate in the type's units — is computed (bound_expr.go).
-		return i.evalBound(parseBoundExpr(b.Expr), peers)
-	case b.Ref == "":
-		return float64(b.Int), true
-	}
-	v, ok := i.resolveName(b.Ref, peers)
-	if !ok {
-		return 0, false
-	}
-	return asFloat(v)
-}
-
 // resolveName is the value of the sibling attribute a reference names, or
 // of a field of it.
 func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
@@ -653,32 +579,6 @@ func (i *Elements) resolveName(ref string, peers Siblings) (any, bool) {
 		}
 	}
 	return v, true
-}
-
-// dottedReference is the qualified name a "." expression tree of
-// references spells ("holdTimeLimits.holdTimeMin"), or "" for any other
-// expression.
-func dottedReference(expr string) string {
-	var node struct {
-		Type string          `json:"type"`
-		Name string          `json:"name"`
-		LHS  json.RawMessage `json:"lhs"`
-		RHS  json.RawMessage `json:"rhs"`
-	}
-	if err := json.Unmarshal([]byte(expr), &node); err != nil {
-		return ""
-	}
-	switch node.Type {
-	case "reference":
-		return node.Name
-	case ".":
-		lhs, rhs := dottedReference(string(node.LHS)), dottedReference(string(node.RHS))
-		if lhs == "" || rhs == "" {
-			return ""
-		}
-		return lhs + "." + rhs
-	}
-	return ""
 }
 
 // structField is the field of struct value v whose name is name, matched

@@ -3427,6 +3427,10 @@ remaining observers run; the command's own work, the facade's FabricRemoved
 clean-up included, is not stopped by a host's observer. Wave v0.36.0, B5
 and C0 (ADR 0025 principle 8, amendment of 2026-12-07). By design: one
 host's defect does not take the node's fabric bookkeeping with it.
+The listeners of an attribute's change (`cluster.AttributeChanges`) are no part of this divergence:
+matter.js's `$Changed` events are `OnlineEvent`s, which log an observer's error and go on
+(`packages/node/src/behavior/internal/ClusterDerivation.ts:263-267`,
+`packages/node/src/behavior/Events.ts:161-163` at `effbe2151`).
 
 ### BD-Matter-WindowCovering-MoverSynchronous — `cover.Mover` runs inside the command, matter.js's movement is a worker
 

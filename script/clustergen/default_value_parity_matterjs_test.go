@@ -18,11 +18,11 @@ func TestDefaultValueParityMatterJS(t *testing.T) {
 	for _, c := range []struct {
 		it, raw, typeName, metatype, want string
 	}{
-		{"counts the units of the type", `{"type":"percent","value":0.01}`, "percent100ths", "integer", "float64(1)"},
-		{"keeps the fraction of a floating point default (double)", `1e-16`, "double", "float", "float64(1e-16)"},
-		{"keeps the fraction of a floating point default (double, 1+ε)", `1.0000000000000002`, "double", "float", "float64(1.0000000000000002)"},
-		{"keeps the fraction of a floating point default (single)", `0.1`, "single", "float", "float64(0.1)"},
-		{"leaves a value with no unit alone", `5`, "uint8", "integer", "float64(5)"},
+		{"counts the units of the type", `{"type":"percent","value":0.01}`, "percent100ths", "integer", "spec.NumberDefault(1)"},
+		{"keeps the fraction of a floating point default (double)", `1e-16`, "double", "float", "spec.NumberDefault(1e-16)"},
+		{"keeps the fraction of a floating point default (double, 1+ε)", `1.0000000000000002`, "double", "float", "spec.NumberDefault(1.0000000000000002)"},
+		{"keeps the fraction of a floating point default (single)", `0.1`, "single", "float", "spec.NumberDefault(0.1)"},
+		{"leaves a value with no unit alone", `5`, "uint8", "integer", "spec.NumberDefault(5)"},
 		{"is absent when the type it derives from requires an entry", ``, "list", "array", ""},
 	} {
 		if got := defaultLiteral([]byte(c.raw), c.typeName, c.metatype); got != c.want {

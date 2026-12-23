@@ -221,7 +221,7 @@ type fieldContract struct {
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:197-226
 // at 0bd06f2.
-func nullComparedNames(c spec.Conformance, into *[]string) {
+func nullComparedNames(c schema.Conformance, into *[]string) {
 	switch c.Op {
 	case schema.ConfOtherwise:
 		for _, clause := range c.Args {
@@ -248,7 +248,7 @@ func nullComparedNames(c spec.Conformance, into *[]string) {
 // isMandatory is matter.js's Conformance.isMandatory: M, or an otherwise
 // list whose first M comes before any P (packages/model/src/aspects/Conformance.ts:84-100
 // of matter.js at effbe2151).
-func isMandatory(c spec.Conformance) bool {
+func isMandatory(c schema.Conformance) bool {
 	switch c.Op {
 	case schema.ConfMandatory:
 		return true

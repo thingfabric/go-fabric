@@ -108,6 +108,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // OptionsBitmap bits (level-control.element.ts:126-130). ExecuteIfOff carries
@@ -419,7 +420,7 @@ func (s *Server) optionsMask() uint8 {
 	var mask uint64
 	ctx := s.inst.Context()
 	for i := range lvldef.OptionsBitmapDef.Members {
-		if m := &lvldef.OptionsBitmapDef.Members[i]; m.Conformance.Applicability(ctx) != spec.ApplicabilityNone {
+		if m := &lvldef.OptionsBitmapDef.Members[i]; m.Conformance.Applicability(ctx) != schema.ApplicabilityNone {
 			mask |= m.Mask()
 		}
 	}

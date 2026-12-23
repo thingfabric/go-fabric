@@ -156,16 +156,13 @@ type settings struct {
 	// self is the device's endpoint number once assembled
 	// ([Device.EndpointNumber]): a default PowerSource names it in its
 	// EndpointList.
-	self     func() (datatype.EndpointNumber, bool)
-	features map[datatype.ClusterID]uint32
-	optional map[datatype.ClusterID]bool
-	servers  map[datatype.ClusterID]contract.ClusterServer
+	self func() (datatype.EndpointNumber, bool)
+	// clusters is what is stated and decided of each cluster ([settings.at]).
+	clusters map[datatype.ClusterID]*clusterSettings
 	// serverOrder is the order the host's servers were declared in; a host
 	// server for a cluster the type does not list is mounted in it.
 	serverOrder []datatype.ClusterID
 	notifier    contract.ChangeNotifier
-	initial     map[datatype.ClusterID]map[datatype.AttributeID]any
-	elements    map[datatype.ClusterID]specserver.Selection
 	// clients are the client clusters [WithClientClusters] declared, in
 	// call order.
 	clients []datatype.ClusterID
@@ -173,28 +170,14 @@ type settings struct {
 	measurements []contract.MeasurementSource
 	// clock is the device's clock, for the servers the device builds.
 	clock clock.Clock
-	// typed are the clusters a generated Declare declared; attach their
-	// hooks once the server is built; ports and transitions what their
-	// kit servers are built with.
-	typed       map[datatype.ClusterID]bool
-	implied     map[datatype.ClusterID]specserver.Selection
-	attach      map[datatype.ClusterID][]func(contract.ClusterServer) error
-	ports       map[datatype.ClusterID]any
-	transitions map[datatype.ClusterID]bool
-	// declared are the clusters whose declaration carries a port or a
-	// feature selection: their self-held server is asked for.
-	declared map[datatype.ClusterID]bool
 	// identify are the hooks of an identifydef.Declare, installed on the
 	// device's Identify handlers ([Device.Identify]).
 	identify []func(contract.ClusterServer) error
 	// identifyType is what an identifydef Declare's Initial states of
 	// IdentifyType (declareIdentify); None when not stated.
 	identifyType identifydef.IdentifyTypeEnum
-	// measured are the clusters a measurement source projects, which the
-	// assembler builds; cut is what the surface policies removed
-	// (compose).
-	measured map[datatype.ClusterID]bool
-	cut      surfaceCut
+	// cut is what the surface policies removed (compose).
+	cut surfaceCut
 	// bindings are the self-held servers' subscriptions on host ports
 	// (defaultBuild.bind), the device's once New succeeds.
 	bindings []func() func()
@@ -202,21 +185,89 @@ type settings struct {
 	// attribute matter.js requires a value of ([Type.RequiredInitial]
 	// measures them).
 	skipInitialCheck bool
-	// generated are the clusters served by the generated default server
-	// (defaultServer's specserver.New, the generated behavior), whose
-	// declared commands [Device.checkDeclaredCommands] holds to a handler.
-	generated map[datatype.ClusterID]*specserver.Server
 }
 
 func newSettings() *settings {
-	return &settings{
-		features: map[datatype.ClusterID]uint32{}, optional: map[datatype.ClusterID]bool{},
-		servers: map[datatype.ClusterID]contract.ClusterServer{}, initial: map[datatype.ClusterID]map[datatype.AttributeID]any{},
-		elements: map[datatype.ClusterID]specserver.Selection{}, typed: map[datatype.ClusterID]bool{}, implied: map[datatype.ClusterID]specserver.Selection{},
-		attach: map[datatype.ClusterID][]func(contract.ClusterServer) error{}, ports: map[datatype.ClusterID]any{},
-		transitions: map[datatype.ClusterID]bool{}, declared: map[datatype.ClusterID]bool{},
-		generated: map[datatype.ClusterID]*specserver.Server{},
+	return &settings{clusters: map[datatype.ClusterID]*clusterSettings{}}
+}
+
+// clusterSettings is what the declarations state about one cluster, and
+// what the construction decides of it.
+type clusterSettings struct {
+	// typed: a generated Declare declared the cluster, which takes one.
+	typed bool
+	// optIn: the declaration mounts the cluster.
+	optIn bool
+	// features is the feature selection, nil for the device type's.
+	features *uint32
+	// initial are the values the server starts with, nil when none are
+	// stated.
+	initial map[datatype.AttributeID]any
+	// elements are the optional elements a declaration selects, implied the
+	// ones a generated Declare's values and handlers bring.
+	elements, implied specserver.Selection
+	// server is the host's own server.
+	server contract.ClusterServer
+	// ports is the declaration the kit's server reads its host ports from,
+	// kitOnly whether it states any ([specserver.ClusterDeclaration]);
+	// transitions runs its commands over time.
+	ports       any
+	kitOnly     bool
+	transitions bool
+	// attach are the hooks installed once the server is built.
+	attach []func(contract.ClusterServer) error
+	// measured: a measurement source projects the cluster, whose server the
+	// assembler builds.
+	measured bool
+	// generated is the generated default server that serves the cluster
+	// (defaultServer), whose declared commands
+	// [Device.checkDeclaredCommands] holds to a handler; nil for any other.
+	generated *specserver.Server
+}
+
+// at is the settings of cluster id.
+func (s *settings) at(id datatype.ClusterID) *clusterSettings {
+	c := s.clusters[id]
+	if c == nil {
+		c = &clusterSettings{}
+		s.clusters[id] = c
 	}
+	return c
+}
+
+// ids are the clusters with settings, in id order.
+func (s *settings) ids() []datatype.ClusterID { return slices.Sorted(maps.Keys(s.clusters)) }
+
+// selects reports whether sel names a feature or an element.
+func selects(sel specserver.Selection) bool {
+	return sel.Features != 0 || len(sel.Attributes)+len(sel.Commands)+len(sel.Events) > 0
+}
+
+// configures reports whether anything is stated of how the kit's server is
+// to be: a feature selection, initial values or elements.
+func (c *clusterSettings) configures() bool {
+	return c.features != nil || c.initial != nil || selects(c.elements)
+}
+
+// names reports whether a declaration names the cluster: a typed one, an
+// opt-in, a server, initial values or elements.
+func (c *clusterSettings) names() bool {
+	return c.typed || c.optIn || c.server != nil || c.initial != nil || selects(c.elements)
+}
+
+// states reports whether any declaration states something of the cluster.
+func (c *clusterSettings) states() bool {
+	return c.names() || c.features != nil || len(c.attach) > 0
+}
+
+// onlyOptIn reports whether the host opts into the cluster and states
+// nothing else about it.
+func (c *clusterSettings) onlyOptIn() bool { return c.optIn && c.server == nil && !c.configures() }
+
+// onlyHostServer reports whether the host supplies its own server for the
+// cluster and states nothing else that needs a requirement to apply to.
+func (c *clusterSettings) onlyHostServer() bool {
+	return c.server != nil && !c.optIn && !c.configures()
 }
 
 // declare collects one declaration. A cluster takes one generated
@@ -253,7 +304,7 @@ func (s *settings) declare(d Declaration) error {
 			}
 			// A cluster is declared once (R2-P6-err-2508): a second
 			// server for it would replace the first.
-			if _, dup := s.servers[o.decl.Cluster]; dup {
+			if s.at(o.decl.Cluster).server != nil {
 				return fmt.Errorf("%w: cluster 0x%08X is declared twice", ErrConfiguration, o.decl.Cluster)
 			}
 		}
@@ -265,10 +316,10 @@ func (s *settings) declare(d Declaration) error {
 	if decl.Cluster != id || id == 0 {
 		return fmt.Errorf("%w: declaration %T states cluster 0x%04X, its ClusterDeclaration 0x%04X", ErrConfiguration, d, id, decl.Cluster)
 	}
-	if s.typed[id] {
+	if s.at(id).typed {
 		return fmt.Errorf("%w: cluster 0x%04X is declared twice", ErrConfiguration, id)
 	}
-	s.typed[id] = true
+	s.at(id).typed = true
 	if id == identifyClusterID {
 		return s.declareIdentify(d, decl)
 	}
@@ -280,7 +331,7 @@ func (s *settings) declare(d Declaration) error {
 		// go on the host's server (HostServer).
 		decl.Initial = nil
 	}
-	if decl.Server != nil && hasPorts(decl.Ports) {
+	if decl.Server != nil && decl.KitOnly {
 		return fmt.Errorf("%w: cluster 0x%04X: a host port or kit setting and a HostServer, they are the kit's server's", ErrConfiguration, id)
 	}
 	if decl.Server != nil {
@@ -301,7 +352,7 @@ func (s *settings) declare(d Declaration) error {
 	// kit's server takes, which a host's server ignores.
 	implied := decl.Elements
 	implied.Attributes = append(implied.Attributes, slices.Sorted(maps.Keys(decl.Initial))...)
-	s.implied[id] = implied
+	s.at(id).implied = implied
 	decl.Elements = specserver.Selection{}
 	// The host's server is mounted as such; the kit's is mounted by the
 	// declaration.
@@ -309,85 +360,35 @@ func (s *settings) declare(d Declaration) error {
 	return nil
 }
 
-// hasPorts reports whether a typed declaration carries something only
-// the kit's server takes: a host port (a non-nil interface field other
-// than its HostServer) or a kit setting (a non-zero plain field the
-// device layer passes into the kit server's configuration, such as
-// wpdef.Declare's MaxSessions). The generated Declare's own plain fields
-// (script/clustergen/declare.go: Initial, Features, NoFeatures, Commands,
-// Events, Transitions) are judged elsewhere and are not settings; its
-// hooks are funcs. Issue #600: a setting beside a HostServer, or without
-// its port, was accepted and ignored.
-func hasPorts(typed any) bool {
-	rv := reflect.ValueOf(typed)
-	if rv.Kind() != reflect.Struct {
-		return false
-	}
-	for i := range rv.NumField() {
-		f := rv.Type().Field(i)
-		switch {
-		case f.Name == "HostServer" || declareField[f.Name]:
-		case f.Type.Kind() == reflect.Interface:
-			if !rv.Field(i).IsNil() {
-				return true
-			}
-		case f.Type.Kind() != reflect.Func && !rv.Field(i).IsZero():
-			return true
-		}
-	}
-	return false
-}
-
-// declareField are the plain fields every generated Declare may carry
-// (script/clustergen/declare.go, Declare's template): not kit settings.
-var declareField = map[string]bool{
-	"Initial": true, "Features": true, "NoFeatures": true,
-	"Commands": true, "Events": true, "Transitions": true,
-}
-
 // merge folds one cluster declaration into the settings.
 func (s *settings) merge(decl specserver.ClusterDeclaration, mount bool) {
-	id := decl.Cluster
-	if mount {
-		s.optional[id] = true
-	}
+	c := s.at(decl.Cluster)
+	c.optIn = c.optIn || mount
 	if decl.HasFeatures {
-		s.features[id] = decl.Features
-		s.declared[id] = true
-	}
-	if hasPorts(decl.Ports) {
-		s.declared[id] = true
+		c.features = &decl.Features
 	}
 	if decl.Initial != nil {
-		m := s.initial[id]
-		if m == nil {
-			m = map[datatype.AttributeID]any{}
-			s.initial[id] = m
+		if c.initial == nil {
+			c.initial = map[datatype.AttributeID]any{}
 		}
-		maps.Copy(m, decl.Initial)
+		maps.Copy(c.initial, decl.Initial)
 	}
-	if el := decl.Elements; len(el.Attributes)+len(el.Commands)+len(el.Events) > 0 || el.Features != 0 {
-		e := s.elements[id]
-		e.Features |= el.Features
-		e.Attributes = append(e.Attributes, el.Attributes...)
-		e.Commands = append(e.Commands, el.Commands...)
-		e.Events = append(e.Events, el.Events...)
-		s.elements[id] = e
-	}
+	c.elements.Features |= decl.Elements.Features
+	c.elements.Attributes = append(c.elements.Attributes, decl.Elements.Attributes...)
+	c.elements.Commands = append(c.elements.Commands, decl.Elements.Commands...)
+	c.elements.Events = append(c.elements.Events, decl.Elements.Events...)
 	if decl.Server != nil {
-		if _, dup := s.servers[id]; !dup {
-			s.serverOrder = append(s.serverOrder, id)
+		if c.server == nil {
+			s.serverOrder = append(s.serverOrder, decl.Cluster)
 		}
-		s.servers[id] = decl.Server
+		c.server = decl.Server
 	}
-	if decl.Transitions {
-		s.transitions[id] = true
-	}
+	c.transitions = c.transitions || decl.Transitions
 	if decl.Attach != nil {
-		s.attach[id] = append(s.attach[id], decl.Attach)
+		c.attach = append(c.attach, decl.Attach)
 	}
 	if decl.Ports != nil {
-		s.ports[id] = decl.Ports
+		c.ports, c.kitOnly = decl.Ports, decl.KitOnly
 	}
 }
 

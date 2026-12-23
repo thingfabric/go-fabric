@@ -179,7 +179,7 @@ func text(t *paritytest.Text) string {
 	return t.Text
 }
 
-func checkEffective(tb testing.TB, what string, eff *paritytest.Effective, c spec.Conformance, a spec.Access) {
+func checkEffective(tb testing.TB, what string, eff *paritytest.Effective, c schema.Conformance, a spec.Access) {
 	tb.Helper()
 	if eff == nil {
 		tb.Errorf("%s: the snapshot has no resolved layer", what)
@@ -447,7 +447,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 // checkAttributeList holds a server's AttributeList against def's
 // conformance: every mandatory attribute listed, none disallowed or
 // undefined (the globals admitted with globalsListed).
-func checkAttributeList(tb testing.TB, def *spec.Cluster, ctx spec.FeatureContext, attrs []datatype.AttributeID, globalsListed bool) {
+func checkAttributeList(tb testing.TB, def *spec.Cluster, ctx schema.FeatureContext, attrs []datatype.AttributeID, globalsListed bool) {
 	tb.Helper()
 	for ai := range def.Attributes {
 		a := &def.Attributes[ai]
@@ -463,12 +463,12 @@ func checkAttributeList(tb testing.TB, def *spec.Cluster, ctx spec.FeatureContex
 	}
 }
 
-func checkPresence(tb testing.TB, cluster, kind, name string, a spec.Applicability, has bool) {
+func checkPresence(tb testing.TB, cluster, kind, name string, a schema.Applicability, has bool) {
 	tb.Helper()
 	switch {
-	case a == spec.ApplicabilityMandatory && !has:
+	case a == schema.ApplicabilityMandatory && !has:
 		tb.Errorf("%s: mandatory %s %s missing", cluster, kind, name)
-	case a == spec.ApplicabilityNone && has:
+	case a == schema.ApplicabilityNone && has:
 		tb.Errorf("%s: %s %s listed but disallowed", cluster, kind, name)
 	}
 }

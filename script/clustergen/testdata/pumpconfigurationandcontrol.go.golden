@@ -111,12 +111,12 @@ const (
 
 // ControlModeEnumDef describes ControlModeEnum.
 var ControlModeEnumDef = &spec.Enum{Name: "ControlModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "ConstantSpeed", Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
-	{Value: 1, Name: "ConstantPressure", Conformance: spec.Conformance{Text: "PRSCONST", Op: schema.ConfName, Name: "PRSCONST"}},
-	{Value: 2, Name: "ProportionalPressure", Conformance: spec.Conformance{Text: "PRSCOMP", Op: schema.ConfName, Name: "PRSCOMP"}},
-	{Value: 3, Name: "ConstantFlow", Conformance: spec.Conformance{Text: "FLW", Op: schema.ConfName, Name: "FLW"}},
-	{Value: 5, Name: "ConstantTemperature", Conformance: spec.Conformance{Text: "TEMP", Op: schema.ConfName, Name: "TEMP"}},
-	{Value: 7, Name: "Automatic", Conformance: spec.Conformance{Text: "AUTO", Op: schema.ConfName, Name: "AUTO"}},
+	{Value: 0, Name: "ConstantSpeed", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
+	{Value: 1, Name: "ConstantPressure", Conformance: schema.Conformance{Text: "PRSCONST", Op: schema.ConfName, Name: "PRSCONST"}},
+	{Value: 2, Name: "ProportionalPressure", Conformance: schema.Conformance{Text: "PRSCOMP", Op: schema.ConfName, Name: "PRSCOMP"}},
+	{Value: 3, Name: "ConstantFlow", Conformance: schema.Conformance{Text: "FLW", Op: schema.ConfName, Name: "FLW"}},
+	{Value: 5, Name: "ConstantTemperature", Conformance: schema.Conformance{Text: "TEMP", Op: schema.ConfName, Name: "TEMP"}},
+	{Value: 7, Name: "Automatic", Conformance: schema.Conformance{Text: "AUTO", Op: schema.ConfName, Name: "AUTO"}},
 }}
 
 // OperationModeEnum is the OperationModeEnum enum8.
@@ -132,10 +132,10 @@ const (
 
 // OperationModeEnumDef describes OperationModeEnum.
 var OperationModeEnumDef = &spec.Enum{Name: "OperationModeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Normal", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Minimum", Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
-	{Value: 2, Name: "Maximum", Conformance: spec.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
-	{Value: 3, Name: "Local", Conformance: spec.Conformance{Text: "LOCAL", Op: schema.ConfName, Name: "LOCAL"}},
+	{Value: 0, Name: "Normal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Minimum", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
+	{Value: 2, Name: "Maximum", Conformance: schema.Conformance{Text: "SPD", Op: schema.ConfName, Name: "SPD"}},
+	{Value: 3, Name: "Local", Conformance: schema.Conformance{Text: "LOCAL", Op: schema.ConfName, Name: "LOCAL"}},
 }}
 
 // PumpStatusBitmap is the PumpStatusBitmap map16.
@@ -156,15 +156,15 @@ const (
 
 // PumpStatusBitmapDef describes PumpStatusBitmap.
 var PumpStatusBitmapDef = &spec.Bitmap{Name: "PumpStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
-	{Name: "DeviceFault", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SupplyFault", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SpeedLow", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "SpeedHigh", Bit: 3, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "LocalOverride", Bit: 4, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Running", Bit: 5, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RemotePressure", Bit: 6, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RemoteFlow", Bit: 7, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "RemoteTemperature", Bit: 8, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "DeviceFault", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SupplyFault", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SpeedLow", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "SpeedHigh", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "LocalOverride", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Running", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RemotePressure", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RemoteFlow", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "RemoteTemperature", Bit: 8, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // SupplyVoltageLowEvent is the SupplyVoltageLow event payload.
@@ -461,19 +461,19 @@ func decodeTurbineOperationEvent(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "PRSCONST", Title: "ConstantPressure", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "PRSCOMP", Title: "CompensatedPressure", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "FLW", Title: "ConstantFlow", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "SPD", Title: "ConstantSpeed", Bit: 3, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "TEMP", Title: "ConstantTemperature", Bit: 4, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "AUTO", Title: "Automatic", Bit: 5, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
-		{Name: "LOCAL", Title: "LocalOperation", Bit: 6, Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "PRSCONST", Title: "ConstantPressure", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PRSCOMP", Title: "CompensatedPressure", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "FLW", Title: "ConstantFlow", Bit: 2, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "SPD", Title: "ConstantSpeed", Bit: 3, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "TEMP", Title: "ConstantTemperature", Bit: 4, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "AUTO", Title: "Automatic", Bit: 5, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+		{Name: "LOCAL", Title: "LocalOperation", Bit: 6, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMaxPressure, Name: "MaxPressure",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -481,7 +481,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxSpeed, Name: "MaxSpeed",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -489,7 +489,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxFlow, Name: "MaxFlow",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -497,7 +497,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinConstPressure, Name: "MinConstPressure",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "PRSCONST, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PRSCONST"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "PRSCONST, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRSCONST"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -505,7 +505,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxConstPressure, Name: "MaxConstPressure",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "PRSCONST, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PRSCONST"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "PRSCONST, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRSCONST"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -513,7 +513,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinCompPressure, Name: "MinCompPressure",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "PRSCOMP, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PRSCOMP"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "PRSCOMP, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRSCOMP"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -521,7 +521,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxCompPressure, Name: "MaxCompPressure",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "PRSCOMP, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PRSCOMP"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "PRSCOMP, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRSCOMP"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -529,7 +529,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinConstSpeed, Name: "MinConstSpeed",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "SPD, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SPD"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "SPD, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SPD"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -537,7 +537,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxConstSpeed, Name: "MaxConstSpeed",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "SPD, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "SPD"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "SPD, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SPD"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -545,7 +545,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinConstFlow, Name: "MinConstFlow",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "FLW, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FLW"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "FLW, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FLW"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -553,7 +553,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxConstFlow, Name: "MaxConstFlow",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "FLW, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "FLW"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "FLW, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FLW"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Default:     spec.NullDefault{},
@@ -561,7 +561,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMinConstTemp, Name: "MinConstTemp",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "TEMP, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TEMP"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "TEMP, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEMP"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "min -27315", Min: &spec.Bound{Int: -27315}},
@@ -570,7 +570,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrMaxConstTemp, Name: "MaxConstTemp",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "TEMP, [AUTO]", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "TEMP"}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
+			Conformance: schema.Conformance{Text: "TEMP, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEMP"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
 			Constraint:  spec.Constraint{Text: "min -27315", Min: &spec.Bound{Int: -27315}},
@@ -579,15 +579,15 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPumpStatus, Name: "PumpStatus",
 			Type:        spec.Type{Name: "PumpStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: PumpStatusBitmapDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrEffectiveOperationMode, Name: "EffectiveOperationMode",
 			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -595,7 +595,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrEffectiveControlMode, Name: "EffectiveControlMode",
 			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ControlModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -603,7 +603,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrCapacity, Name: "Capacity",
 			Type:        spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
@@ -611,7 +611,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrSpeed, Name: "Speed",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
@@ -619,15 +619,15 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrLifetimeRunningHours, Name: "LifetimeRunningHours",
 			Type:        spec.Type{Name: "uint24", Kind: spec.KindUint, Bits: 24},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPower, Name: "Power",
 			Type:        spec.Type{Name: "uint24", Kind: spec.KindUint, Bits: 24},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 			Default:     spec.NullDefault{},
@@ -635,136 +635,136 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrLifetimeEnergyConsumed, Name: "LifetimeEnergyConsumed",
 			Type:        spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrOperationMode, Name: "OperationMode",
 			Type:        spec.Type{Name: "OperationModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationModeEnumDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrControlMode, Name: "ControlMode",
 			Type:        spec.Type{Name: "ControlModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ControlModeEnumDef},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAlarmMask, Name: "AlarmMask",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "D", Op: schema.ConfDeprecated},
+			Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventSupplyVoltageLow, Name: "SupplyVoltageLow", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSupplyVoltageLowEvent,
 		},
 		{
 			ID: EventSupplyVoltageHigh, Name: "SupplyVoltageHigh", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSupplyVoltageHighEvent,
 		},
 		{
 			ID: EventPowerMissingPhase, Name: "PowerMissingPhase", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodePowerMissingPhaseEvent,
 		},
 		{
 			ID: EventSystemPressureLow, Name: "SystemPressureLow", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSystemPressureLowEvent,
 		},
 		{
 			ID: EventSystemPressureHigh, Name: "SystemPressureHigh", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSystemPressureHighEvent,
 		},
 		{
 			ID: EventDryRunning, Name: "DryRunning", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeDryRunningEvent,
 		},
 		{
 			ID: EventMotorTemperatureHigh, Name: "MotorTemperatureHigh", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeMotorTemperatureHighEvent,
 		},
 		{
 			ID: EventPumpMotorFatalFailure, Name: "PumpMotorFatalFailure", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodePumpMotorFatalFailureEvent,
 		},
 		{
 			ID: EventElectronicTemperatureHigh, Name: "ElectronicTemperatureHigh", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeElectronicTemperatureHighEvent,
 		},
 		{
 			ID: EventPumpBlocked, Name: "PumpBlocked", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodePumpBlockedEvent,
 		},
 		{
 			ID: EventSensorFailure, Name: "SensorFailure", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeSensorFailureEvent,
 		},
 		{
 			ID: EventElectronicNonFatalFailure, Name: "ElectronicNonFatalFailure", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeElectronicNonFatalFailureEvent,
 		},
 		{
 			ID: EventElectronicFatalFailure, Name: "ElectronicFatalFailure", Priority: spec.PriorityCritical,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeElectronicFatalFailureEvent,
 		},
 		{
 			ID: EventGeneralFault, Name: "GeneralFault", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeGeneralFaultEvent,
 		},
 		{
 			ID: EventLeakage, Name: "Leakage", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeLeakageEvent,
 		},
 		{
 			ID: EventAirDetection, Name: "AirDetection", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAirDetectionEvent,
 		},
 		{
 			ID: EventTurbineOperation, Name: "TurbineOperation", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeTurbineOperationEvent,
 		},

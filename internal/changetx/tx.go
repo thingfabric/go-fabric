@@ -193,9 +193,8 @@ func (t *Tx) After(fn func()) {
 // Close, or one on a [Now] Tx, does nothing.
 //
 // A step that panics does not drop the steps after it: every step runs,
-// and the first panic is raised again once all have. Within one step the
-// listeners are called as cluster.AttributeChanges calls them, so a
-// panicking listener ends that step's own dispatch.
+// and the first panic is raised again once all have. A listener's panic
+// does not get here: cluster.AttributeChanges contains it.
 func (t *Tx) Close() {
 	t.mu.Lock()
 	if !t.open {

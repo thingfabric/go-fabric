@@ -54,22 +54,6 @@
     "windows": "5372f6b0"
    }
   ],
-  "bridge/subscribe_report.go": [
-   {
-    "hash": "280902c75441b618",
-    "words": 13,
-    "source": "matter.js",
-    "file": "packages/node/src/node/server/ServerSubscription.ts",
-    "windows": "5c23277d232e019149fa1845e42190e8"
-   },
-   {
-    "hash": "8c6e9dd584b4a355",
-    "words": 14,
-    "source": "matter.js",
-    "file": "packages/node/src/node/server/ServerSubscription.ts",
-    "windows": "9e34c08e028ab3ac34261d6941efb874ed7254bf"
-   }
-  ],
   "bridge/subscribe_wiring.go": [
    {
     "hash": "2af1807ac516e9ac",
@@ -103,13 +87,6 @@
    }
   ],
   "bridge/supersession.go": [
-   {
-    "hash": "fc6c3c460b790226",
-    "words": 11,
-    "source": "matter.js",
-    "file": "packages/node/src/node/server/ServerSubscription.ts",
-    "windows": "33493c4f949d572e"
-   },
    {
     "hash": "fc6c3c460b790226",
     "words": 11,

@@ -24,10 +24,10 @@ import (
 func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 	t.Parallel()
 	const (
-		none = spec.ApplicabilityNone
-		opt  = spec.ApplicabilityOptional
-		cond = spec.ApplicabilityConditional
-		mand = spec.ApplicabilityMandatory
+		none = schema.ApplicabilityNone
+		opt  = schema.ApplicabilityOptional
+		cond = schema.ApplicabilityConditional
+		mand = schema.ApplicabilityMandatory
 	)
 	ctx := func(supported ...string) features {
 		f := features{"AA": false, "BB": false}
@@ -38,13 +38,13 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 	}
 	m, o, p, x, z, d := op(schema.ConfMandatory), op(schema.ConfOptional), op(schema.ConfProvisional), op(schema.ConfDisallowed), op(schema.ConfObsolete), op(schema.ConfDeprecated)
 	aa, bb := name("AA"), name("BB")
-	or := func(cs ...spec.Conformance) spec.Conformance { return op(schema.ConfOtherwise, cs...) }
+	or := func(cs ...schema.Conformance) schema.Conformance { return op(schema.ConfOtherwise, cs...) }
 	eq := op(schema.ConfEq, name("SomeField"), name("SomeValue"))
 	for _, c := range []struct {
 		it   string
-		c    spec.Conformance
+		c    schema.Conformance
 		f    features
-		want spec.Applicability
+		want schema.Applicability
 	}{
 		{"resolves plain flags: M", m, ctx(), mand},
 		{"resolves plain flags: O", o, ctx(), opt},
@@ -66,7 +66,7 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 		{"leaves an intended conditional conformance conditional", or(p, op(schema.ConfDesc)), ctx(), cond},
 		{"does not cap a mandatory term preceding the provisional term", or(aa, p), ctx("AA"), mand},
 		{"leaves a term that compares a value conditional: ==", eq, ctx(), cond},
-		{"leaves a term that compares a value conditional: Rev", spec.Conformance{Op: schema.ConfRevision, Rev: 3}, ctx(), cond},
+		{"leaves a term that compares a value conditional: Rev", schema.Conformance{Op: schema.ConfRevision, Rev: 3}, ctx(), cond},
 		{"leaves a term that compares a value conditional: == & !AA", op(schema.ConfAnd, eq, op(schema.ConfNot, aa)), ctx(), cond},
 		{"leaves a term that compares a value conditional: == & AA", op(schema.ConfAnd, eq, aa), ctx("AA"), cond},
 		{"leaves a term that compares a value conditional: !(==)", op(schema.ConfNot, eq), ctx(), cond},
@@ -77,9 +77,9 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 	}
 	for _, c := range []struct {
 		it   string
-		c    spec.Conformance
+		c    schema.Conformance
 		f    features
-		want spec.Applicability
+		want schema.Applicability
 	}{
 		{"makes a deprecated element optional", d, ctx(), opt},
 		{"makes an obsolete element optional", z, ctx(), opt},
@@ -98,7 +98,7 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 	}
 	// provisionality: isMandatory stops at whichever of M and P comes first.
 	for _, c := range []struct {
-		c    spec.Conformance
+		c    schema.Conformance
 		want bool
 	}{
 		{or(p, m), false},
@@ -151,20 +151,20 @@ func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
 		}
 		return f
 	}
-	or := func(cs ...spec.Conformance) spec.Conformance { return op(schema.ConfOr, cs...) }
+	or := func(cs ...schema.Conformance) schema.Conformance { return op(schema.ConfOr, cs...) }
 	for _, c := range []struct {
 		it   string
-		c    spec.Conformance
+		c    schema.Conformance
 		f    features
-		want spec.Applicability
+		want schema.Applicability
 	}{
-		{"makes a mandatory requirement mandatory", op(schema.ConfMandatory), known(), spec.ApplicabilityMandatory},
-		{"makes a disallowed requirement inapplicable", op(schema.ConfDisallowed), known(), spec.ApplicabilityNone},
-		{"applies a satisfied name", or(name("Sit"), name("Lit")), known("Sit"), spec.ApplicabilityMandatory},
-		{"does not apply an unsatisfied name", or(name("Sit"), name("Lit")), known(), spec.ApplicabilityNone},
-		{"leaves a name it cannot judge conditional", name("Ethernet"), features{"Sit": false}, spec.ApplicabilityConditional},
-		{"leaves desc conditional", op(schema.ConfDesc), known(), spec.ApplicabilityConditional},
-		{"keeps an optional fallback optional", op(schema.ConfOtherwise, name("Cooler"), op(schema.ConfOptional)), known(), spec.ApplicabilityOptional},
+		{"makes a mandatory requirement mandatory", op(schema.ConfMandatory), known(), schema.ApplicabilityMandatory},
+		{"makes a disallowed requirement inapplicable", op(schema.ConfDisallowed), known(), schema.ApplicabilityNone},
+		{"applies a satisfied name", or(name("Sit"), name("Lit")), known("Sit"), schema.ApplicabilityMandatory},
+		{"does not apply an unsatisfied name", or(name("Sit"), name("Lit")), known(), schema.ApplicabilityNone},
+		{"leaves a name it cannot judge conditional", name("Ethernet"), features{"Sit": false}, schema.ApplicabilityConditional},
+		{"leaves desc conditional", op(schema.ConfDesc), known(), schema.ApplicabilityConditional},
+		{"keeps an optional fallback optional", op(schema.ConfOtherwise, name("Cooler"), op(schema.ConfOptional)), known(), schema.ApplicabilityOptional},
 	} {
 		if got := c.c.Applicability(c.f); got != c.want {
 			t.Errorf("%s: applicability %d, want %d", c.it, got, c.want)

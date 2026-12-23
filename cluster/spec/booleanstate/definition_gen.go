@@ -76,23 +76,23 @@ func decodeStateChangeEvent(n spec.Node) (any, error) { return spec.DecodeStruct
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "CHGEVENT", Title: "ChangeEvent", Bit: 0, Conformance: spec.Conformance{Text: "[Rev >= v3]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 3}}}},
+		{Name: "CHGEVENT", Title: "ChangeEvent", Bit: 0, Conformance: schema.Conformance{Text: "[Rev >= v3]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 3}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrStateValue, Name: "StateValue",
 			Type:        spec.Type{Name: "bool", Kind: spec.KindBool},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventStateChange, Name: "StateChange", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "CHGEVENT, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "CHGEVENT"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "CHGEVENT, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CHGEVENT"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StateValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StateValue", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStateChangeEvent,
 		},

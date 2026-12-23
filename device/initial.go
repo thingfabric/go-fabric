@@ -110,15 +110,15 @@ func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 // — and the same
 // validation refuses a list whose minimum length is above 0 and an integer
 // whose constraint excludes 0 (constraint.ts:285-295, :170-184).
-// A stated default that the runtime does not resolve (spec.UnresolvedDefault) counts as none.
-func refusedAtInit(t spec.Type, q spec.Quality, c spec.Constraint, def any) bool {
+// A stated default without a value of its own (spec.ReferenceDefault, spec.UnresolvedDefault) counts as none.
+func refusedAtInit(t spec.Type, q spec.Quality, c spec.Constraint, def spec.Default) bool {
 	if q.Nullable {
 		return false
 	}
-	if def != nil {
-		if _, unresolved := def.(spec.UnresolvedDefault); !unresolved {
-			return false
-		}
+	switch def.(type) {
+	case nil, spec.ReferenceDefault, spec.UnresolvedDefault:
+	default:
+		return false
 	}
 	switch t.Kind {
 	case spec.KindEnum, spec.KindString, spec.KindBytes:
@@ -183,7 +183,7 @@ func excludesZero(c spec.Constraint) bool {
 		return true
 	}
 	literal := func(b *spec.Bound) (int64, bool) {
-		if b == nil || b.Ref != "" || b.Expr != "" {
+		if !b.IsInt() {
 			return 0, false
 		}
 		return b.Int, true

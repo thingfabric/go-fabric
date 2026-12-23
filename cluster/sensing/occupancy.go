@@ -488,7 +488,7 @@ func (o *Occupancy) publish() {
 	}
 	o.publishing = true
 	locked := true
-	defer func() { // a listener's panic leaves the next caller to publish
+	defer func() { // a panic below leaves the next caller to publish
 		if !locked {
 			o.mu.Lock()
 		}

@@ -93,77 +93,10 @@ const (
 	ClusterClassNode        ClusterClass = "node"
 )
 
-// ConformanceOp is the node type of a [Conformance]: matter.js's node type
-// verbatim. The generator states every node of the snapshot as one of
-// these constants and fails on a node type it does not know (#125).
-type ConformanceOp string
-
-// Conformance node types.
-const (
-	ConfMandatory   ConformanceOp = "M"
-	ConfOptional    ConformanceOp = "O"
-	ConfProvisional ConformanceOp = "P"
-	ConfDeprecated  ConformanceOp = "D"
-	ConfDisallowed  ConformanceOp = "X"
-	ConfObsolete    ConformanceOp = "Z"
-	ConfEmpty       ConformanceOp = "empty"
-	ConfDesc        ConformanceOp = "desc"
-	ConfName        ConformanceOp = "name"
-	ConfValue       ConformanceOp = "value"
-	ConfChoice      ConformanceOp = "choice"
-	ConfOtherwise   ConformanceOp = "otherwise"
-	ConfOptionalIf  ConformanceOp = "optionalIf"
-	ConfRevision    ConformanceOp = "revision"
-	ConfNot         ConformanceOp = "!"
-	ConfEq          ConformanceOp = "=="
-	ConfNe          ConformanceOp = "!="
-	ConfOr          ConformanceOp = "|"
-	ConfXor         ConformanceOp = "^"
-	ConfAnd         ConformanceOp = "&"
-	ConfDot         ConformanceOp = "."
-	ConfGt          ConformanceOp = ">"
-	ConfLt          ConformanceOp = "<"
-	ConfGte         ConformanceOp = ">="
-	ConfLte         ConformanceOp = "<="
-)
-
 // Condition is the name of a condition a device type declares. The
 // generator states one constant per name parity/schema.json declares
 // (devicetype_requirements_gen.go).
 type Condition string
-
-// Conformance is a conformance expression as matter.js parses it
-// (Conformance.Ast, packages/model/src/aspects/Conformance.ts): the same
-// tree cluster/spec's Conformance evaluates, kept here as a plain value so
-// package schema keeps no dependency. Op is matter.js's node type ("M",
-// "O", "name", "&", "otherwise", …); the zero value is "no conformance
-// stated", which matter.js evaluates as optional.
-type Conformance struct {
-	// Text is the expression as matter.js prints it; set on the root only.
-	Text string
-	Op   ConformanceOp
-	// Name is the referenced name of a "name" node: a condition or a
-	// feature code.
-	Name string
-	// Value is the JSON text of a "value" node.
-	Value string
-	// Rev is the revision of a "revision" node ("Rev >= v4").
-	Rev int
-	// Choice is the parameter of a "choice" node ("O.a+").
-	Choice *ConformanceChoice
-	// Args are the operands, in matter.js's order: the terms of an
-	// otherwise list, [lhs, rhs] of a binary operator, the operand of "!",
-	// an optionalIf or a choice.
-	Args []Conformance
-}
-
-// ConformanceChoice is the parameter of a choice node.
-type ConformanceChoice struct {
-	Name   string
-	Num    int
-	OrMore bool
-	OrLess bool
-}
 
 // CountRange is how many endpoints a requirement wants, of a component device
 // type or with a Descendant condition (RequirementModel.componentCountRange).
@@ -293,22 +226,6 @@ func cloneRequirements(rs []DeviceTypeRequirement) []DeviceTypeRequirement {
 		out[n].Requirements = cloneRequirements(rs[n].Requirements)
 	}
 	return out
-}
-
-// clone is a deep copy of c.
-func (c Conformance) clone() Conformance {
-	if c.Choice != nil {
-		choice := *c.Choice
-		c.Choice = &choice
-	}
-	if c.Args != nil {
-		args := make([]Conformance, len(c.Args))
-		for n := range c.Args {
-			args[n] = c.Args[n].clone()
-		}
-		c.Args = args
-	}
-	return c
 }
 
 // BaseDeviceTypes returns the device types classified "base". A caller judges

@@ -502,7 +502,7 @@ node/nonvolatile.go	matter.js	packages/node/src/behavior/state/managed/Datasourc
 node/reserve.go	matter.js	packages/node/src/storage/server/ServerEndpointStores.ts	20	portion	the statements of the lines
 node/root.go	matter.js	packages/protocol/src/certificate/DeviceCertification.ts	42-79	mirrors behaviour	the order and the outcomes of the steps
 node/session_events.go	matter.js	packages/node/src/behavior/system/sessions/SessionsBehavior.ts	50-95	portion	the statements of the lines
-schema/devicetype_requirements.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
+schema/conformance.go	matter.js	packages/model/src/aspects/Conformance.ts	209-272, 275-309	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/DeviceClassification.ts	12-48	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/common/EndpointComposition.ts	16-31	portion	the statements of the lines
 schema/devicetype_requirements.go	matter.js	packages/model/src/elements/ClusterElement.ts	71-75	portion	the statements of the lines

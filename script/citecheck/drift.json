@@ -666,16 +666,6 @@
     "occurrences": 3
   },
   {
-    "file": "cluster/spec/conformance.go",
-    "line": 70,
-    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
-    "resolved": "packages/model/src/aspects/Conformance.ts",
-    "at": "effbe2151",
-    "identifier": "computeApplicability",
-    "nearest": 913,
-    "occurrences": 2
-  },
-  {
     "file": "cluster/spec/decode_value.go",
     "line": 28,
     "citation": "packages/protocol/src/action/client/InputChunk.ts:300-330",
@@ -687,7 +677,7 @@
   },
   {
     "file": "cluster/spec/features.go",
-    "line": 230,
+    "line": 255,
     "citation": "conformance-compiler.ts:856-860",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "at": "effbe2151",
@@ -899,7 +889,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 772,
+    "line": 759,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "effbe2151",
@@ -1182,6 +1172,16 @@
     "identifier": "SessionManager",
     "nearest": 57,
     "occurrences": 3
+  },
+  {
+    "file": "schema/conformance.go",
+    "line": 107,
+    "citation": "packages/model/src/aspects/Conformance.ts:995-997",
+    "resolved": "packages/model/src/aspects/Conformance.ts",
+    "at": "effbe2151",
+    "identifier": "computeApplicability",
+    "nearest": 913,
+    "occurrences": 2
   },
   {
     "file": "script/devicegen/coverage_test.go",

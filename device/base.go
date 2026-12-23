@@ -55,7 +55,7 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 func withBaseOptional(t *Type, s *settings) *Type {
 	var extra []ClusterRequirement
 	for _, r := range baseOptionalServers() {
-		if _, listed := t.Server(r.ID); listed || !s.names(r.ID) {
+		if _, listed := t.Server(r.ID); listed || !s.at(r.ID).names() {
 			continue
 		}
 		extra = append(extra, r)
@@ -115,7 +115,7 @@ var bridgedPowerSourceServers = sync.OnceValue(func() []ClusterRequirement {
 func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 	var stated bool
 	for _, r := range bridgedPowerSourceServers() {
-		if _, listed := t.Server(r.ID); !listed && r.Conformance == ConditionBridgedPowerSourceInfo && s.names(r.ID) {
+		if _, listed := t.Server(r.ID); !listed && r.Conformance == ConditionBridgedPowerSourceInfo && s.at(r.ID).names() {
 			stated = true
 		}
 	}
@@ -129,7 +129,7 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 		}
 		if r.Conformance != ConditionBridgedPowerSourceInfo {
 			r.Mandatory = true
-		} else if !s.names(r.ID) {
+		} else if !s.at(r.ID).names() {
 			continue
 		}
 		extra = append(extra, r)
@@ -137,15 +137,6 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 	eff := *t
 	eff.Servers = append(slices.Clone(t.Servers), extra...)
 	return &eff, true
-}
-
-// names reports whether a declaration states anything about cluster id: a
-// typed declaration, an opt-in, a server, initial values or elements.
-func (s *settings) names(id datatype.ClusterID) bool {
-	_, server := s.servers[id]
-	_, initial := s.initial[id]
-	_, elements := s.elements[id]
-	return s.typed[id] || s.optional[id] || server || initial || elements
 }
 
 // FixedLabel is the device's typed FixedLabel server — a cluster the Base

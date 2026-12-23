@@ -99,9 +99,9 @@ func (v *HoldTimeLimitsStruct) DecodeTLV(n spec.Node) error {
 
 // HoldTimeLimitsStructDef describes HoldTimeLimitsStruct.
 var HoldTimeLimitsStructDef = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: "{\"type\":\"maxOf\",\"args\":[{\"type\":\"reference\",\"name\":\"holdTimeMin\"},10]}"}}},
-	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
+	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "holdTimeMin"}, {Op: spec.BoundNumber, Num: 10}}}}}},
+	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
 }}
 
 // OccupancyBitmap is the OccupancyBitmap map8.
@@ -114,7 +114,7 @@ const (
 
 // OccupancyBitmapDef describes OccupancyBitmap.
 var OccupancyBitmapDef = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Occupied", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Occupied", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OccupancySensorTypeBitmap is the OccupancySensorTypeBitmap map8.
@@ -129,9 +129,9 @@ const (
 
 // OccupancySensorTypeBitmapDef describes OccupancySensorTypeBitmap.
 var OccupancySensorTypeBitmapDef = &spec.Bitmap{Name: "OccupancySensorTypeBitmap", Bits: 8, Members: []spec.BitmapMember{
-	{Name: "Pir", Bit: 0, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "Ultrasonic", Bit: 1, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Name: "PhysicalContact", Bit: 2, Width: 1, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Pir", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "Ultrasonic", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Name: "PhysicalContact", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OccupancySensorTypeEnum is the OccupancySensorTypeEnum enum8.
@@ -147,10 +147,10 @@ const (
 
 // OccupancySensorTypeEnumDef describes OccupancySensorTypeEnum.
 var OccupancySensorTypeEnumDef = &spec.Enum{Name: "OccupancySensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
-	{Value: 0, Name: "Pir", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 1, Name: "Ultrasonic", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 2, Name: "PirAndUltrasonic", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{Value: 3, Name: "PhysicalContact", Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 0, Name: "Pir", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 1, Name: "Ultrasonic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 2, Name: "PirAndUltrasonic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{Value: 3, Name: "PhysicalContact", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
 // OccupancyChangedEvent is the OccupancyChanged event payload.
@@ -184,28 +184,28 @@ func decodeAttrHoldTimeLimits(n spec.Node) (any, error) {
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,
 	Features: []spec.Feature{
-		{Name: "OTHER", Title: "Other", Bit: 0, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "PIR", Title: "PassiveInfrared", Bit: 1, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "US", Title: "Ultrasonic", Bit: 2, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "PHY", Title: "PhysicalContact", Bit: 3, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "AIR", Title: "ActiveInfrared", Bit: 4, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "RAD", Title: "Radar", Bit: 5, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "RFS", Title: "RfSensing", Bit: 6, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "VIS", Title: "Vision", Bit: 7, Conformance: spec.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &spec.Choice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []spec.Conformance{{Op: schema.ConfOptional}}}},
-		{Name: "OCCEVENT", Title: "OccupancyEvent", Bit: 9, Conformance: spec.Conformance{Text: "[Rev >= v7]", Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfRevision, Rev: 7}}}},
+		{Name: "OTHER", Title: "Other", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PIR", Title: "PassiveInfrared", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "US", Title: "Ultrasonic", Bit: 2, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "PHY", Title: "PhysicalContact", Bit: 3, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "AIR", Title: "ActiveInfrared", Bit: 4, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "RAD", Title: "Radar", Bit: 5, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "RFS", Title: "RfSensing", Bit: 6, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "VIS", Title: "Vision", Bit: 7, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+		{Name: "OCCEVENT", Title: "OccupancyEvent", Bit: 9, Conformance: schema.Conformance{Text: "[Rev >= v7]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 7}}}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrOccupancy, Name: "Occupancy",
 			Type:        spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef},
-			Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory},
+			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}},
 		},
 		{
 			ID: AttrOccupancySensorType, Name: "OccupancySensorType",
 			Type:        spec.Type{Name: "OccupancySensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OccupancySensorTypeEnumDef},
-			Conformance: spec.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -213,7 +213,7 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrOccupancySensorTypeBitmap, Name: "OccupancySensorTypeBitmap",
 			Type:        spec.Type{Name: "OccupancySensorTypeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancySensorTypeBitmapDef},
-			Conformance: spec.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Constraint:  spec.Constraint{Text: "0 to 7", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 7}},
@@ -221,15 +221,15 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrHoldTime, Name: "HoldTime",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "O", Op: schema.ConfOptional},
+			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Constraint:  spec.Constraint{Text: "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax", Min: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMin\"}}"}, Max: &spec.Bound{Expr: "{\"type\":\".\",\"lhs\":{\"type\":\"reference\",\"name\":\"holdTimeLimits\"},\"rhs\":{\"type\":\"reference\",\"name\":\"holdTimeMax\"}}"}},
+			Constraint:  spec.Constraint{Text: "holdTimeLimits.holdTimeMin to holdTimeLimits.holdTimeMax", Min: &spec.Bound{Ref: "holdTimeLimits.holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeLimits.holdTimeMax"}},
 		},
 		{
 			ID: AttrHoldTimeLimits, Name: "HoldTimeLimits",
 			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: HoldTimeLimitsStructDef},
-			Conformance: spec.Conformance{Text: "HoldTime", Op: schema.ConfName, Name: "HoldTime"},
+			Conformance: schema.Conformance{Text: "HoldTime", Op: schema.ConfName, Name: "HoldTime"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 			Decode:      decodeAttrHoldTimeLimits,
@@ -237,86 +237,86 @@ var Definition = &spec.Cluster{
 		{
 			ID: AttrPirOccupiedToUnoccupiedDelay, Name: "PirOccupiedToUnoccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "[HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPirUnoccupiedToOccupiedDelay, Name: "PirUnoccupiedToOccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}, {Op: schema.ConfName, Name: "PirUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}, {Op: schema.ConfName, Name: "PirUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPirUnoccupiedToOccupiedThreshold, Name: "PirUnoccupiedToOccupiedThreshold",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedDelay, [HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}, {Op: schema.ConfName, Name: "PirUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []spec.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedDelay, [HoldTime & (PIR | !PIR & !US & !PHY)], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}, {Op: schema.ConfName, Name: "PirUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PIR"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PHY"}}}}}}}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrUltrasonicOccupiedToUnoccupiedDelay, Name: "UltrasonicOccupiedToUnoccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[HoldTime & US], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "[HoldTime & US], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUltrasonicUnoccupiedToOccupiedDelay, Name: "UltrasonicUnoccupiedToOccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}, {Op: schema.ConfName, Name: "UltrasonicUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}, {Op: schema.ConfName, Name: "UltrasonicUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrUltrasonicUnoccupiedToOccupiedThreshold, Name: "UltrasonicUnoccupiedToOccupiedThreshold",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "HoldTime & US & UltrasonicUnoccupiedToOccupiedDelay, [HoldTime & US], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}, {Op: schema.ConfName, Name: "UltrasonicUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & US & UltrasonicUnoccupiedToOccupiedDelay, [HoldTime & US], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}, {Op: schema.ConfName, Name: "UltrasonicUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "US"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 		{
 			ID: AttrPhysicalContactOccupiedToUnoccupiedDelay, Name: "PhysicalContactOccupiedToUnoccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "[HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "[HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPhysicalContactUnoccupiedToOccupiedDelay, Name: "PhysicalContactUnoccupiedToOccupiedDelay",
 			Type:        spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16},
-			Conformance: spec.Conformance{Text: "HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}, {Op: schema.ConfName, Name: "PhysicalContactUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}, {Op: schema.ConfName, Name: "PhysicalContactUnoccupiedToOccupiedThreshold"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
-			Default:     float64(0),
+			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrPhysicalContactUnoccupiedToOccupiedThreshold, Name: "PhysicalContactUnoccupiedToOccupiedThreshold",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
-			Conformance: spec.Conformance{Text: "HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedDelay, [HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}, {Op: schema.ConfName, Name: "PhysicalContactUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []spec.Conformance{{Op: schema.ConfAnd, Args: []spec.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
+			Conformance: schema.Conformance{Text: "HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedDelay, [HoldTime & PHY], D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}, {Op: schema.ConfName, Name: "PhysicalContactUnoccupiedToOccupiedDelay"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HoldTime"}, {Op: schema.ConfName, Name: "PHY"}}}}}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 			Constraint:  spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}},
-			Default:     float64(1),
+			Default:     spec.NumberDefault(1),
 		},
 	},
 	Events: []spec.Event{
 		{
 			ID: EventOccupancyChanged, Name: "OccupancyChanged", Priority: spec.PriorityInfo,
-			Conformance: spec.Conformance{Text: "OCCEVENT, O", Op: schema.ConfOtherwise, Args: []spec.Conformance{{Op: schema.ConfName, Name: "OCCEVENT"}, {Op: schema.ConfOptional}}},
+			Conformance: schema.Conformance{Text: "OCCEVENT, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OCCEVENT"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: spec.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOccupancyChangedEvent,
 		},
