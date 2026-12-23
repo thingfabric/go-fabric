@@ -1016,7 +1016,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (stepResult, error) {
 	}
 	// A host that installs establishing (node) installs the session
 	// establishing here, before the Success is sent; it is established at
-	// the Success's first transmission ([Bridge.handleCase],
+	// the Success's first transmission ([Bridge.answerEstablished],
 	// [CaseAdapter.completeEstablishment]). Mirrors matter.js
 	// packages/protocol/src/session/case/CaseServer.ts:324-341 at effbe2151.
 	if _, err := a.install(est); err != nil {

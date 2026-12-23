@@ -343,11 +343,11 @@ func (b *Bridge) paseSessionsCloser() (closeNow func(), ids []datatype.SessionID
 	}
 	// Named for closing, the sessions are closing: no new PASE exchange
 	// waits for the response their close follows ([Bridge.paseSessionExists]).
-	b.gate.markClosing(ids)
+	b.gate.closes.begin(ids, false)
 	return func() {
 		for _, id := range ids {
 			_ = reg.Close(id) // gone already: nothing to clear
 		}
-		b.gate.unmarkClosing(ids...)
+		b.gate.closes.end(ids...)
 	}, ids
 }

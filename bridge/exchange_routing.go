@@ -31,6 +31,10 @@ const timedSweepInterval = time.Minute
 // Each table is safe by itself; what has to be one step over a table is a lock
 // beside it.
 type exchangeRouting struct {
+	// sessionTurns counts the handler turns running per secure session
+	// ([Bridge.enterSessionTurn]), the entry dropped when the session closes
+	// ([Bridge.SessionClosed]).
+	sessionTurns table[datatype.SessionID, *atomic.Int32]
 	// exchangeSrcs is where an acknowledgement owed on an exchange goes: the
 	// route its message came by and the peer's identity. The ack pump uses
 	// this to route synthesised StandaloneAck datagrams back to the
@@ -349,4 +353,27 @@ func (r *exchangeRouting) endWriteChunk(key mrp.ExchangeKey, tx *im.WriteTransac
 		return
 	}
 	tx.Release()
+}
+
+// turnCounter returns sessionID's turn counter, made on first use
+// ([Bridge.enterSessionTurn]).
+func (r *exchangeRouting) turnCounter(sessionID datatype.SessionID) *atomic.Int32 {
+	turn, ok := r.sessionTurns.Load(sessionID)
+	if !ok {
+		turn, _ = r.sessionTurns.LoadOrStore(sessionID, new(atomic.Int32))
+	}
+	return turn
+}
+
+// turnsOf is the number of handler turns running on sessionID.
+func (r *exchangeRouting) turnsOf(sessionID datatype.SessionID) int32 {
+	if turn, ok := r.sessionTurns.Load(sessionID); ok {
+		return turn.Load()
+	}
+	return 0
+}
+
+// forgetTurns drops sessionID's turn counter.
+func (r *exchangeRouting) forgetTurns(sessionID datatype.SessionID) {
+	r.sessionTurns.Delete(sessionID)
 }

@@ -9894,7 +9894,7 @@ RevokeCommissioning that looked for a PASE session first
 (`packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:144-147`).
 Here that session is closed and the fail-safe it armed ends, whichever of the
 two comes first: when the acceptor went while the Pake3 was handled, as soon
-as its handler returns (`bridge/pase_step.go`, `inPaseStep`); when the pairing
+as its handler returns (`bridge/pase_step.go`, `takePaseStep`); when the pairing
 completed after the revoke closed the open PASE sessions, once the window is
 closed (`closePASESessionsOf`). Only what belongs to that window
 goes: a session established in a window opened since stays, with the
