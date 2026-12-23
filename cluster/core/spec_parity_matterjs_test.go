@@ -130,10 +130,12 @@ func TestBridgedDeviceBasicInformationMatchesTheGeneratedDefinition(t *testing.T
 	}
 	spectest.CheckServer(t, bare, bdbidef.Definition, 0)
 	full, err := NewBridgedDeviceBasicInformation(BridgedConfig{
-		NodeLabel: "Lamp", UniqueID: "u1", VendorName: "V", VendorID: 0x1234, ProductName: "P", ProductID: 1,
-		HardwareVersion: 1, HardwareVersionStr: "1", SoftwareVersion: 1, SoftwareVersionStr: "1",
-		ManufacturingDate: "20260101", PartNumber: "PN", ProductURL: "https://example.org", ProductLabel: "L",
-		SerialNumber: "S", ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)},
+		NodeLabel: "Lamp", UniqueID: "u1", Stated: bdbidef.Patch{
+			VendorName: new("V"), VendorId: new(datatype.VendorID(0x1234)), ProductName: new("P"), ProductId: new(uint16(1)),
+			HardwareVersion: new(uint16(1)), HardwareVersionString: new("1"), SoftwareVersion: new(uint32(1)), SoftwareVersionString: new("1"),
+			ManufacturingDate: new("20260101"), PartNumber: new("PN"), ProductUrl: new("https://example.org"), ProductLabel: new("L"),
+			SerialNumber: new("S"), ProductAppearance: &bidef.ProductAppearanceStruct{Finish: 2, PrimaryColor: spec.ValueOf[bidef.ColorEnum](3)},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

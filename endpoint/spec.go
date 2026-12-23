@@ -64,7 +64,7 @@ type Spec struct {
 	// BridgedBasicInformation is what the host states of the bridged
 	// device's BridgedDeviceBasicInformation (the typed declaration's
 	// Initial, device.New): an attribute it sets is served with that
-	// value. VendorName, VendorID, ProductName, ProductID, ProductLabel
+	// value, 0 and the empty string included. VendorName, VendorID, ProductName, ProductID, ProductLabel
 	// and SerialNumber are served only when stated — the module derives
 	// none of them (review E17, finding 128, W2-D5a) — and NodeLabel only
 	// when stated here or as FriendlyName or a host name (review II,

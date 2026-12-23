@@ -88,7 +88,7 @@ type uniqueIDHolder struct {
 // more than the UniqueID.
 func (r *assemblyRun) claimUniqueID(salt [16]byte, s *Spec) error {
 	stated := s.BridgedBasicInformation.UniqueId
-	uid := bridgedUniqueID(salt, s.StableKey, stated)
+	uid := s.UniqueID(salt)
 	if held, taken := r.uniqueIDs[uid]; taken && (held.stated || stated != nil) {
 		return fmt.Errorf("%w: %s and %s: %q", ErrUniqueIDShared, held.key, s.StableKey, uid)
 	}
