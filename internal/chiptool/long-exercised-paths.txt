@@ -36,7 +36,7 @@
 #     (:573-580). NetworkInterfaces (:123) is a UserPrompt step
 #     (PICS_USER_PROMPT, :271-273), and BootReason (:373-376) and the fault
 #     lists (:382-435) are skipped by PICS in the harness run
-#     (testdata/pics/ep0.txt:666-669): not read here.
+#     (testdata/pics/ep0.txt has none of their codes): not read here.
 #   2.2: manual, every step disabled (:38-186; chip-cases.golden.json:4024).
 #   2.3: TestEventTriggersEnabled (:38-42), TestEventTrigger (:64-105),
 #     PayloadTestRequest (:107-155).

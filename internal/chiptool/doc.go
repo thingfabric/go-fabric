@@ -97,11 +97,14 @@
 //
 // The PICS is generated from the device: testdata/gen_pics.py reads the
 // commissioned daemon with one wildcard read and writes a slice per endpoint
-// (testdata/pics/ep<N>.txt) with CHIP's own derivation helpers. Each case
-// runs with CHIP's ci-pics-values, the hand declarations a device cannot
-// report (testdata/reference-bridge.pics, which may not touch a generated
-// code), and the slice of the endpoint under test. TC-IDM-10.4 holds every
-// slice against the device.
+// (testdata/pics/ep<N>.txt) with CHIP's own derivation helpers: the codes of
+// what the endpoint has. A code that is not in a slice is 0. Each case runs
+// with CHIP's ci-pics-values, the hand declarations a device cannot report
+// (testdata/reference-bridge.pics, which may not touch a generated code), and
+// the slice of the endpoint under test, completed inside the image by a 0 for
+// every other server-side code so that it overrides ci-pics-values; the
+// completed slice stays with the run. TC-IDM-10.4 holds every slice against
+// the device, TestCommittedSlicesMatchComposition without the harness.
 //
 // The reference daemon offers the out-of-band controls the CHIP cases
 // expect, off by default: a named pipe for CHIP-style JSON commands

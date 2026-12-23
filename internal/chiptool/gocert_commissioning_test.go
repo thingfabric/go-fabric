@@ -1323,7 +1323,7 @@ var (
 
 // cnetDeclare are the NetworkCommissioning codes of the daemon with
 // --wifi-sim, the CNETWIFI row's composition, as its generated slice states
-// them (testdata/pics-wifi-sim/ep0.txt:510-536); the committed default
+// them (testdata/pics-wifi-sim/ep0.txt, its CNET codes; one it does not have is 0); the committed default
 // slices describe the Ethernet composition.
 var cnetDeclare = map[string]string{
 	"CNET.S":         "1",

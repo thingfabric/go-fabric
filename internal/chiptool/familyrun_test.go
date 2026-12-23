@@ -190,8 +190,9 @@ var reEventCode = regexp.MustCompile(`^[A-Za-z0-9]+\.S\.E[0-9A-Fa-f]+$`)
 
 // devicePICS generates the per-endpoint PICS slices from a commissioned
 // daemon with testdata/gen_pics.py (CHIP's own derivation helpers), holds
-// them against testdata/pics/ (rewritten under -update-chip-cases), and
-// composes the files the cases run with.
+// what each endpoint has against testdata/pics/ (rewritten under
+// -update-chip-cases), and composes the files the cases run with from the
+// slices as completed for the run.
 func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags map[string]bool) *picsSet {
 	t.Helper()
 	work := newCaseWork(t, h)
@@ -278,7 +279,9 @@ func devicePICS(ctx context.Context, t *testing.T, h *harness, bin string, flags
 		if _, err := fmt.Sscanf(e.Name(), "ep%d.txt", &ep); err != nil {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(out, e.Name())) //nolint:gosec // the generator's output
+		// The committed slice is what the endpoint has; the case runs with the
+		// same completed by a 0 for everything else (testdata/gen_pics.py).
+		data, err := os.ReadFile(filepath.Join(out, "reported", e.Name())) //nolint:gosec // the generator's output
 		if err != nil {
 			t.Fatal(err)
 		}

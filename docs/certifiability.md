@@ -222,11 +222,16 @@ cases:
 1. `internal/chiptool/testdata/gen_pics.py` reads the commissioned daemon with
    one wildcard read and writes a slice per endpoint
    (`internal/chiptool/testdata/pics/ep<N>.txt`) with CHIP's own derivation
-   helpers (`matter/testing/pics.py`): every server-side cluster, attribute,
-   command, feature and event code of every spec cluster, 0 or 1, plus the
-   derivable MCORE codes (commissionee, bridge, OTA roles, multi-endpoint
-   groups). Mandatory events follow from spec conformance and from the
-   device types the endpoint lists (OperationCompletion on a LaundryWasher).
+   helpers (`matter/testing/pics.py`): the codes of the server clusters,
+   attributes, commands and features the endpoint reports, of the events they
+   have to emit, and the derivable MCORE codes (commissionee, bridge, OTA roles,
+   multi-endpoint groups). Mandatory events follow from spec conformance and
+   from the device types the endpoint lists (OperationCompletion on a
+   LaundryWasher). A code that is not in a slice is 0; for the run the same
+   script completes the slice inside the harness image by those zeros, which
+   take back what `ci-pics-values` sets for CHIP's own app. The completed list
+   is not committed. `TestCommittedSlicesMatchComposition` holds every row to
+   what the daemon says it serves, without the harness.
 2. `internal/chiptool/testdata/reference-bridge.pics` holds the declarations a
    device cannot report — transport (Ethernet only), onboarding (QR and
    11-digit manual code, no NFC, no UI), DNS-SD keys, the attestation material

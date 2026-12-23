@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
@@ -126,9 +127,11 @@ var picsOmitted = []uint32{0x0029, 0x002A}
 // endpoint, and the two the same server clusters. Slices of endpoints a
 // variant had lost reached main that way and stopped its families (#839).
 //
-// What it does not check: attributes, commands, features and events (a run
-// does, devicePICS), and by name only the clusters clusterFamilies names; of
-// the others it compares the number. The thread variant's border router is
+// Of a cluster clusterFamilies names, the attributes, commands and features
+// have to be the slice's as well, and each event of the slice one the daemon
+// says the cluster emits; which of its events are mandatory, and so in the
+// slice, a run decides (devicePICS). Of the other clusters it compares the
+// number. The thread variant's border router is
 // otbrtest's, whose answers decide no endpoint and no cluster of the daemon
 // (examples/reference-bridge/otbr.go newDemoBorderRouter).
 func TestCommittedSlicesMatchComposition(t *testing.T) {
@@ -173,7 +176,7 @@ func TestCommittedSlicesMatchComposition(t *testing.T) {
 
 // servedClusters runs the daemon's --dump-surface in a composition and
 // returns the server clusters of every endpoint.
-func servedClusters(t *testing.T, bin, variant string) map[uint16][]uint32 {
+func servedClusters(t *testing.T, bin, variant string) map[uint16][]surface.Cluster {
 	t.Helper()
 	args := append([]string{"--dump-surface"}, compositionArgs(func(string) bool { return true }, variant)...)
 	if i := slices.Index(args, otbrURL); i >= 0 {
@@ -195,16 +198,13 @@ func servedClusters(t *testing.T, bin, variant string) map[uint16][]uint32 {
 	if err := json.Unmarshal(out, &rep); err != nil {
 		t.Fatal(err)
 	}
-	served := map[uint16][]uint32{}
+	served := map[uint16][]surface.Cluster{}
 	for _, ep := range append([]surface.Endpoint{rep.Effective.Root}, rep.Effective.Endpoints...) {
 		n := uint16(ep.Number)
 		if _, ok := served[n]; ok {
 			t.Fatalf("the dump gives the endpoint number %d twice", n)
 		}
-		served[n] = []uint32{}
-		for _, c := range ep.Clusters {
-			served[n] = append(served[n], uint32(c.ID))
-		}
+		served[n] = ep.Clusters
 	}
 	return served
 }
@@ -261,7 +261,7 @@ func readPICS(file string) (map[string]string, error) {
 
 // sliceProblems compares a composition's endpoints with the slices it runs
 // with: its own (nil for the default composition), else the default's.
-func sliceProblems(served map[uint16][]uint32, defaults, own map[uint16]map[string]string) []string {
+func sliceProblems(served map[uint16][]surface.Cluster, defaults, own map[uint16]map[string]string) []string {
 	var problems []string
 	committed := own
 	if own == nil {
@@ -289,14 +289,25 @@ func sliceProblems(served map[uint16][]uint32, defaults, own map[uint16]map[stri
 		}
 		n := 0
 		var missing []string
-		for _, id := range served[ep] {
+		var elements []string
+		for i := range served[ep] {
+			c := &served[ep][i]
+			id := uint32(c.ID)
 			if slices.Contains(picsOmitted, id) {
 				continue
 			}
 			n++
-			if name, ok := clusterFamilies[id]; ok && !have[name] {
+			name, ok := clusterFamilies[id]
+			switch {
+			case !ok:
+			case !have[name]:
 				missing = append(missing, fmt.Sprintf("0x%04X (%s)", id, name))
+			default:
+				elements = append(elements, elementProblems(name, c, codes)...)
 			}
+		}
+		if len(elements) > 0 {
+			problems = append(problems, fmt.Sprintf("endpoint %d: %s", ep, strings.Join(elements, ", ")))
 		}
 		if len(missing) > 0 {
 			problems = append(problems, fmt.Sprintf("endpoint %d serves %s, its slice does not", ep, strings.Join(missing, ", ")))
@@ -308,17 +319,90 @@ func sliceProblems(served map[uint16][]uint32, defaults, own map[uint16]map[stri
 	return problems
 }
 
+// elementProblems compares a cluster's codes in a slice with what the daemon
+// serves of it.
+func elementProblems(name string, c *surface.Cluster, codes map[string]string) []string {
+	const global = 0xF000 // the global elements have no code
+	served := map[string]bool{}
+	for _, id := range c.Attributes {
+		if id < global {
+			served[fmt.Sprintf("%s.S.A%04x", name, uint32(id))] = true
+		}
+	}
+	for _, id := range c.Accepted {
+		served[fmt.Sprintf("%s.S.C%02x.Rsp", name, uint32(id))] = true
+	}
+	for _, id := range c.Generated {
+		served[fmt.Sprintf("%s.S.C%02x.Tx", name, uint32(id))] = true
+	}
+	for bit := range 32 {
+		if c.FeatureMap&(1<<bit) != 0 {
+			served[fmt.Sprintf("%s.S.F%02x", name, bit)] = true
+		}
+	}
+	emits := map[string]bool{}
+	for _, id := range c.Events {
+		emits[fmt.Sprintf("%s.S.E%02x", name, uint32(id))] = true
+	}
+	var out []string
+	for code, v := range codes {
+		if strings.HasPrefix(code, name+".S.") && v == "1" && !served[code] && !emits[code] {
+			out = append(out, "the slice has "+code+", the daemon does not")
+		}
+	}
+	for code := range served {
+		if codes[code] != "1" {
+			out = append(out, "the daemon has "+code+", the slice does not")
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestSlicesHoldOnlyWhatTheDeviceHas: a committed slice has no code at 0. The
+// list of all codes is CHIP's data model's and is made inside the harness image
+// for a run (testdata/gen_pics.py).
+func TestSlicesHoldOnlyWhatTheDeviceHas(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob(filepath.Join("testdata", "pics*", "ep*.txt"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no committed slices (%v)", err)
+	}
+	for _, f := range files {
+		codes, err := readPICS(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(codes) == 0 {
+			t.Errorf("%s is empty", f)
+		}
+		for code, v := range codes {
+			if v != "1" {
+				t.Errorf("%s states %s=%s; what an endpoint has not is left out", f, code, v)
+			}
+		}
+	}
+}
+
 // TestSliceProblems is the check's negative control: each way a committed
 // slice and the composition part, and the composition that has none.
 func TestSliceProblems(t *testing.T) {
 	t.Parallel()
-	onOff := map[string]string{"OO.S": "1", "OO.S.A0000": "1", "LVL.S": "0", "MCORE.IDM.S": "1"}
-	level := map[string]string{"OO.S": "0", "LVL.S": "1"}
+	onOff := map[string]string{"OO.S": "1", "OO.S.A0000": "1", "OO.S.C02.Rsp": "1", "OO.S.F00": "1", "OO.S.E01": "1", "MCORE.IDM.S": "1"}
+	level := map[string]string{"LVL.S": "1"}
 	root := map[string]string{"ACL.S": "1"}
-	served := map[uint16][]uint32{0: {0x001F, 0x002A}, 1: {0x0006}}
+	bare := func(ids ...datatype.ClusterID) (out []surface.Cluster) {
+		for _, id := range ids {
+			out = append(out, surface.Cluster{ID: id})
+		}
+		return out
+	}
+	light := surface.Cluster{ID: 0x0006, FeatureMap: 1, Attributes: []datatype.AttributeID{0, 0xFFFD}, Accepted: []datatype.CommandID{2}, Events: []datatype.EventID{0, 1}}
+	other := surface.Cluster{ID: 0x0006, FeatureMap: 2, Attributes: []datatype.AttributeID{0x4000}, Generated: []datatype.CommandID{2}}
+	served := map[uint16][]surface.Cluster{0: bare(0x001F, 0x002A), 1: {light}}
 	defaults := map[uint16]map[string]string{0: root, 1: onOff}
 	for name, tc := range map[string]struct {
-		served        map[uint16][]uint32
+		served        map[uint16][]surface.Cluster
 		defaults, own map[uint16]map[string]string
 		want          []string
 	}{
@@ -331,9 +415,12 @@ func TestSliceProblems(t *testing.T) {
 			nil,
 			[]string{"ep2.txt: the daemon has no endpoint 2"},
 		},
-		"an endpoint without a slice": {map[uint16][]uint32{0: {0x001F}, 1: {0x0006}, 2: {0x0008}}, defaults, map[uint16]map[string]string{}, []string{"endpoint 2 has no slice"}},
+		"an endpoint without a slice": {map[uint16][]surface.Cluster{0: bare(0x001F), 1: {light}, 2: bare(0x0008)}, defaults, map[uint16]map[string]string{}, []string{"endpoint 2 has no slice"}},
 		"another device's slice":      {served, defaults, map[uint16]map[string]string{1: level}, []string{"endpoint 1 serves 0x0006 (OO), its slice does not"}},
-		"a cluster without a name":    {map[uint16][]uint32{0: {0x001F}, 1: {0x0006, 0xFFF1}}, defaults, nil, []string{"endpoint 1 serves 2 clusters with PICS, its slice has 1"}},
+		"a cluster without a name":    {map[uint16][]surface.Cluster{0: bare(0x001F), 1: {light, {ID: 0xFFF1}}}, defaults, nil, []string{"endpoint 1 serves 2 clusters with PICS, its slice has 1"}},
+		"other elements": {map[uint16][]surface.Cluster{0: bare(0x001F), 1: {other}}, defaults, nil, []string{"endpoint 1: " +
+			"the daemon has OO.S.A4000, the slice does not, the daemon has OO.S.C02.Tx, the slice does not, the daemon has OO.S.F01, the slice does not, " +
+			"the slice has OO.S.A0000, the daemon does not, the slice has OO.S.C02.Rsp, the daemon does not, the slice has OO.S.E01, the daemon does not, the slice has OO.S.F00, the daemon does not"}},
 	} {
 		if got := sliceProblems(tc.served, tc.defaults, tc.own); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
