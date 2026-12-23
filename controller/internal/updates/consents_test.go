@@ -747,8 +747,9 @@ func TestConsentsReadOnceAtATime(t *testing.T) {
 					tc.meanwhile(t, m)
 				}()
 				// The other one has to wait for this read. Were it not to, it would
-				// have the removal stored in this time.
-				for deadline := time.Now().Add(100 * time.Millisecond); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+				// have the removal stored in the turns it gets here.
+				for range 20_000 {
+					runtime.Gosched()
 					if stored, _ := r.store.snapshot(); len(stored) == 0 {
 						return
 					}
