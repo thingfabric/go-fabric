@@ -93,15 +93,10 @@ controller/camera/doc.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/errors.go	matterjs-server	packages/ws-controller/src/types/WebSocketMessageTypes.ts
 controller/camera/leases.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/manager.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
-controller/camera/manager_audio.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
-controller/camera/manager_session.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
-controller/camera/manager_snapshot.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
-controller/camera/manager_video.go	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts
 controller/camera/node_reports.go	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts
 controller/camera/offer.go	matterjs-server	packages/ws-controller/src/camera
 controller/camera/policy_sdp_levels.go	matterjs-server	packages/ws-controller/src/camera/codecLevels.ts
 controller/camera/provider_sessions.go	matterjs-server	packages/ws-controller/src/controller/webRtcSessionStreams.ts
-controller/camera/registry.go	matterjs-server	packages/ws-controller/src/camera/sessionRegistry.ts
 controller/client/client_structure_jobs_parity_matterjs_test.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/cluster.go	matter.js	packages/node/src/node/client/ClientStructure.ts
 controller/client/config.go	matter.js	packages/node/src/behavior/system/network/NetworkClient.ts
@@ -136,9 +131,7 @@ controller/commissioner/reported.go	matter.js	packages/protocol/src/action/clien
 controller/commissioner/tracing.go	matter.js	packages/protocol/src/peer/ControllerCommissioner.ts
 controller/commissioner/wire.go	matter.js	packages/protocol/src/certificate/DeviceAttestationValidator.ts
 controller/dcl/doc.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts
-controller/dcl/github.go	matter.js	packages/general/src/util/Github.ts
 controller/dcl/ledger.go	matter.js	packages/protocol/src/dcl
-controller/internal/updates/announcements.go	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts
 controller/internal/updates/available.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
 controller/internal/updates/check_error.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts
 controller/internal/updates/deps.go	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts

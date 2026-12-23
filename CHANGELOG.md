@@ -284,6 +284,7 @@ The matter.js pin moves from `db91886c` to `effbe2151` (`notes/parity/pin-lifts.
 
 ### Fixed
 
+- `controller/camera`: an `IncompatibleError` of a session start for want of a common video codec names each of the camera's codecs once in `Device`; a codec with several rate-distortion points was named once for each (`BD-matterjs-server-Camera-CodecsNamedOnce`).
 - `client/interaction`: a peer's change between SIT and LIT that comes while `ActiveChanged` is told of a new subscription recreates that subscription. It went unseen until the next change.
 - `client/interaction`: a sustained subscription to a peer that stopped requiring its wake to be awaited right after a failed attempt is kept once it is established. It was given up for a new one again and again, without a pause and also after `Close`. The next attempt now follows after `SITRetryInterval`.
 - `client/interaction`: a sustained subscription the peer drops the moment it is established leaves no subscription id and no hold on the peer's wakefulness while the next one is made; the hold kept a due Check-In from being reported.
