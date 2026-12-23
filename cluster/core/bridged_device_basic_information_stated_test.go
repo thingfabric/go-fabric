@@ -44,7 +44,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 		t.Errorf("NodeLabel write when not served: %v, want UNSUPPORTED_ATTRIBUTE", err)
 	}
 
-	stated, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "0123456789abcdef0123456789abcdef", NodeLabelStated: true, SerialNumber: "SN-1"})
+	stated, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "0123456789abcdef0123456789abcdef", Stated: bdbidef.Patch{NodeLabel: new(""), SerialNumber: new("SN-1")}})
 	if err != nil {
 		t.Fatal(err)
 	}

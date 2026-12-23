@@ -160,7 +160,9 @@ what the host states and nothing the module derives: `Options.Name` is the
 NodeLabel, `Options.Vendor` the VendorName, and every other identifier is a
 `bridgeddevicebasicinformationdef.Declare{Initial: …}` beside the device's
 other declarations (VendorId, ProductId, ProductName, ProductLabel,
-SerialNumber, UniqueId). The module adds Reachable, and a UniqueID where the
+SerialNumber, UniqueId). A value it states is served as stated, 0 and the empty
+string included, where the attribute's constraint allows it; a field left nil
+is not served. The module adds Reachable, and a UniqueID where the
 host states none. So does matter.js: its bridged server backfills UniqueID
 alone and reads nothing of the root's BasicInformation
 (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43`,
@@ -201,10 +203,10 @@ A host that writes its own `endpoint.Spec` sets the same field in
 - The value is 1 to 32 bytes; `device.New` refuses another one with
   `device.ErrConfiguration`.
 - No two bridged devices of a node serve the same one, stated or derived:
-  the assembly refuses the second with `endpoint.ErrUniqueIDShared`, which
-  `Aggregator().Add` returns. The node goes on serving what it served, and the
-  host takes the refused device out with `Remove`; until then every later
-  reassembly is refused as well.
+  `Aggregator().Add` refuses the one that comes later with
+  `endpoint.ErrUniqueIDShared` and does not take it, also when it is the later
+  one that states nothing. `Remove` frees the value. A host that assembles its
+  endpoints itself gets the error from the assembly.
 - It holds for the life of the device. A controller may take another value for
   a new device and show it twice, so state it from the first start on: a
   device that ran with the derived one changes its identity once when the

@@ -540,7 +540,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, pa
 	} else {
 		description.Reachable = true
 	}
-	st, install, first := a.states.stateFor(spec.StableKey, instance, description.UniqueID)
+	st, install, first := a.states.stateFor(spec.StableKey, instance, spec.UniqueID(a.cfg.UniqueIDSalt))
 	if install != nil {
 		run.restores = append(run.restores, install)
 	}

@@ -354,13 +354,14 @@ func installServerList(descriptor *mattercore.Descriptor, mounted []contract.Clu
 	})
 }
 
-// bridgedUniqueID is the UniqueID a bridged endpoint serves: the one the host
-// stated, salt or not, else the hash of its key.
-func bridgedUniqueID(salt [16]byte, key SourceKey, stated *string) string {
-	if stated != nil {
+// UniqueID is the UniqueID the bridged endpoint s describes serves on an
+// assembler with salt ([Config.UniqueIDSalt]): the one s states, salt or
+// not, else the hash of its StableKey.
+func (s *Spec) UniqueID(salt [16]byte) string {
+	if stated := s.BridgedBasicInformation.UniqueId; stated != nil {
 		return *stated
 	}
-	return uniqueIDSalted(salt, key)
+	return uniqueIDSalted(salt, s.StableKey)
 }
 
 // uniqueIDSalted derives a stable 32-character hex string from the
@@ -527,70 +528,20 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 }
 
 // bridgedDescription is the BridgedDeviceBasicInformation description of
-// an endpoint with key, the host's vendorName, what the host stated and its
-// friendlyName, its written labels stored through save: the attributes the
-// host stated, and of the module's own only a UniqueID where none is stated
-// ([bridgedUniqueID]).
+// an endpoint with key: what the host stated, with vendorName and
+// friendlyName where stated has no VendorName and NodeLabel of its own, its
+// written labels stored through save. Of the module's own it holds only the
+// UniqueID that is served where none is stated, the hash of key under salt.
 func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
-	cfg := mattercore.BridgedConfig{
-		Logger:          logger,
-		VendorName:      vendorName,
-		NodeLabel:       truncateLabel(friendlyName),
-		NodeLabelStated: stated.NodeLabel != nil,
-		SaveNodeLabel:   save,
-		UniqueID:        bridgedUniqueID(salt, key, stated.UniqueId),
+	if stated.VendorName == nil && vendorName != "" {
+		stated.VendorName = &vendorName
 	}
-	applyStatedBridgedInfo(&cfg, stated)
-	return cfg
-}
-
-// applyStatedBridgedInfo copies the attributes the host stated onto cfg
-// (R2-P5-apidev-02, W2-D5a).
-func applyStatedBridgedInfo(cfg *mattercore.BridgedConfig, st bdbidef.Patch) {
-	if st.VendorName != nil {
-		// Served as stated, as every stated value is: device.New refuses
-		// one beyond the attribute's constraint rather than the assembler
-		// cutting it (R2-P6-wire-2502, decision 201).
-		cfg.VendorName = *st.VendorName
-	}
-	if st.VendorId != nil {
-		cfg.VendorID = *st.VendorId
-	}
-	if st.ProductName != nil {
-		cfg.ProductName = *st.ProductName
-	}
-	if st.ProductId != nil {
-		cfg.ProductID = *st.ProductId
-	}
-	if st.ProductLabel != nil {
-		cfg.ProductLabel = *st.ProductLabel
-	}
-	if st.SerialNumber != nil {
-		cfg.SerialNumber = *st.SerialNumber
-	}
-	if st.HardwareVersion != nil {
-		cfg.HardwareVersion = *st.HardwareVersion
-	}
-	if st.HardwareVersionString != nil {
-		cfg.HardwareVersionStr = *st.HardwareVersionString
-	}
-	if st.SoftwareVersion != nil {
-		cfg.SoftwareVersion = *st.SoftwareVersion
-	}
-	if st.SoftwareVersionString != nil {
-		cfg.SoftwareVersionStr = *st.SoftwareVersionString
-	}
-	if st.ManufacturingDate != nil {
-		cfg.ManufacturingDate = *st.ManufacturingDate
-	}
-	if st.PartNumber != nil {
-		cfg.PartNumber = *st.PartNumber
-	}
-	if st.ProductUrl != nil {
-		cfg.ProductURL = *st.ProductUrl
-	}
-	if st.ProductAppearance != nil {
-		cfg.ProductAppearance = st.ProductAppearance
+	return mattercore.BridgedConfig{
+		Stated:        stated,
+		UniqueID:      uniqueIDSalted(salt, key),
+		NodeLabel:     truncateLabel(friendlyName),
+		SaveNodeLabel: save,
+		Logger:        logger,
 	}
 }
 
