@@ -25,8 +25,8 @@ import (
 // provider, one node at a time, and the AnnounceOTAProvider command of an
 // update.
 
-// announcementDelay is the pause between two nodes' announcements: at
-// least 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at effbe2151).
+// announcementDelay is the pause before each node's announcement: at least
+// 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at effbe2151).
 const announcementDelay = 10 * time.Second
 
 const (
@@ -34,19 +34,26 @@ const (
 	announceUpdateAvailable = otareq.AnnouncementReasonUpdateAvailable
 )
 
+// announcements writes this controller as the default provider of its nodes: a
+// round a day over the nodes that are online when it begins, one node at a time
+// with a pause before each, so that a fabric of many nodes is not written at
+// once. One timer drives it; each step arms the next one when it is done.
 type announcements struct {
 	m     *Manager
 	clock clock.Clock
 	log   *slog.Logger
 
-	mu       sync.Mutex
-	queue    []exchange.PeerAddress
+	// interval is the time from one round's begin to the next's; round the
+	// nodes still to write, and began when it began. They are the steps' own:
+	// two never run at a time.
 	interval time.Duration
-	timer    clock.Timer // the all-nodes timer; nil while announcements are off
-	delay    clock.Timer // the per-node delay; nil while not running
-	running  bool        // an announcement is in flight
-	closed   bool
-	work     sync.WaitGroup
+	round    []exchange.PeerAddress
+	began    time.Duration
+
+	// mu guards timer, and orders a step's begin against close.
+	mu    sync.Mutex
+	timer clock.Timer
+	work  sync.WaitGroup
 	// life is the announcements' lifetime, under the manager's: an
 	// announcement's write runs under it, and close cancels it before it
 	// waits for the write (review #153).
@@ -59,18 +66,11 @@ func newAnnouncements(m *Manager) *announcements {
 	return &announcements{m: m, clock: m.clock, log: m.log, life: life, stop: stop}
 }
 
-// setInterval turns the daily default-provider write on with interval (at
-// least 24 h, with 60–180 s of jitter), first after 10–15 minutes, or off
-// with 0 — the interval setter (OtaAnnouncements.ts:47-75 at effbe2151).
-func (a *announcements) setInterval(interval time.Duration) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+// start begins the rounds: the first after 10 to 15 minutes, then one every
+// interval, which is at least a day and gets 60 to 180 s of jitter
+// (OtaAnnouncements.ts:47-75 at effbe2151); none with an interval of 0 or less.
+func (a *announcements) start(interval time.Duration) {
 	if interval <= 0 {
-		a.interval = 0
-		if a.timer != nil {
-			a.timer.Stop()
-			a.timer = nil
-		}
 		return
 	}
 	if interval < 24*time.Hour {
@@ -78,95 +78,52 @@ func (a *announcements) setInterval(interval time.Duration) {
 		interval = 24 * time.Hour
 	}
 	a.interval = interval + time.Duration(math.Floor(a.m.rand()*120)+60)*time.Second
-	if a.timer != nil {
-		a.timer.Stop()
-	}
-	initial := 10*time.Minute + time.Duration(math.Floor(a.m.rand()*300))*time.Second
-	a.timer = a.clock.AfterFunc(initial, a.initialize)
+	a.after(10*time.Minute + time.Duration(math.Floor(a.m.rand()*300))*time.Second)
 }
 
-// initialize is #initializeAnnouncements (OtaAnnouncements.ts:77-86 at
-// effbe2151).
-func (a *announcements) initialize() {
+// after arms the next step, unless close began.
+func (a *announcements) after(d time.Duration) {
 	a.mu.Lock()
-	if a.interval == 0 || a.closed {
-		a.mu.Unlock()
-		return
-	}
-	a.mu.Unlock()
-	a.queueAllPeers()
-}
-
-// queueAllPeers is #queueAllPeers (OtaAnnouncements.ts:88-104 at effbe2151):
-// every commissioned node
-// online goes into the queue once, and the all-nodes timer restarts.
-func (a *announcements) queueAllPeers() {
-	a.mu.Lock()
-	if a.interval == 0 || a.closed {
-		a.mu.Unlock()
-		return
-	}
-	if a.timer != nil {
-		a.timer.Stop()
-	}
-	a.mu.Unlock()
-	for _, n := range a.m.cfg.Registry.Nodes() {
-		p, ok := n.PeerAddress()
-		if !ok || !n.SubscriptionActive() {
-			continue
-		}
-		a.mu.Lock()
-		if !slices.Contains(a.queue, p) {
-			a.queuePeerLocked(p)
-		}
-		a.mu.Unlock()
-	}
-	a.mu.Lock()
-	if a.interval != 0 && !a.closed {
-		a.timer = a.clock.AfterFunc(a.interval, a.queueAllPeers)
-	}
-	a.mu.Unlock()
-}
-
-// queuePeerLocked is #queuePeer (OtaAnnouncements.ts:106-116 at effbe2151).
-func (a *announcements) queuePeerLocked(p exchange.PeerAddress) {
-	a.queue = append(a.queue, p)
-	a.log.Debug("ota.announcements.queued", slog.String("node", peerString(p)), slog.Int("queued", len(a.queue)))
-	if a.delay == nil {
-		a.delay = a.clock.AfterFunc(announcementDelay, a.processQueueEntry)
+	defer a.mu.Unlock()
+	if a.life.Err() == nil {
+		a.timer = a.clock.AfterFunc(d, a.step)
 	}
 }
 
-// processQueueEntry is #processQueueEntry (OtaAnnouncements.ts:118-144 at
-// effbe2151).
-func (a *announcements) processQueueEntry() {
+// step begins a round, or writes the next node of the one under way.
+func (a *announcements) step() {
 	a.mu.Lock()
-	a.delay = nil
-	if a.running || a.closed {
+	if a.life.Err() != nil {
 		a.mu.Unlock()
 		return
 	}
-	if len(a.queue) == 0 {
-		a.mu.Unlock()
-		return
-	}
-	p := a.queue[0]
-	a.running = true
 	a.work.Add(1)
 	a.mu.Unlock()
 	defer a.work.Done()
-	if err := a.announceDefaultProvider(a.life, p); err != nil {
-		a.log.Warn("ota.announcements.error", slog.String("node", peerString(p)), slog.Any("err", err))
+	if len(a.round) == 0 {
+		a.began, a.round = a.clock.Monotonic(), a.online()
+	} else {
+		p := a.round[0]
+		a.round = a.round[1:]
+		a.announceDefaultProvider(a.life, p)
 	}
-	a.mu.Lock()
-	a.running = false
-	if len(a.queue) > 0 && a.queue[0] == p {
-		a.queue = a.queue[1:]
+	if len(a.round) > 0 {
+		a.after(announcementDelay)
+		return
 	}
-	if len(a.queue) > 0 && !a.closed {
-		a.delay = a.clock.AfterFunc(announcementDelay, a.processQueueEntry)
+	a.after(max(0, a.interval-(a.clock.Monotonic()-a.began)))
+}
+
+// online are the nodes a round writes: those with an active subscription.
+func (a *announcements) online() []exchange.PeerAddress {
+	var peers []exchange.PeerAddress
+	for _, n := range a.m.cfg.Registry.Nodes() {
+		if p, ok := n.PeerAddress(); ok && n.SubscriptionActive() {
+			peers = append(peers, p)
+		}
 	}
-	a.mu.Unlock()
+	a.log.Debug("ota.announcements.round", slog.Int("nodes", len(peers)))
+	return peers
 }
 
 // announceDefaultProvider is #announceOtaProvider (OtaAnnouncements.ts:146-200
@@ -175,36 +132,19 @@ func (a *announcements) processQueueEntry() {
 // same one; a failed write waits for the next day. matter.js deliberately
 // sends no Simple Announcement after it (OtaAnnouncements.ts:192-194 at
 // effbe2151).
-func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) error { //nolint:unparam // the callers keep matter.js's catch (OtaAnnouncements.ts:130-137 at effbe2151)
+func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) {
 	n := a.m.nodeAt(p)
 	if n == nil || !n.IsCommissioned() {
-		return nil
+		return
 	}
 	ota, ok := peerApplicableForUpdate(n, a.log)
 	if !ok {
-		return nil
+		return
 	}
-	fabricIndex := a.m.cfg.FabricIndex
 	providerNodeID, providerEndpoint := a.m.provider()
-	record := otareq.ProviderLocation{ProviderNodeId: providerNodeID, Endpoint: providerEndpoint, FabricIndex: fabricIndex}
-	var existing *otareq.ProviderLocation
-	if ep := n.Endpoint(ota.endpoint); ep != nil {
-		if c := ep.Cluster(otareq.ClusterID); c != nil {
-			if v, err := c.Decoded(otareq.AttrDefaultOtaProviders); err == nil {
-				if list, ok := v.(spec.List[otareq.ProviderLocation]); ok {
-					for _, l := range list {
-						if l.FabricIndex == fabricIndex {
-							l := l
-							existing = &l
-							break
-						}
-					}
-				}
-			}
-		}
-	}
-	if existing != nil && *existing == record {
-		return nil
+	record := otareq.ProviderLocation{ProviderNodeId: providerNodeID, Endpoint: providerEndpoint, FabricIndex: a.m.cfg.FabricIndex}
+	if held, ok := defaultProvider(n, ota.endpoint, record.FabricIndex); ok && held == record {
+		return
 	}
 	// Fabric-scoped: the write replaces our entry (OtaAnnouncements.ts:171-184
 	// at effbe2151).
@@ -215,10 +155,32 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 	}
 	if err != nil {
 		a.log.InfoContext(ctx, "ota.announcements.default_provider_failed", slog.String("node", peerString(p)), slog.Any("err", err))
-		return nil
+		return
 	}
 	a.log.DebugContext(ctx, "ota.announcements.default_provider_written", slog.String("node", peerString(p)), slog.Int("endpoint", int(ota.endpoint)))
-	return nil
+}
+
+// defaultProvider is the default provider the node's image has for a fabric;
+// false for none.
+func defaultProvider(n *client.Node, endpoint datatype.EndpointNumber, fabric datatype.FabricIndex) (otareq.ProviderLocation, bool) {
+	ep := n.Endpoint(endpoint)
+	if ep == nil {
+		return otareq.ProviderLocation{}, false
+	}
+	c := ep.Cluster(otareq.ClusterID)
+	if c == nil {
+		return otareq.ProviderLocation{}, false
+	}
+	v, err := c.Decoded(otareq.AttrDefaultOtaProviders)
+	list, ok := v.(spec.List[otareq.ProviderLocation])
+	if err != nil || !ok {
+		return otareq.ProviderLocation{}, false
+	}
+	i := slices.IndexFunc(list, func(l otareq.ProviderLocation) bool { return l.FabricIndex == fabric })
+	if i < 0 {
+		return otareq.ProviderLocation{}, false
+	}
+	return list[i], true
 }
 
 // announceOtaProvider invokes AnnounceOTAProvider on the node's requestor
@@ -236,18 +198,15 @@ func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node,
 	return err
 }
 
-// close stops the timers, cancels the lifetime and then waits for the
-// announcement in flight, which its cancel ends.
+// close cancels the lifetime, stops the timer and then waits for the step in
+// flight, whose write the cancel ends.
 func (a *announcements) close() {
 	a.mu.Lock()
-	a.closed = true
-	for _, t := range []clock.Timer{a.timer, a.delay} {
-		if t != nil {
-			t.Stop()
-		}
+	a.stop()
+	if a.timer != nil {
+		a.timer.Stop()
 	}
 	a.mu.Unlock()
-	a.stop()
 	a.work.Wait()
 }
 
