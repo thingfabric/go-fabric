@@ -303,7 +303,9 @@ func rhsOf(c Conformance) Conformance {
 
 // Names returns the names an expression references — conditions, features
 // and elements — in the order they appear, each once. A chain of "." over
-// plain names is one name ("RootNode.GroupcastListenerCond").
+// plain names is one name ("RootNode.GroupcastListenerCond"). It answers what
+// matter.js's collectNames does
+// (packages/model/src/logic/device-types/ModelLookups.ts:234-260 at effbe2151).
 func (c Conformance) Names() []string { return c.appendNames(nil) }
 
 func (c Conformance) appendNames(names []string) []string {
@@ -320,7 +322,8 @@ func (c Conformance) appendNames(names []string) []string {
 }
 
 // qualifiedName is the name c spells, "" when it is neither a name nor a
-// chain of names.
+// chain of names (matter.js collectDotSegments,
+// packages/model/src/aspects/Conformance.ts:845 at effbe2151).
 func (c Conformance) qualifiedName() string {
 	switch c.Op {
 	case ConfName:
