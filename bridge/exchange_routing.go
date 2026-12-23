@@ -249,6 +249,15 @@ type writeTx struct {
 	lastChunk atomic.Int64
 }
 
+// newWriteTx is a transaction whose first chunk arrived at at. It is stamped
+// before anybody sees it: another exchange's sweep ends one that looks idle, and
+// an unstamped one looks idle since the clock's start.
+func newWriteTx(holds *im.WriteHolds, at time.Duration) *writeTx {
+	w := &writeTx{tx: im.NewWriteTransaction(holds)}
+	w.lastChunk.Store(int64(at))
+	return w
+}
+
 // idle is how long before the monotonic reading at the interaction's last
 // chunk arrived.
 func (w *writeTx) idle(at time.Duration) time.Duration {
@@ -286,7 +295,7 @@ func (r *exchangeRouting) writeTransaction(key mrp.ExchangeKey, more bool, at ti
 	if r.openWriteTxs(key.SessionID) >= maxChunkedWritesPerSession {
 		return nil
 	}
-	w, _ := r.writeTxs.LoadOrStore(key, &writeTx{tx: im.NewWriteTransaction(&r.writeHolds)})
+	w, _ := r.writeTxs.LoadOrStore(key, newWriteTx(&r.writeHolds, at))
 	w.lastChunk.Store(int64(at))
 	return w.tx
 }
