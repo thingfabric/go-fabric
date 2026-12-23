@@ -31,12 +31,11 @@ const groupsTestFabricID datatype.FabricID = 0x1122334455667788 // GroupsTest.ts
 // groupsTestFabric returns the loaded group state of fabric 1.
 func groupsTestFabric(t *testing.T, m *Manager) *fabricGroups {
 	t.Helper()
-	f, err := m.rlockFabric(context.Background(), 1)
-	if err != nil {
+	var out *fabricGroups
+	if err := m.view(context.Background(), 1, func(f *fabricGroups) error { out = f; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	m.mu.RUnlock()
-	return f
+	return out
 }
 
 func TestGroupsMulticastAddress(t *testing.T) {

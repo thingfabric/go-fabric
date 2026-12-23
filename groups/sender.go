@@ -4,11 +4,9 @@
 package groups
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -92,7 +90,7 @@ type senderKey struct {
 	fabricIndex datatype.FabricIndex
 	groupID     datatype.GroupID
 	sessionID   datatype.SessionID
-	key         string
+	key         opKey
 }
 
 // Sender is an outbound group session: it sends group messages to one
@@ -122,7 +120,7 @@ type Sender struct {
 	groupID     datatype.GroupID
 	sessionID   datatype.SessionID
 	keySetID    uint16
-	key         []byte
+	key         opKey
 	privacyKey  []byte
 	address     net.IP
 }
@@ -243,19 +241,20 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	// call under senderMu would hold up a second Sender, which held mu
 	// while it waited (review II, R2-C2-conc-0304).
 	nowMs := m.sendClock().UnixMilli()
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
+	var (
+		keySetID uint16
+		ek       epochKey
+		address  net.IP
+	)
+	if err := m.view(ctx, fabricIndex, func(f *fabricGroups) (err error) {
+		keySetID, ek, err = f.currentKey(groupID, nowMs)
+		address = f.multicastAddress(groupID)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	keySetID, ek, err := f.currentKey(groupID, nowMs)
-	if err != nil {
-		m.mu.RUnlock()
-		return nil, err
-	}
-	address := f.multicastAddress(groupID)
-	m.mu.RUnlock()
 
-	key := senderKey{fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, key: hex.EncodeToString(ek.key)}
+	key := senderKey{fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, key: ek.key}
 	if s, err := m.cachedSender(key); s != nil || err != nil {
 		return s, err
 	}
@@ -282,7 +281,7 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	}
 	s := &Sender{
 		m: m, fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, keySetID: keySetID,
-		key: slices.Clone(ek.key), privacyKey: slices.Clone(ek.privacy), address: address,
+		key: ek.key, privacyKey: slices.Clone(ek.privacy), address: address,
 	}
 	m.senders[key] = s
 	m.logger.Debug("matter.groups.sender_created",
@@ -343,13 +342,13 @@ func endSenders(senders []*Sender, err error) {
 // hasKey reports whether key is one of the epoch keys of the key set
 // GroupKeyMap maps groupID to, started or not. Called with m.mu held, or on
 // a fabric just installed: its key sets and map never change.
-func (f *fabricGroups) hasKey(groupID datatype.GroupID, key []byte) bool {
+func (f *fabricGroups) hasKey(groupID datatype.GroupID, key opKey) bool {
 	ksID, ok := f.idMap[groupID]
 	if !ok {
 		return false
 	}
 	ks, ok := f.keySets[ksID]
-	return ok && slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return bytes.Equal(e.key, key) })
+	return ok && slices.ContainsFunc(ks.epochs, func(e epochKey) bool { return e.key == key })
 }
 
 // nextExchangeID hands out the exchange id of a new initiated exchange: a
@@ -454,7 +453,7 @@ func (s *Sender) encode(messageID datatype.MessageCounter, exchangeID datatype.E
 		return nil, err
 	}
 	plain = append(plain, payload...)
-	headerBytes, ciphertext, err := channel.EncryptGroup(s.key, nodeID, hdr, plain)
+	headerBytes, ciphertext, err := channel.EncryptGroup(s.key[:], nodeID, hdr, plain)
 	if err != nil {
 		return nil, err
 	}

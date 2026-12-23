@@ -18,6 +18,7 @@ package groups
 // key set 1.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -110,7 +111,7 @@ func TestKeySetsForIDAdd(t *testing.T) {
 			t.Fatal(err)
 		}
 		ks := keySetsForID(t, m, 1)
-		if ks == nil || len(ks.epochs) != 1 || !slices.Equal(ks.epochs[0].key, keySetsOpKey(t, replacement.EpochKey0)) {
+		if ks == nil || len(ks.epochs) != 1 || !bytes.Equal(ks.epochs[0].key[:], keySetsOpKey(t, replacement.EpochKey0)) {
 			t.Fatalf("forId(1) = %+v, want the replacement", ks)
 		}
 		f := groupsTestFabric(t, m)

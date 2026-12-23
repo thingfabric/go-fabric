@@ -275,6 +275,6 @@ func (s *memStore) metaValue(key string) (uint64, bool) {
 // window is the reception window of (key, source), created on first use;
 // nil when the key's table is full ([Manager.receptionWindow]).
 func window(m *Manager, key []byte, source uint64) *mrp.Window {
-	w, _ := m.receptionWindow(key, source)
+	w, _ := m.receptionWindow(opKey(key), source)
 	return w
 }

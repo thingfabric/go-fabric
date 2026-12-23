@@ -87,12 +87,12 @@ func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex datatype.
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
-		return nil, err
-	}
-	defer m.mu.RUnlock()
-	return f.multicastAddress(groupID), nil
+	var address net.IP
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		address = f.multicastAddress(groupID)
+		return nil
+	})
+	return address, err
 }
 
 // GroupcastMemberships derives the Groupcast Membership list of every
@@ -271,26 +271,17 @@ func (m *Manager) AuxiliaryACL(ctx context.Context, fabricIndex datatype.FabricI
 // OnGroupcastChanged registers fn to run after a change of any source of
 // the Groupcast Membership attribute on a fabric — the group table, the
 // GroupKeyMap, the Groupcast properties — or the fabric's removal. ctx is
-// the context of the change: the request that caused it when there was
-// one, so a listener can name the administering node. fn runs
+// the context of the change without its cancellation: the values of the
+// request that caused it when there was one, so a listener can name the
+// administering node. fn runs
 // synchronously, outside the manager's locks. Mirrors the reactors matter.js
 // GroupcastServer registers on groupTable$Changed, groupKeyMap$Changed and
 // the FabricManager events, each of which re-derives Membership and
 // re-emits the auxiliary ACL.
 func (m *Manager) OnGroupcastChanged(fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
-	if fn == nil {
-		return
-	}
-	m.observersMu.Lock()
-	m.groupcastObservers = append(m.groupcastObservers, fn)
-	m.observersMu.Unlock()
+	m.groupcast.Add(fn)
 }
 
 func (m *Manager) notifyGroupcast(ctx context.Context, fabricIndex datatype.FabricIndex) {
-	m.observersMu.Lock()
-	obs := slices.Clone(m.groupcastObservers)
-	m.observersMu.Unlock()
-	for _, fn := range obs {
-		fn(ctx, fabricIndex)
-	}
+	m.groupcast.Emit(ctx, m.logger, observerPanic, "groupcast", fabricIndex)
 }

@@ -90,5 +90,5 @@ func (m *Manager) ReportGroupMessage(ev GroupMessageEvent) {
 	}
 	ev.SourceIP = slices.Clone(ev.SourceIP)
 	ev.CandidateFabrics = slices.Clone(ev.CandidateFabrics)
-	m.groupMessages.Emit(m.logger, "groups.observer_panic", "group_message", ev)
+	m.groupMessages.Emit(m.logger, observerPanic, "group_message", ev)
 }

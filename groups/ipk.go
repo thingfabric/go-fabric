@@ -6,6 +6,7 @@ package groups
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -30,7 +31,7 @@ func (f *fabricGroups) ipkKeys() [][]byte {
 	}
 	keys := make([][]byte, 0, len(f.ipk.epochs))
 	for _, e := range f.ipk.epochs {
-		keys = append(keys, e.key)
+		keys = append(keys, e.key[:])
 	}
 	return keys
 }
@@ -59,15 +60,15 @@ func (f *fabricGroups) currentIPK() ([]byte, error) {
 // key with the compressed fabric id. Empty when the store holds no key
 // set 0 for the fabric. [ErrNoFabric] for an unknown fabric.
 func (m *Manager) IPKKeys(ctx context.Context, fabricIndex datatype.FabricIndex) ([][]byte, error) {
-	f, err := m.rlockFabric(ctx, fabricIndex)
+	out := [][]byte{}
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		for _, k := range f.ipkKeys() {
+			out = append(out, slices.Clone(k))
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	defer m.mu.RUnlock()
-	keys := f.ipkKeys()
-	out := make([][]byte, len(keys))
-	for i, k := range keys {
-		out[i] = append([]byte(nil), k...)
 	}
 	return out, nil
 }
@@ -78,14 +79,11 @@ func (m *Manager) IPKKeys(ctx context.Context, fabricIndex datatype.FabricIndex)
 // KeySets.ts:113-121). [ErrNoKey] when the fabric has no key set 0,
 // [ErrNoFabric] for an unknown fabric.
 func (m *Manager) CurrentIPK(ctx context.Context, fabricIndex datatype.FabricIndex) ([]byte, error) {
-	f, err := m.rlockFabric(ctx, fabricIndex)
-	if err != nil {
-		return nil, err
-	}
-	defer m.mu.RUnlock()
-	k, err := f.currentIPK()
-	if err != nil {
-		return nil, err
-	}
-	return append([]byte(nil), k...), nil
+	var key []byte
+	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
+		k, err := f.currentIPK()
+		key = slices.Clone(k)
+		return err
+	})
+	return key, err
 }
