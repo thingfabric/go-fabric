@@ -50,22 +50,23 @@ func TestSustainedSubscription(t *testing.T) {
 		active := make(chan bool, 8)
 		closed := make(chan struct{}, 2)
 		bootstraps := 0
-		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
+		node := interactionseam.SustainNode{BootstrapRead: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			bootstraps++
+			if bootstraps == 1 {
+				return errors.New("bootstrap failed")
+			}
+			return nil
+		}}
+		sub, err := c.Subscribe(interactionseam.WithNode(context.Background(), node), interaction.SubscribeRequest{
 			Attributes: []im.ConcreteAttributePath{onOff},
-			Sustain: interaction.ForNode(interaction.SustainOptions{ActiveChanged: func(_ context.Context, a bool) {
+			Sustain: &interaction.SustainOptions{ActiveChanged: func(_ context.Context, a bool) {
 				mu.Lock()
 				states = append(states, a)
 				mu.Unlock()
 				active <- a
-			}}, interactionseam.SustainNode{BootstrapRead: func(context.Context) error {
-				mu.Lock()
-				defer mu.Unlock()
-				bootstraps++
-				if bootstraps == 1 {
-					return errors.New("bootstrap failed")
-				}
-				return nil
-			}}),
+			}},
 			Closed: func(_ context.Context) { closed <- struct{}{} },
 		})
 		if err != nil || sub.Active() || sub.ID() != interaction.NoSubscription || sub.MaxInterval() != time.Hour {
@@ -230,11 +231,11 @@ func TestSustainedRefreshAfterBootstrap(t *testing.T) {
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg, Clock: s.clock, Rand: func() float64 { return 0 }})
-		sub, err := c.Subscribe(context.Background(), interaction.SubscribeRequest{
-			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: interaction.ForNode(interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
+		sub, err := c.Subscribe(interactionseam.WithNode(context.Background(), interactionseam.SustainNode{BootstrapRead: func(context.Context) error { return nil }}), interaction.SubscribeRequest{
+			Attributes: []im.ConcreteAttributePath{onOff}, Sustain: &interaction.SustainOptions{RefreshRequest: func(r interaction.SubscribeRequest) interaction.SubscribeRequest {
 				r.DataVersionFilters = []im.DataVersionFilter{{Endpoint: 1, Cluster: 0x0006, DataVersion: 9}}
 				return r
-			}}, interactionseam.SustainNode{BootstrapRead: func(context.Context) error { return nil }}),
+			}},
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -2,18 +2,18 @@
 // Copyright (C) 2026 The go-fabric Authors.
 
 // Package interactionseam carries the one-way seams into client/interaction
-// that are not public API, which client/interaction installs from its init. It
-// must not import that package, so each hook is held as any and has its type in
-// its comment; a user asserts it once, at its own initialisation.
+// that are not public API.
 //
 // Two are for tests only: through them the tests of the controller look into
 // the subscription registry, which shows a host only what a host needs.
+// client/interaction installs them from its init; the package must not import
+// client/interaction, so each is held as any and has its type in its comment.
 //
 // The third is how a client node (controller/client) takes part in the
-// subscription it sustains: the node reads the peer once before the first
-// subscription, and knows whether the peer sleeps. Those are the node's
-// affairs, which it would overwrite in a request of its host's, so they are no
-// fields of interaction.SustainOptions.
+// subscription it sustains ([SustainNode]): the node reads the peer once before
+// the first subscription, and knows whether the peer sleeps. Those are the node's affairs, which it would
+// overwrite in a request of its host's, so they are no fields of
+// interaction.SustainOptions. They go along with the context of the Subscribe.
 package interactionseam
 
 import (
@@ -32,9 +32,19 @@ var PeerSubscription any
 // takes no new report.
 var Blocked any
 
-// SustainForNode is func(*interaction.SustainOptions, SustainNode): it gives
-// the options the node's part.
-var SustainForNode any
+// WithNode is ctx for the Subscribe of a client node, which makes a sustained
+// subscription with the node's part in it.
+func WithNode(ctx context.Context, node SustainNode) context.Context {
+	return context.WithValue(ctx, nodeKey{}, node)
+}
+
+// NodeOf is the node's part ctx carries, the zero one for any other caller.
+func NodeOf(ctx context.Context) SustainNode {
+	node, _ := ctx.Value(nodeKey{}).(SustainNode)
+	return node
+}
+
+type nodeKey struct{}
 
 // SustainNode is what a client node takes part with in a subscription it
 // sustains. Each may be nil.

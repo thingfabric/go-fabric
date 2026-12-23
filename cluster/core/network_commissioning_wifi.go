@@ -25,7 +25,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -720,14 +719,6 @@ var (
 	_ netcommBackend                   = (*WiFiNetworkCommissioning)(nil)
 )
 
-// wifiBands is the bands the radio is on, as SupportedWiFiBands reads.
-type wifiBands []netcommdef.WiFiBandEnum
-
-// EncodeTLV implements [spec.Encodable].
-func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
-	spec.PutList(spec.PutUint[netcommdef.WiFiBandEnum])(enc, tag, b)
-}
-
 // networksLocked implements netcommBackend.
 func (w *WiFiNetworkCommissioning) networksLocked() spec.List[netcommdef.NetworkInfoStruct] {
 	out := make(spec.List[netcommdef.NetworkInfoStruct], 0, len(w.networks))
@@ -740,7 +731,7 @@ func (w *WiFiNetworkCommissioning) networksLocked() spec.List[netcommdef.Network
 // readOwnLocked implements netcommBackend.
 func (w *WiFiNetworkCommissioning) readOwnLocked(attrID datatype.AttributeID) (any, bool) {
 	if attrID == netcommdef.AttrSupportedWiFiBands {
-		return wifiBands{netcommdef.WiFiBandV2G4}, true
+		return spec.List[spec.Value[netcommdef.WiFiBandEnum]]{spec.Uint(netcommdef.WiFiBandV2G4)}, true
 	}
 	return nil, false
 }

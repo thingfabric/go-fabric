@@ -293,12 +293,6 @@ func hostnameOf(nm *Name) string {
 type instance struct {
 	key  string
 	name *Name
-	// asked queries for the records a PTR's target lacked, since askedAt; nil
-	// when nothing does. asking keeps the name in the cache meanwhile, which
-	// has no record of it yet.
-	asked   *discovery
-	askedAt time.Time
-	asking  *nameHold
 	// service and following follow the name once it has records; nil before.
 	service   *Service
 	following *nameHold
@@ -307,6 +301,14 @@ type instance struct {
 	// stopWaiting ends the wait for the device's first address; nil without
 	// one.
 	stopWaiting func()
+}
+
+// question is the query, begun at since, for the records a PTR's target lacked.
+// held keeps the name in the cache meanwhile, which has no record of it yet.
+type question struct {
+	query *discovery
+	held  *nameHold
+	since time.Time
 }
 
 type waiter struct {
@@ -373,9 +375,9 @@ type Scanner struct {
 	filter   *ingressFilter
 	unlisten func()
 	// instances are those followed or asked for, by lower-cased name: the
-	// devices in the order they became one. asking counts those asked for.
+	// devices in the order they became one. asked are the ones asked for.
 	instances    *omap[string, *instance]
-	asking       int
+	asked        map[*instance]question
 	waiters      []*waiter
 	cleanupTimer *timer
 	closed       bool
@@ -383,7 +385,7 @@ type Scanner struct {
 
 // NewScanner returns a scanner on names. Close it when done.
 func NewScanner(names *Names) *Scanner {
-	s := &Scanner{names: names, instances: newOmap[string, *instance]()}
+	s := &Scanner{names: names, instances: newOmap[string, *instance](), asked: map[*instance]question{}}
 	names.turn(s.start)
 	return s
 }
@@ -676,30 +678,31 @@ func (s *Scanner) instance(nm *Name) *instance {
 // dropUnused takes an instance that is neither asked for nor followed out of
 // the table.
 func (s *Scanner) dropUnused(in *instance) {
-	if in.asked == nil && in.service == nil {
+	if _, asked := s.asked[in]; !asked && in.service == nil {
 		s.instances.del(in.key)
 	}
 }
 
 // ask queries for types of an instance until endAsking.
 func (s *Scanner) ask(in *instance, types []mdns.DNSType) {
-	in.asking = in.name.keep()
-	in.asked = s.names.solicitor.discover(
-		&solicitation{name: in.name, types: types},
-		fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
-	)
-	in.askedAt = s.names.clock.Now()
-	s.asking++
+	s.asked[in] = question{
+		held: in.name.keep(),
+		query: s.names.solicitor.discover(
+			&solicitation{name: in.name, types: types},
+			fabricclock.RetrySchedule{MaximumInterval: CommissioningRetryInterval},
+		),
+		since: s.names.clock.Now(),
+	}
 }
 
 func (s *Scanner) endAsking(in *instance) {
-	if in.asked == nil {
+	q, asked := s.asked[in]
+	if !asked {
 		return
 	}
-	in.asked.leave()
-	in.asking.release()
-	in.asked, in.asking = nil, nil
-	s.asking--
+	q.query.leave()
+	q.held.release()
+	delete(s.asked, in)
 	s.dropUnused(in)
 }
 
@@ -722,7 +725,7 @@ func (s *Scanner) unfollow(in *instance) {
 func (s *Scanner) pruneAsked() {
 	cutoff := s.names.clock.Now().Add(-speculativeTargetTTL)
 	for _, in := range s.instances.values() {
-		if in.asked != nil && !in.askedAt.After(cutoff) {
+		if q, asked := s.asked[in]; asked && !q.since.After(cutoff) {
 			s.endAsking(in)
 		}
 	}
@@ -825,7 +828,8 @@ func (s *Scanner) followPointers(nm *Name) {
 			continue
 		}
 		key := strings.ToLower(r.PTR)
-		if in, known := s.instances.get(key); (known && in.asked != nil) || s.asking >= speculativeTargetMax {
+		in, _ := s.instances.get(key)
+		if _, asked := s.asked[in]; asked || len(s.asked) >= speculativeTargetMax {
 			continue
 		}
 		if target == nil {
