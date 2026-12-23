@@ -508,7 +508,7 @@ cluster/core/access_control_drop_fabric_internal_test.go	9f6f5b40af5c	own	-	-	wh
 cluster/core/access_control_ensure_test.go	d7d6e84db6a2	own	-	-	whole	-
 cluster/core/access_control_extension_test.go	8c6b853dcb75	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	passages	-
 cluster/core/access_control_generated_form_test.go	56169c8d1d2a	own	-	-	whole	-
-cluster/core/access_control_parity_test.go	40430d6a82ff	mirrors behaviour	matter.js	packages/model/src/standard/elements/access-control.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+cluster/core/access_control_parity_test.go	defae3975bf1	mirrors behaviour	matter.js	packages/model/src/standard/elements/access-control.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/access_control_test.go	629a29ce094a	mirrors behaviour	matter.js	packages/node/src/behaviors/access-control/AccessControlServer.ts	passages	-
 cluster/core/access_restriction.go	3491869250e0	own	-	-	whole	-
 cluster/core/acl_aux_settle_w2b4_test.go	f7da7c6447c7	own	-	-	whole	-
@@ -525,7 +525,7 @@ cluster/core/ahead.go	853596f74b55	own	-	-	whole	-
 cluster/core/basic_information.go	c4234913bf31	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	-
 cluster/core/basic_information_doc_test.go	5bdcd5bfcfd5	own	-	-	whole	-
 cluster/core/basic_information_ota_test.go	d37d35cf5594	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	passages	-
-cluster/core/basic_information_parity_test.go	5b913f4c7cc2	mirrors behaviour	matter.js	packages/model/src/standard/elements/basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+cluster/core/basic_information_parity_test.go	ede13bcb66bc	mirrors behaviour	matter.js	packages/model/src/standard/elements/basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/basic_information_validators_parity_matterjs_test.go	beb5b29d78bf	ported test	matter.js	packages/node/test/behaviors/basic-information/BasicInformationValidatorsTest.ts	passages	-
 cluster/core/binding.go	5d652770bb8b	mirrors behaviour	matter.js	packages/node/src/behaviors/binding/BindingServer.ts	whole	-
 cluster/core/binding_endpoint_zero_test.go	2e954139708a	mirrors behaviour	matter.js	packages/model/src/standard/elements/binding.element.ts	passages	-
@@ -1387,7 +1387,7 @@ device/base_test.go	d966511abb61	mirrors behaviour	matter.js	packages/model/src/
 device/bridged_basic_information.go	3155a1c67660	own	-	-	whole	-
 device/camera_declaration_test.go	39dbc70e4b72	mirrors behaviour	matter.js	packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts	whole	-
 device/cluster_features_parity_matterjs_test.go	61d9218b0ed0	ported test	matter.js	packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts	passages	-
-device/conformance_test.go	9f1e5ad863c2	mirrors behaviour	matter.js	packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+device/conformance_test.go	557112ad88b9	mirrors behaviour	matter.js	packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 device/controller_types_test.go	3c8ffce92e07	mirrors behaviour	matter.js	packages/node/src/devices/on-off-light-switch.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 device/declared_coverage_test.go	aa7bd76d2d43	own	-	-	whole	-
 device/default_selection_internal_test.go	42ebc971d376	ported test	matter.js	packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts	passages	-
@@ -1442,13 +1442,13 @@ diagevent/ring.go	59b906df8a00	own	-	-	whole	-
 diagreport/camera.go	43954df5e80a	own	-	-	whole	-
 diagreport/classify.go	16317da6288b	own	-	-	whole	-
 diagreport/classify_camera.go	f7b0b1d6cfc6	own	-	-	whole	-
-diagreport/classify_command.go	84d301244271	own	-	-	whole	-
+diagreport/classify_command.go	baf5b0747922	own	-	-	whole	-
 diagreport/classify_commissionee.go	4458336d8716	own	-	-	whole	-
 diagreport/classify_composition.go	cc41d5b02398	own	-	-	whole	-
 diagreport/classify_ota.go	eb736c378052	own	-	-	whole	-
 diagreport/classify_ota_test.go	121176d96fc4	mirrors behaviour	matter.js	packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts	whole	-
 diagreport/classify_reachability.go	43a5afb43533	own	-	-	whole	-
-diagreport/classify_reachability_test.go	e059fa91684d	own	-	-	whole	-
+diagreport/classify_reachability_test.go	dc7c55702234	own	-	-	whole	-
 diagreport/classify_startup.go	3338ec917358	own	-	-	whole	-
 diagreport/code.go	9fce1e578e43	own	-	-	whole	-
 diagreport/code_camera.go	44ed9f5a8ece	own	-	-	whole	-
@@ -1790,11 +1790,11 @@ internal/caseauth/caseauth.go	a1ab095efd9b	mirrors behaviour	connectedhomeip	src
 internal/changetx/tx.go	54daf4757dbb	mirrors behaviour	matter.js	packages/node/src/endpoint/Endpoint.ts	whole	-
 internal/chipdm/acknowledged.go	43bad7d2c5d4	mirrors behaviour	matter.js	support/codegen/src/chipdm/by-design.ts	whole	-
 internal/chipdm/chipxml.go	9bdc292b83ca	parallel structure	matter.js	support/codegen/src/chipdm/load-data-model.ts	whole	-
-internal/chipdm/compare.go	6900649080e2	parallel structure	matter.js	support/codegen/src/chipdm/compare.ts	whole	-
+internal/chipdm/compare.go	b0efbb154fb6	parallel structure	matter.js	support/codegen/src/chipdm/compare.ts	whole	-
 internal/chipdm/conf.go	1704956c11f9	parallel structure	matter.js	packages/model/src/aspects/Conformance.ts	whole	-
 internal/chipdm/conformance_parity_matterjs_test.go	b6069aacc3a0	ported test	matter.js	packages/model/test/aspects/ConformanceTest.ts	passages	-
 internal/chipdm/levels.go	6ff9769c84d5	own	-	-	whole	-
-internal/chipdm/levels_acknowledged.go	adec4f2f1c05	own	-	-	whole	-
+internal/chipdm/levels_acknowledged.go	4a7b49416971	own	-	-	whole	-
 internal/chipdm/model.go	ff1a79997f11	mirrors behaviour	matter.js	support/codegen/src/chipdm/data-model.ts	whole	-
 internal/chipdm/report.go	90d6b8f40ec1	own	-	-	whole	-
 internal/chipdm/snapshot.go	ecc2ab6874fc	own	-	-	whole	-
@@ -1881,7 +1881,7 @@ internal/serialqueue/queue.go	08e58c574466	own	-	-	whole	-
 internal/serverlife/serverlife.go	60952ddb169c	own	-	-	whole	-
 internal/serverlife/serverlife_test.go	aa21d8b8b26a	own	-	-	whole	-
 internal/sessionseam/sessionseam.go	064426a52bcb	own	-	-	whole	-
-internal/sessionseam/sessionseam_test.go	f52dd764e04a	own	-	-	whole	-
+internal/sessionseam/sessionseam_test.go	379d2c0bcf8b	own	-	-	whole	-
 internal/sessionturn/sessionturn.go	742ba37107b1	own	-	-	whole	-
 internal/specbase/specbase.go	7bbe3893b93d	own	-	-	whole	-
 internal/specbase/values.go	90de7760193d	own	-	-	whole	-
@@ -2132,18 +2132,18 @@ script/ble-virtual/peripheral.mjs	ba25da27a4e1	mirrors behaviour	matter.js	examp
 script/chiptool-setup.sh	3e2e1293e467	own	-	-	whole	-
 script/citecheck/check.go	c6f3038461eb	own	-	-	whole	-
 script/citecheck/chipcheck.go	30953b55b7c3	own	-	-	whole	-
-script/citecheck/citecheck_test.go	fc2789ad8b60	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
+script/citecheck/citecheck_test.go	62c3289fd9a4	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/citecheck/collect.go	485adac4d32f	own	-	-	whole	-
 script/citecheck/fixes.go	5ed28262981e	own	-	-	whole	-
 script/citecheck/main.go	0e8be1c17922	own	-	-	whole	-
 script/citecheck/registers.go	db258a9a52d9	own	-	-	whole	-
 script/closecheck/testdata/fixture/fixture.go	1c281c52876f	own	-	-	whole	-
 script/clustergen/clusters.go	dbdb0a37c9f3	own	-	-	whole	-
-script/clustergen/ctx_rule_test.go	4a8a8326344c	own	-	-	whole	-
+script/clustergen/ctx_rule_test.go	817ca7310486	own	-	-	whole	-
 script/clustergen/declare.go	d7eebebf57e8	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/ValidatedElements.ts	whole	-
 script/clustergen/default_value_parity_matterjs_test.go	11481dd52e03	ported test	matter.js	packages/model/test/logic/DefaultValueTest.ts	passages	-
 script/clustergen/format.go	b515f9f09424	own	-	-	whole	-
-script/clustergen/gen.go	a6bb03afd903	mirrors behaviour	matter.js	packages/model/src/logic/EncodedConstraint.ts	whole	-
+script/clustergen/gen.go	099de1e2a8f6	mirrors behaviour	matter.js	packages/model/src/logic/EncodedConstraint.ts	whole	-
 script/clustergen/hosts.go	a072f0ac6729	mirrors behaviour	connectedhomeip	examples/evse-app/evse-common/include/EnergyEvseDelegateImpl.h	whole	-
 script/clustergen/hosts_jointfabric.go	f634d5f18efa	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	passages	a passage only, JointFabricDatastore.h:452-586; the rest of the file is own
 script/clustergen/hull.go	ac4312c9af84	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	whole	-
@@ -2151,14 +2151,14 @@ script/clustergen/main.go	d446fae3ac75	own	-	-	whole	-
 script/clustergen/names.go	9cad92da65c2	own	-	-	whole	-
 script/clustergen/ports_camera.go	7f4f8c8f2ea9	mirrors behaviour	connectedhomeip	src/app/clusters/webrtc-transport-provider-server/WebRTCTransportProviderCluster.h	whole	-
 script/clustergen/ports_device.go	60142761408f	mirrors behaviour	connectedhomeip	src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp	whole	-
-script/clustergen/ports_jointfabric.go	0744991c8237	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
+script/clustergen/ports_jointfabric.go	7878c61d4de9	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.h	whole	-
 script/clustergen/ports_media.go	58384ad22a26	own	-	-	whole	-
 script/clustergen/ports_tls.go	0315f7d0b6e8	mirrors behaviour	-	-	whole	-
 script/clustergen/quiet.go	025ff473f7be	mirrors behaviour	matter.js	packages/general/src/util/Observable.ts	whole	-
-script/clustergen/relaxed.go	34137610a2a4	mirrors behaviour	-	-	whole	-
+script/clustergen/relaxed.go	eaa2044632e6	mirrors behaviour	-	-	whole	-
 script/clustergen/relaxed_test.go	954aef135f42	own	-	-	whole	-
 script/clustergen/snapshot.go	e4d1b8838c05	own	-	-	whole	-
-script/coverfloor/floors.go	7e8056bd3dec	own	-	-	whole	-
+script/coverfloor/floors.go	506b72af309a	own	-	-	whole	-
 script/coverfloor/main.go	0be0acfd8f4b	own	-	-	whole	-
 script/dclsnapshot/main.go	365d7b81d0de	own	-	-	whole	-
 script/devicegen/configfill.go	bba7c2f1f12a	own	-	-	whole	-
@@ -2181,9 +2181,9 @@ script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packag
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-
 script/levelgen/leveltable/leveltable.go	24616493eb5b	own	-	-	whole	-
 script/levelgen/leveltable/leveltable_test.go	6c472b955c28	own	-	-	whole	-
-script/levelgen/leveltable/render.go	e0315cf87f22	own	-	-	whole	-
+script/levelgen/leveltable/render.go	e05fb59eeff2	own	-	-	whole	-
 script/levelgen/main.go	9d985c60ec42	own	-	-	whole	-
-script/levelgen/main_test.go	ed9e01c065d2	own	-	-	whole	-
+script/levelgen/main_test.go	684fda7ee56f	own	-	-	whole	-
 script/loggercheck/testdata/fixture/fixture.go	b3de431ff8c7	own	-	-	whole	-
 script/matterjs-pin-distance.sh	787552678d4c	own	-	-	whole	-
 script/mutate/freespace_other.go	e68e052d4a08	own	-	-	whole	-
@@ -2197,7 +2197,7 @@ script/mutate/watchdog_other.go	4f83bd2978bf	own	-	-	whole	-
 script/mutate/watchdog_unix.go	a8d79d507bac	own	-	-	whole	-
 script/nested-release-check.sh	fb4b665fe638	own	-	-	whole	-
 script/otbr-virtual-test.sh	4b13b56d8ab1	own	-	-	whole	-
-script/profilegen/main.go	331244a6790e	own	-	-	whole	-
+script/profilegen/main.go	3eb8e4b74d5b	own	-	-	whole	-
 script/profilegen/main_test.go	9a89cccf9ae0	own	-	-	whole	-
 script/quiescecheck/testdata/gaps/embedded/embedded.go	7afefaa58734	own	-	-	whole	-
 script/quiescecheck/testdata/gaps/helper/helper.go	7bd21cad6b71	own	-	-	whole	-
@@ -2215,15 +2215,15 @@ script/reachability/whitelist_audit.go	8998514812cc	own	-	-	whole	-
 script/release-notes.sh	4d9dc91f9956	own	-	-	whole	-
 script/release-provenance.sh	1c42f3fb01b1	own	-	-	whole	-
 script/requiredchecks/provenance_test.go	a5733e1ed7bb	own	-	-	whole	-
-script/requiredchecks/requiredchecks_test.go	59c1797bfd79	own	-	-	whole	-
+script/requiredchecks/requiredchecks_test.go	6b530859c09c	own	-	-	whole	-
 script/schemaconst/schemaconst.go	d7a69c1e8399	own	-	-	whole	-
 script/slogcheck/testdata/fixture/fixture.go	8e883835024f	own	-	-	whole	-
 script/statuscheck/testdata/cluster/fixture/fixture.go	8f00a754ff4d	own	-	-	whole	-
 script/surfacecheck/main.go	cc6138886f56	own	-	-	whole	-
 script/testparity/main.go	e35f72e1adc3	own	-	-	whole	-
-script/testparity/register.go	c077e44f23ad	own	-	-	whole	-
+script/testparity/register.go	8cc043fbb906	own	-	-	whole	-
 script/testparity/register_test.go	3ed016405c0e	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
-script/testparity/render.go	c529b92c89a1	own	-	-	whole	-
+script/testparity/render.go	809636a1fec6	own	-	-	whole	-
 secure/aesccm/aesccm.go	fd36fb474ad5	own	-	-	whole	-
 secure/aesccm/ccm_parity_matterjs_test.go	7c3d16ed2c9b	ported test	matter.js	packages/general/test/crypto/aes/CcmTest.ts	passages	-
 secure/aesccm/doc.go	7c24a9de1fc9	own	-	-	whole	-
@@ -2375,7 +2375,7 @@ surface/level.go	6a44e2667651	own	-	-	whole	-
 surface/level_test.go	24b4edb78183	own	-	-	whole	-
 surface/policy.go	03e2a5e47859	own	-	-	whole	-
 surface/profile.go	3ea95d8fa71c	own	-	-	whole	-
-surface/reason.go	af8b1157019b	own	-	-	whole	-
+surface/reason.go	ace99921cdee	own	-	-	whole	-
 surface/surface.go	6301f76cbbd5	own	-	-	whole	-
 surface/surfacetest/surfacetest.go	f2eb91e66057	own	-	-	whole	-
 surface/withheld_marshal_test.go	819637672a98	own	-	-	whole	-
