@@ -31,7 +31,8 @@ func TestGuardDropsTheHostsDots(t *testing.T) {
 	}
 }
 
-// TestHeld5bDclF6Retry.
+// TestHeld5bDclF6Retry: the proxy recorded for a request goes when a retry of
+// it is answered with no proxy.
 func TestHeld5bDclF6Retry(t *testing.T) {
 	t.Parallel()
 	answers := []*url.URL{{Scheme: "http", Host: "proxy.example:3128"}, nil}

@@ -16,7 +16,9 @@ import (
 	"thingfabric.dev/go-fabric/internal/dclguard"
 )
 
-// TestHeld5bDclF6.
+// TestHeld5bDclF6: that a request went out through the proxy opens no direct
+// way to the proxy's own address: the next request, which names it as its
+// destination, is refused.
 func TestHeld5bDclF6(t *testing.T) {
 	t.Parallel()
 	var hits atomic.Int32
@@ -51,7 +53,8 @@ func TestHeld5bDclF6(t *testing.T) {
 	}
 }
 
-// TestHeld5bDclR8.
+// TestHeld5bDclR8: a host written in other characters (full-width digits, an
+// umlaut, a zero-width space) is refused before a proxy is asked for it.
 func TestHeld5bDclR8(t *testing.T) {
 	t.Parallel()
 	var asked atomic.Int32

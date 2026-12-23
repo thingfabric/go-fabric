@@ -36,7 +36,8 @@ func (c *chunkWaitClaims) heldTotal() int {
 	return c.total
 }
 
-// TestTMR37Claims.
+// TestTMR37Claims: up to the threshold every chunk wait gets its claim; from
+// there only one of a fabric under its share.
 func TestTMR37Claims(t *testing.T) {
 	t.Parallel()
 	var c chunkWaitClaims
