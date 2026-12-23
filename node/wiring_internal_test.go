@@ -7,6 +7,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -127,14 +128,14 @@ func TestOperationalHoursSurviveARestart(t *testing.T) {
 // the Ethernet reporter knows nothing.
 func TestRuntimeHeapAndUnknownEthernet(t *testing.T) {
 	t.Parallel()
-	if used, ok := newRuntimeHeap().CurrentHeapUsed(context.Background()); !ok || used == 0 {
+	if used, err := newRuntimeHeap().CurrentHeapUsed(context.Background()); err != nil || used == 0 {
 		t.Errorf("heap used %d", used)
 	}
-	if _, ok := newRuntimeHeap().CurrentHeapFree(context.Background()); !ok {
+	if _, err := newRuntimeHeap().CurrentHeapFree(context.Background()); err != nil {
 		t.Error("heap free unknown")
 	}
 	e := unknownEthernet{}
-	if _, ok := e.TimeSinceReset(context.Background()); ok {
+	if _, err := e.TimeSinceReset(context.Background()); !errors.Is(err, errors.ErrUnsupported) {
 		t.Error("TimeSinceReset known")
 	}
 }

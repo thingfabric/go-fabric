@@ -526,7 +526,8 @@ func (b *Bridge) dispatchSecureChannel(rx inbound, payload []byte) error {
 		// the retransmission timer is touched
 		// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
 		// effbe2151), and a Sigma2_Resume opening an exchange is not taken
-		// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139).
+		// (packages/protocol/src/securechannel/SecureChannelProtocol.ts:132-139,
+		// the refusal SecureChannelProtocol.ts:43-49).
 		return b.dropHandshakeNotBegun(rx)
 
 	case mrp.SCOpcodeStatusReport:

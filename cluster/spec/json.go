@@ -56,7 +56,8 @@ import (
 //     or "d:", otherwise a character string; a whole number is unsigned
 //     when not negative, signed otherwise; any other number a double.
 //     chip-tool does so within 32 bits only (jsoncpp's isUInt and isInt,
-//     CustomArgument.h:95-108) and writes a larger whole number as a double.
+//     CustomArgument.h:95-108) and writes a larger whole number as a double;
+//     here it stays exact (BD-chip-ControllerCLI-JSON).
 //
 // Decoding writes the same forms: integers as numbers, octet strings as
 // "hex:…", structs as objects keyed by the camelCase field name (a field

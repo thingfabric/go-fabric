@@ -201,10 +201,14 @@ func setSceneValue(in []SceneAttributeValue, v SceneAttributeValue) []SceneAttri
 	return append(in, v)
 }
 
-// decodeSceneValue applies matter.js's out-of-range rules: a boolean other
-// than 0/1 is null when nullable and FALSE otherwise; a number above the
-// bound is null when nullable and the closest valid value (the bound)
-// otherwise.
+// decodeSceneValue reads a pair's value: a boolean other than 0/1 is null when
+// nullable and FALSE otherwise; a number above the bound is the bound when the
+// attribute is not nullable. An out-of-range value of a nullable attribute is
+// stored as null, as connectedhomeip does
+// (src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:105-110);
+// matter.js's decoder returns null too (ScenesManagementServer.ts:699-704) and
+// its caller then refuses the command (ScenesManagementServer.ts:622-625).
+// BD-chip-Scenes-OutOfRangeIsNull.
 func decodeSceneValue(def sceneAttr, raw uint64) SceneAttributeValue {
 	v := SceneAttributeValue{AttributeID: def.id}
 	switch {

@@ -353,6 +353,40 @@ func TestMessageExchangeLivenessKickOnDuplicate(t *testing.T) {
 	}
 }
 
+// TestMessageExchangeResentReplyCountsAsATransmission: the reply sent again
+// because the peer repeated the message it acknowledges is the exchange's last
+// transmission (MessageExchange.ts:529-530 at effbe2151), so a duplicate right
+// after it kicks no retransmission; and the resend marks no activity of the
+// session.
+func TestMessageExchangeResentReplyCountsAsATransmission(t *testing.T) {
+	t.Parallel()
+	e := mxNew(t, false, slowPeer(200))
+	x := e.exchange(t, bdxProtocolID)
+	query := inbound(x, 10, bdxProtocolID, 1)
+	query.RequiresAck = true
+	x.onMessageReceived(query, false)
+	done := sendAsync(x, 1, nil, SendOptions{})
+	e.conn.waitSent(t, 1)
+	if !x.HasUnackedMessage() {
+		t.Fatal("not unacked")
+	}
+	e.clock.Advance(7100 * time.Millisecond) // a duplicate now would kick (TestMessageExchangeLivenessKickOnDuplicate)
+	active := x.session.lastTimestamp()
+	x.onMessageReceived(query, false)
+	if sends, _ := e.counts(t); sends != 2 {
+		t.Fatalf("%d transmissions, want the reply sent again", sends)
+	}
+	if got := x.session.lastTimestamp(); !got.Equal(active) {
+		t.Errorf("the session was active at %v, before the resend at %v", got, active)
+	}
+	x.onMessageReceived(query, true)
+	if sends, acks := e.counts(t); sends != 2 || acks != 1 {
+		t.Errorf("transmissions = %d, standalone acks = %d after the duplicate, want 2 and 1", sends, acks)
+	}
+	x.onMessageReceived(acking(inbound(x, 11, bdxProtocolID, 1), datatype.MessageCounter(e.firstCounter(t))), false)
+	_ = waitErr(t, done)
+}
+
 func TestMessageExchangeRetransmissionTimersDoNotOutliveTheirMessage(t *testing.T) {
 	t.Parallel()
 	t.Run("stops retransmitting when the ack arrives while a transmission is in flight", func(t *testing.T) {

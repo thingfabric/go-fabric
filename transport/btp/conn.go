@@ -42,6 +42,7 @@ func (c *Conn) Session() *Session { return c.s }
 // is refused; matter.js's MessageChannel refuses one above the channel's
 // maxPayloadSize over TCP only, else it logs a warning and sends it
 // (packages/protocol/src/protocol/MessageChannel.ts:106-121 at effbe2151).
+// BD-chip-BTP-OversizedMessageRefused.
 func (c *Conn) Send(msg []byte) error {
 	if len(msg) > MaxMatterPayloadSize {
 		return &FlowError{Message: fmt.Sprintf("Matter message of %d bytes exceeds the BTP maximum of %d bytes", len(msg), MaxMatterPayloadSize)}

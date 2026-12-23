@@ -220,15 +220,9 @@ func stringField(el tlv.Element, minLen, maxLen int, name string) (string, error
 	if el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
 		return "", invalid("%s is not a string", name)
 	}
-	// matter.js bounds a string by its JavaScript length, UTF-16 code
-	// units (TlvString.ts:83-90).
-	n := 0
-	for _, r := range el.String {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
+	// matter.js bounds a string by its UTF-8 bytes (TlvString.ts:29-31,
+	// TlvString.ts:92-100).
+	n := len(el.String)
 	if n < minLen || n > maxLen {
 		return "", invalid("%s length %d outside %d to %d", name, n, minLen, maxLen)
 	}

@@ -760,6 +760,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
 // packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151,
 // which ignores an event it does not know (:46-54, :143-159).
+// BD-Matter-ClientNode-UnknownEventsDelivered.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 	n.mu.RLock()
 	closing := n.closing

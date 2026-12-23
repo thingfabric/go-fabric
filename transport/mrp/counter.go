@@ -63,6 +63,7 @@ func NewCounterFromSeed(seed datatype.MessageCounter) *Counter {
 // (packages/protocol/src/protocol/MessageCounter.ts:16-32), but its
 // unencrypted one, made without a rollover callback, throws at the end
 // (:65-70, packages/protocol/src/session/SessionManager.ts:307).
+// BD-chip-UnencryptedCounterWraps.
 func (c *Counter) Next() datatype.MessageCounter {
 	// atomic.Add returns the *new* value, so subtract 1 to retrieve
 	// the value that should appear on the wire.

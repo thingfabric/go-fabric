@@ -97,6 +97,7 @@ func TestSmokeTestEventTriggers(t *testing.T) {
 		{triggerClearSmoke, func(s smokedef.State) bool { return s.SmokeState == smokedef.AlarmStateNormal }},
 		{triggerForceCOWarning, func(s smokedef.State) bool { return s.CoState == smokedef.AlarmStateWarning }},
 		{triggerForceLowBatteryCrit, func(s smokedef.State) bool { return s.BatteryAlert == smokedef.AlarmStateCritical }},
+		{triggerClearBatteryLevelLow, func(s smokedef.State) bool { return s.BatteryAlert == smokedef.AlarmStateNormal }},
 		{triggerForceSilence, func(s smokedef.State) bool { return s.DeviceMuted == smokedef.MuteStateMuted }},
 		{triggerClearSilence, func(s smokedef.State) bool { return s.DeviceMuted == smokedef.MuteStateNotMuted }},
 		// A critical alarm cannot be muted (TC-SMOKECO-2.5 step 55).
@@ -340,5 +341,48 @@ func TestAppPipeSkipsAnOverlongLine(t *testing.T) {
 	readPipe(t.Context(), f, io.MultiReader(strings.NewReader(`{"Name":"Set`), iotest.ErrReader(errors.New("pipe broke"))), slog.New(slog.NewTextHandler(&logs, nil)))
 	if !strings.Contains(logs.String(), "pipe broke") {
 		t.Errorf("the read error was not logged:\n%s", logs.String())
+	}
+}
+
+// TestSmokeMuteAndCriticalAlarms: with any of the five alarms critical the
+// alarm refuses a mute, and an alarm that becomes critical ends one
+// ([demoSmokeAlarm.update]).
+func TestSmokeMuteAndCriticalAlarms(t *testing.T) {
+	f, _ := startFleetBridge(t)
+	trigger := func(t *testing.T, code uint64) {
+		t.Helper()
+		if err := f.testEventTrigger(t.Context(), code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, alarm := range map[string]func(*smokedef.State) *smokedef.AlarmStateEnum{
+		"SmokeState":             func(s *smokedef.State) *smokedef.AlarmStateEnum { return &s.SmokeState },
+		"COState":                func(s *smokedef.State) *smokedef.AlarmStateEnum { return &s.CoState },
+		"BatteryAlert":           func(s *smokedef.State) *smokedef.AlarmStateEnum { return &s.BatteryAlert },
+		"InterconnectSmokeAlarm": func(s *smokedef.State) *smokedef.AlarmStateEnum { return &s.InterconnectSmokeAlarm },
+		"InterconnectCOAlarm":    func(s *smokedef.State) *smokedef.AlarmStateEnum { return &s.InterconnectCoAlarm },
+	} {
+		t.Run(name, func(t *testing.T) {
+			set := func(v smokedef.AlarmStateEnum) {
+				f.smoke.update(t.Context(), func(s *smokedef.State) { *alarm(s) = v })
+			}
+			muted := func() smokedef.MuteStateEnum { return f.smoke.SmokeCOState(t.Context()).DeviceMuted }
+			set(smokedef.AlarmStateWarning)
+			trigger(t, triggerForceSilence)
+			if muted() != smokedef.MuteStateMuted {
+				t.Fatal("a warning was not muted")
+			}
+			set(smokedef.AlarmStateCritical)
+			if muted() != smokedef.MuteStateNotMuted {
+				t.Error("still muted once critical")
+			}
+			trigger(t, triggerClearSilence)
+			trigger(t, triggerForceSilence)
+			if muted() != smokedef.MuteStateNotMuted {
+				t.Error("muted while critical")
+			}
+			set(smokedef.AlarmStateNormal)
+			trigger(t, triggerClearSilence)
+		})
 	}
 }

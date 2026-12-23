@@ -172,9 +172,9 @@ func (r *Requestor) Sessions() []wrdef.WebRTCSessionStruct {
 
 // UpsertSession stores a session in CurrentSessions, in place of the one with
 // its [wrdef.SessionKey] if there is one, and then delivers the signals held
-// for it ([Requestor.HoldUnknownSignals]). The deprecated VideoStreamId and
-// AudioStreamId carry the first entry of VideoStreams and AudioStreams, null
-// without one. The table is held to the attribute's schema; a session it
+// for it ([Requestor.HoldUnknownSignals]). A client of cluster revision 1 reads
+// VideoStreamId and AudioStreamId: each repeats element 0 of VideoStreams and
+// AudioStreams, null for an empty list. The table is held to the attribute's schema; a session it
 // refuses is an error and changes nothing. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:193-207.
 //

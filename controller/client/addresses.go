@@ -80,6 +80,7 @@ func (r *Registry) onExpirationIntervalElapsed() {
 // node in turn. A node whose delete fails does not keep the others from
 // their turn; the errors come back joined (matter.js ends the pass at the
 // first).
+// BD-Matter-Client-CullGoesOn.
 func (r *Registry) cull(ctx context.Context) error {
 	now := r.clock.Now()
 	entries := r.entries()

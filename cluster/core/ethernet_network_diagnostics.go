@@ -14,26 +14,27 @@ import (
 )
 
 // EthernetReporter is the host port for EthernetNetworkDiagnostics, read
-// on every attribute read. Each method answers ok=false when the host
-// cannot tell: PHYRate, FullDuplex and CarrierDetect then read as null,
-// as connectedhomeip encodes them on any error of its provider
+// on every attribute read. An error that is [errors.ErrUnsupported] says the
+// host does not have the value, any other that reading it failed: PHYRate,
+// FullDuplex and CarrierDetect read as null after either; TimeSinceReset, which
+// has no null, reads as 0 after the first and answers FAILURE after the second.
+// So do the attributes of connectedhomeip's cluster
 // (src/app/clusters/ethernet-network-diagnostics-server/
-// EthernetDiagnosticsCluster.cpp:69-118), and TimeSinceReset as 0, as it
-// encodes that for a provider that does not support the value; another
-// error of the provider is the read's there (:38-49, :119-121, at the
-// harness pin 043d5633caf595cf69465d9fe9ae69d58b729ab9).
+// EthernetDiagnosticsCluster.cpp:69-118 for the nullable three,
+// EthernetDiagnosticsCluster.cpp:119-121 with EncodeU64Value
+// EthernetDiagnosticsCluster.cpp:38-49 for TimeSinceReset, at 043d5633).
 //
 // ctx is the read's, with its cancellation: the host may answer with I/O
 // and give up when the request is gone.
 type EthernetReporter interface {
 	// PHYRate is the interface's current nominal speed.
-	PHYRate(ctx context.Context) (rate ethdiagdef.PHYRateEnum, ok bool)
+	PHYRate(ctx context.Context) (ethdiagdef.PHYRateEnum, error)
 	// FullDuplex is the interface's full-duplex operating status.
-	FullDuplex(ctx context.Context) (fullDuplex, ok bool)
+	FullDuplex(ctx context.Context) (bool, error)
 	// CarrierDetect is the Carrier Detect control signal.
-	CarrierDetect(ctx context.Context) (carrier, ok bool)
+	CarrierDetect(ctx context.Context) (bool, error)
 	// TimeSinceReset is the time since the interface was reset.
-	TimeSinceReset(ctx context.Context) (value uint64, ok bool)
+	TimeSinceReset(ctx context.Context) (uint64, error)
 }
 
 // EthernetNetworkDiagnosticsConfig carries the construction parameters of
@@ -64,7 +65,8 @@ func NewEthernetNetworkDiagnostics(cfg EthernetNetworkDiagnosticsConfig) (*specs
 		return nil, fmt.Errorf("core: EthernetNetworkDiagnostics: %w", ErrNilReporter)
 	}
 	srv, err := specserver.New(ethdiagdef.Definition, specserver.Selection{Attributes: cfg.Attributes}, specserver.Config{
-		Source: ethernetSource{cfg.Reporter},
+		Source:     ethernetSource{cfg.Reporter},
+		SourceOnly: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("core: EthernetNetworkDiagnostics: %w", err)
@@ -84,26 +86,33 @@ type ethernetSource struct{ r EthernetReporter }
 func (s ethernetSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case ethdiagdef.AttrPhyRate:
-		if v, ok := s.r.PHYRate(ctx); ok {
-			return uint8(v), true
-		}
-		return nil, true
+		v, err := s.r.PHYRate(ctx)
+		return nullable(uint8(v), err), true
 	case ethdiagdef.AttrFullDuplex:
-		if v, ok := s.r.FullDuplex(ctx); ok {
-			return v, true
-		}
-		return nil, true
+		return nullable(s.r.FullDuplex(ctx)), true
 	case ethdiagdef.AttrCarrierDetect:
-		if v, ok := s.r.CarrierDetect(ctx); ok {
-			return v, true
-		}
-		return nil, true
+		return nullable(s.r.CarrierDetect(ctx)), true
 	case ethdiagdef.AttrTimeSinceReset:
-		v, ok := s.r.TimeSinceReset(ctx)
-		if !ok {
-			v = 0
-		}
-		return v, true
+		return hostCount(s.r.TimeSinceReset(ctx))
 	}
 	return nil, false
+}
+
+// nullable is a host's reading of a nullable attribute in the stored form: nil
+// when the host has none to give, whatever the reason.
+func nullable[T any](v T, err error) any {
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
+// hostCount is a host's reading of a uint64 attribute without a null: 0 when the
+// host does not have it ([errors.ErrUnsupported]), no value, which fails the
+// read, after any other error.
+func hostCount(v uint64, err error) (any, bool) {
+	if errors.Is(err, errors.ErrUnsupported) {
+		return uint64(0), true
+	}
+	return v, err == nil
 }

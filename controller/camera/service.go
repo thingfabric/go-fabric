@@ -717,9 +717,13 @@ func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 }
 
 // reportCompleted is a report batch of the node applied: each provider
-// endpoint whose CurrentSessions differs from the last batch's is a
-// change (the first seen is the baseline, as matter.js's first value is
-// no change event), then the watch reports and sweeps.
+// endpoint whose CurrentSessions differs from the last batch's is a change,
+// then the watch reports and sweeps. The first value seen of an endpoint is
+// this module's baseline and no change; matterjs-server forwards every update of
+// a peer once it is reporting
+// (packages/ws-controller/src/controller/PeerChangeBus.ts:57-63,
+// PeerChangeBus.ts:113-122, PeerChangeBus.ts:172-174 at 0bd06f2).
+// BD-matterjs-server-Camera-SessionWatch.
 func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 	for _, ep := range s.image.providerEndpoints(nodeID) {
 		k := target{nodeID, ep}

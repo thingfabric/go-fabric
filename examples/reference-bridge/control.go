@@ -638,13 +638,9 @@ func (f *fleet) testEventTrigger(ctx context.Context, trigger uint64) error { //
 	case triggerClearEndOfLife:
 		return set(func(s *smokedef.State) { s.EndOfServiceAlert = smokedef.EndOfServiceNormal })
 	case triggerForceSilence:
-		// A critical alarm cannot be muted (the SmokeCoAlarm "mute" rule
-		// CHIP's smoke-co-alarm app applies; TC-SMOKECO-2.5 step 55).
-		return set(func(s *smokedef.State) {
-			if s.SmokeState != smokedef.AlarmStateCritical && s.CoState != smokedef.AlarmStateCritical {
-				s.DeviceMuted = smokedef.MuteStateMuted
-			}
-		})
+		// The alarm refuses it while one of its alarms is critical
+		// ([demoSmokeAlarm.update]; TC-SMOKECO-2.5 step 55).
+		return set(func(s *smokedef.State) { s.DeviceMuted = smokedef.MuteStateMuted })
 	case triggerClearSilence:
 		return set(func(s *smokedef.State) { s.DeviceMuted = smokedef.MuteStateNotMuted })
 	case triggerForceUnmounted:

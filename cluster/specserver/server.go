@@ -64,7 +64,8 @@ var (
 // siblings) has that call's entered context, which carries no
 // cancellation and no deadline: stopping the node does not end it. A
 // cancelled read is the Source's to answer: a value it cannot read is no
-// answer (false), and the stored value is served.
+// answer (false), and the stored value is served, or with
+// [Config.SourceOnly] none: the read fails.
 type Source interface {
 	MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool)
 }
@@ -96,6 +97,9 @@ type CommandHandler func(ctx context.Context, fields any) (any, error)
 type Config struct {
 	// Source optionally answers reads ahead of the stored values.
 	Source Source
+	// SourceOnly says that the Source alone has the values: a read it does not
+	// answer has failed, and no stored value or model default stands in for it.
+	SourceOnly bool
 	// Sink is optionally told about controller writes.
 	Sink Sink
 	// WriteRule is the cluster author's rule on a controller write: called
@@ -244,7 +248,9 @@ type Server struct {
 
 	embedded contract.DataVersionTracker
 	source   Source
-	sink     Sink
+	// sourceOnly is [Config.SourceOnly].
+	sourceOnly bool
+	sink       Sink
 
 	// rule is the cluster author's write rule ([Config.WriteRule]);
 	// set once at construction, never replaced.
@@ -333,7 +339,7 @@ func New(def *spec.Cluster, opts Selection, cfg Config) (*Server, error) {
 	}
 	s := &Server{
 		Elements: inst,
-		source:   cfg.Source,
+		source:   cfg.Source, sourceOnly: cfg.SourceOnly,
 		sink:     cfg.Sink,
 		values:   map[datatype.AttributeID]any{},
 		handlers: map[datatype.CommandID]CommandHandler{},
@@ -452,7 +458,8 @@ func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().C
 
 // MatterRead implements [contract.ClusterServer]: FeatureMap and
 // ClusterRevision, then — for a served attribute — the Source's value,
-// then the stored one. An attribute neither answers is absent.
+// then the stored one, unless the Source alone has the values
+// ([Config.SourceOnly]). An attribute neither answers is absent.
 func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
@@ -461,8 +468,8 @@ func (s *Server) MatterRead(ctx context.Context, attrID datatype.AttributeID) (a
 		return nil, false
 	}
 	if s.source != nil {
-		if v, ok := s.source.MatterAttribute(ctx, attrID); ok {
-			return v, true
+		if v, ok := s.source.MatterAttribute(ctx, attrID); ok || s.sourceOnly {
+			return v, ok
 		}
 	}
 	return s.Value(attrID)
@@ -486,8 +493,8 @@ func (s *Server) snapshotRead(ctx context.Context) func(datatype.AttributeID) (a
 			return nil, false
 		}
 		if s.source != nil {
-			if v, ok := s.source.MatterAttribute(ctx, attrID); ok {
-				return v, true
+			if v, ok := s.source.MatterAttribute(ctx, attrID); ok || s.sourceOnly {
+				return v, ok
 			}
 		}
 		v, ok := vals[attrID]

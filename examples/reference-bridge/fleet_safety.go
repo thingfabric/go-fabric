@@ -152,10 +152,21 @@ func (a *demoSmokeAlarm) SetSmokeSensitivityLevel(ctx context.Context, level smo
 }
 
 // update applies a change the device observed and tells the server, which
-// emits the transition events, and the bridge.
+// emits the transition events, and the bridge. No critical alarm is muted: the
+// device refuses a mute while one is, and one that becomes critical ends the
+// mute, as connectedhomeip's cluster does
+// (src/app/clusters/smoke-co-alarm-server/SmokeCoAlarmCluster.cpp:109-118, and
+// SmokeCoAlarmCluster.cpp:52-55, SmokeCoAlarmCluster.cpp:74-77,
+// SmokeCoAlarmCluster.cpp:95-98, SmokeCoAlarmCluster.cpp:196-199,
+// SmokeCoAlarmCluster.cpp:219-222 at 043d5633).
 func (a *demoSmokeAlarm) update(ctx context.Context, change func(*smokedef.State)) {
 	a.mu.Lock()
 	change(&a.state)
+	if slices.Contains([]smokedef.AlarmStateEnum{
+		a.state.SmokeState, a.state.CoState, a.state.BatteryAlert, a.state.InterconnectSmokeAlarm, a.state.InterconnectCoAlarm,
+	}, smokedef.AlarmStateCritical) {
+		a.state.DeviceMuted = smokedef.MuteStateNotMuted
+	}
 	a.mu.Unlock()
 	a.notify(ctx)
 }

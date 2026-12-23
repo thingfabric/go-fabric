@@ -368,3 +368,17 @@ func TestServerEvents(t *testing.T) {
 		t.Errorf("EventList %v", srv.MatterDescribe().Events)
 	}
 }
+
+// TestSourceOnly: with [specserver.Config.SourceOnly] a read the Source does not
+// answer has no value; without it the stored one is served.
+func TestSourceOnly(t *testing.T) {
+	t.Parallel()
+	for _, only := range []bool{false, true} {
+		srv := hepaServer(t, specserver.Config{
+			Source: source{}, SourceOnly: only, Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(3)},
+		})
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), hepa.AttrCondition); ok == only || only && v != nil {
+			t.Errorf("SourceOnly %v: read %v (%v)", only, v, ok)
+		}
+	}
+}

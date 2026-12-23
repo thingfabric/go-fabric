@@ -20,7 +20,7 @@ import (
 // FuzzDecodeCDContent feeds decodeCDContent the signed content of a
 // Certification Declaration. Invariant: it decodes or returns an error
 // and never panics. A decoded declaration keeps the bounds the schema
-// sets: 1 to 100 product ids, a certificate id of 19 UTF-16 units, and at most
+// sets: 1 to 100 product ids, a certificate id of 19 bytes, and at most
 // 10 authorized PAAs of 20 bytes each.
 func FuzzDecodeCDContent(f *testing.F) {
 	cd, err := secattestation.BuildTestCertificationDeclaration(0xFFF1, 0x8000)
@@ -46,7 +46,7 @@ func FuzzDecodeCDContent(f *testing.F) {
 			t.Fatalf("%d product ids, outside 1..100", n)
 		}
 		if spec.StringLength(c.certificateID) != 19 {
-			t.Fatalf("certificate id %q is not 19 UTF-16 units", c.certificateID)
+			t.Fatalf("certificate id %q is not 19 bytes", c.certificateID)
 		}
 		if len(c.authorizedPAAList) > 10 {
 			t.Fatalf("%d authorized PAAs, more than 10", len(c.authorizedPAAList))

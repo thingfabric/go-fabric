@@ -27,6 +27,15 @@
     "occurrences": 3
   },
   {
+    "file": "ble/bluez/central_linux.go",
+    "line": 37,
+    "citation": "NobleBleChannel.ts:38",
+    "resolved": "packages/nodejs-ble/src/NobleBleChannel.ts",
+    "identifier": "disconnectTimeout",
+    "nearest": 88,
+    "occurrences": 5
+  },
+  {
     "file": "bridge/attribute_value_reader.go",
     "line": 36,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:436",
@@ -48,7 +57,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 962,
+    "line": 965,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -58,7 +67,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1008,
+    "line": 1011,
     "citation": "NodeSession.ts:438-448",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "effbe2151",
@@ -68,7 +77,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1226,
+    "line": 1229,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "effbe2151",
@@ -168,7 +177,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 566,
+    "line": 580,
     "citation": "InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -178,7 +187,7 @@
   },
   {
     "file": "bridge/receive_dispatch.go",
-    "line": 646,
+    "line": 663,
     "citation": "CommandInvokeResponse.ts:292-295",
     "resolved": "packages/protocol/src/action/server/CommandInvokeResponse.ts",
     "at": "effbe2151",
@@ -869,6 +878,15 @@
     "occurrences": 2
   },
   {
+    "file": "dcl/ota.go",
+    "line": 349,
+    "citation": "DclOtaUpdateService.ts:688-714",
+    "resolved": "packages/protocol/src/dcl/DclOtaUpdateService.ts",
+    "identifier": "downloadUpdate",
+    "nearest": 636,
+    "occurrences": 3
+  },
+  {
     "file": "device/device.go",
     "line": 759,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
@@ -890,7 +908,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1386,
+    "line": 1396,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:439-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "effbe2151",
@@ -1010,7 +1028,7 @@
   },
   {
     "file": "im/read.go",
-    "line": 586,
+    "line": 589,
     "citation": "packages/protocol/src/action/server/AttributeReadResponse.ts:238-274",
     "resolved": "packages/protocol/src/action/server/AttributeReadResponse.ts",
     "at": "effbe2151",
@@ -1068,7 +1086,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 120,
+    "line": 119,
     "citation": "OtaSoftwareUpdateRequestorServer.ts:264-289",
     "resolved": "packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts",
     "at": "effbe2151",
@@ -1078,7 +1096,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 362,
+    "line": 361,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "effbe2151",
@@ -1118,7 +1136,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 776,
+    "line": 781,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "effbe2151",
@@ -1128,7 +1146,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1104,
+    "line": 1103,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "effbe2151",
@@ -1158,7 +1176,7 @@
   },
   {
     "file": "script/devicegen/gen.go",
-    "line": 379,
+    "line": 377,
     "citation": "support/codegen/src/endpoints/ClusterRequirements.ts:169-187",
     "resolved": "support/codegen/src/endpoints/ClusterRequirements.ts",
     "at": "effbe2151",

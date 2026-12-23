@@ -1046,7 +1046,9 @@ func (x *Exchange) onMessageReceived(msg *Message, duplicate bool) {
 		return
 	}
 	if p := x.sentToAck; p != nil && p.hasAck && msg.Counter == p.ackCounter {
-		x.notifySentLocked()
+		// A transmission for the liveness kick, and no more than that:
+		// MessageExchange.ts:529-530.
+		x.lastTransmitAt = x.m.clock.Now()
 		datagram := p.datagram
 		x.mu.Unlock()
 		_ = x.m.send(x.session, x.dest(), datagram)

@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -19,14 +20,14 @@ import (
 
 type heap struct {
 	free, used, mark uint64
-	known            bool
+	err              error
 	resets           int
 	resetErr         error
 }
 
-func (h *heap) CurrentHeapFree(context.Context) (uint64, bool)          { return h.free, h.known }
-func (h *heap) CurrentHeapUsed(context.Context) (uint64, bool)          { return h.used, h.known }
-func (h *heap) CurrentHeapHighWatermark(context.Context) (uint64, bool) { return h.mark, h.known }
+func (h *heap) CurrentHeapFree(context.Context) (uint64, error)          { return h.free, h.err }
+func (h *heap) CurrentHeapUsed(context.Context) (uint64, error)          { return h.used, h.err }
+func (h *heap) CurrentHeapHighWatermark(context.Context) (uint64, error) { return h.mark, h.err }
 func (h *heap) ResetWatermarks(context.Context) error {
 	h.resets++
 	return h.resetErr
@@ -49,7 +50,7 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 		t.Errorf("bare server lists %v / %v", bare.MatterDescribe().Attributes, bare.MatterDescribe().AcceptedCommands)
 	}
 
-	h := &heap{free: 100, used: 200, mark: 300, known: true}
+	h := &heap{free: 100, used: 200, mark: 300}
 	srv, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{Heap: h, Watermarks: h})
 	if err != nil {
 		t.Fatal(err)
@@ -62,9 +63,15 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%v), want %d", id, v, ok, want)
 		}
 	}
-	h.known = false
+	h.err = fmt.Errorf("heap: %w", errors.ErrUnsupported)
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), swdiagdef.AttrCurrentHeapUsed); v != uint64(0) {
 		t.Errorf("unknown heap reads %v, want 0", v)
+	}
+	h.err = errors.New("procfs is gone")
+	for _, id := range []datatype.AttributeID{swdiagdef.AttrCurrentHeapFree, swdiagdef.AttrCurrentHeapUsed, swdiagdef.AttrCurrentHeapHighWatermark} {
+		if v, ok := srv.MatterRead(ctx, id); ok {
+			t.Errorf("attribute 0x%04X of a heap that failed reads %v, want a failed read", id, v)
+		}
 	}
 	if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), swdiagdef.AttrThreadMetrics); ok {
 		t.Error("ThreadMetrics served")
@@ -84,14 +91,14 @@ func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	}
 }
 
-type ether struct{ known bool }
+type ether struct{ err error }
 
-func (e ether) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) {
-	return ethdiagdef.PHYRateRate1G, e.known
+func (e ether) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, error) {
+	return ethdiagdef.PHYRateRate1G, e.err
 }
-func (e ether) FullDuplex(context.Context) (duplex, ok bool)     { return true, e.known }
-func (e ether) CarrierDetect(context.Context) (carrier, ok bool) { return true, e.known }
-func (e ether) TimeSinceReset(context.Context) (uint64, bool)    { return 42, e.known }
+func (e ether) FullDuplex(context.Context) (bool, error)       { return true, e.err }
+func (e ether) CarrierDetect(context.Context) (bool, error)    { return true, e.err }
+func (e ether) TimeSinceReset(context.Context) (uint64, error) { return 42, e.err }
 
 // TestParityMatterJS_EthernetNetworkDiagnostics: the generated server
 // (matter.js EthernetNetworkDiagnosticsServer.ts:14) without PKTCNT /
@@ -101,7 +108,7 @@ func (e ether) TimeSinceReset(context.Context) (uint64, bool)    { return 42, e.
 func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
 	optional := []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
-	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{known: true}, Attributes: optional})
+	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +124,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	unknown, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: optional})
+	unknown, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{errors.ErrUnsupported}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,6 +133,16 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	} {
 		if v, ok := unknown.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || v != want {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
+		}
+	}
+	failing, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{errors.New("the link is gone")}, Attributes: optional})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range optional {
+		v, ok := failing.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
+		if want := id != ethdiagdef.AttrTimeSinceReset; ok != want || v != nil && want {
+			t.Errorf("attribute 0x%04X of a reader that failed = %v (%v), want null, TimeSinceReset a failed read", id, v, ok)
 		}
 	}
 	if _, ok := unknown.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ethdiagdef.AttrPacketRxCount); ok {

@@ -4524,7 +4524,12 @@ chip-tool's argument parser at the harness pin
 a bitmap as an object of member names, struct keys without regard to
 case or by field id, and let a fabric-scoped struct omit `FabricIndex`
 (the server stamps the accessing fabric, `AttributeWriteResponse.ts:466-471` at `862ad75f`).
-Signed integers are JSON numbers only, as in chip-tool. Report AT.
+Signed integers are JSON numbers only, as in chip-tool. An untyped whole
+number is an integer here up to 64 bits; chip-tool encodes one as an integer
+within 32 bits only and a larger one as a double
+(`examples/chip-tool/commands/clusters/CustomArgument.h:95-108` at `043d5633`
+with jsoncpp's `isUInt` and `isInt`), and a whole number written `1.0`, a
+double here, as an integer. The value stays exact here. Report AT.
 
 By design (ADR 0020). chip is the authority for tool input; the names
 are a convenience the definitions make exact.
@@ -11053,3 +11058,35 @@ matter.js at `effbe2151` has no controller code that writes a Binding and an ACL
 ### BD-Matter-DecommissionNote — a decommission is noted in the store before the device is told, and one whose end is not known is the host's to finish
 
 matter.js sends RemoveFabric, gives the peer's sessions up, clears the node's peer address and commits (`packages/node/src/behavior/system/commissioning/CommissioningClient.ts:445`, `:470`, `:475`, `:481` at `effbe2151`); `ClientNode.decommission` awaits that before it deletes the node (`packages/node/src/node/ClientNode.ts:205`, `:208`). A host that stops between the device's answer and the commit finds the node commissioned on a fabric the device has left; what the store holds after a commit that rejects was not read (unverified). `client.Registry` stores a note first (`Record.leaving`, `controller/client/record.go`) and tells the device only once it is stored, so a store that cannot write stops the decommission with the device untouched, where matter.js would send the command. The note says that a removal began, not how it ended: a refused or unconfirmed one puts it back, a peer's Leave stores it, and so does a registry closed under the command. A node restored with it is commissioned and bound, its address kept; `Registry.Start` does not start it and `Node.DecommissionUnfinished` and `Registry.UnfinishedDecommissions` name it, and the host decommissions it again, forgets it or takes the removal back (`Registry.KeepCommissioned`). `Registry.Close` ends a running fabric operation's context and waits for it, which matter.js does not (`packages/node/src/node/client/Peers.ts:540-541`: its mutex holds an operation only while it registers, `:640-648`). The ICD client, which this module closes before the steps of a delete that can fail, opens again when the node did not stop; not after a failed erase, since the Check-In counters of a node without a record would not be stored. Pinned by `controller/client:TestDecommissionRestartBetweenAnyTwoSteps`, `controller/client:TestUnfinishedDecommissionIsTheHosts`, `controller/client:TestDecommissionNeedsItsNoteStored`, `controller/client:TestCloseWaitsForAFabricOperation` and `controller/client:TestCheckInDuringAFailedDeleteIsTakenOnce`.
+
+### BD-chip-Scenes-OutOfRangeIsNull — an out-of-range value of a nullable attribute in a scene is stored as null
+
+matter.js's decoder returns null for such a value (`packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:699-704` at `effbe2151`), and its caller takes the null for a failure and refuses the whole command with INVALID_COMMAND (`:622-625`, the test at `:623`). connectedhomeip stores null and goes on (`src/app/clusters/scenes-server/CodegenAttributeValuePairValidator.cpp:105-110` at `043d5633`; a value that is not nullable is clamped, `:112-119`). `decodeSceneValue` (`cluster/core/scenes_attributes.go`) does as connectedhomeip. In matter.js the decoder and its caller disagree, and the decoder says which is meant; no certification case sends such a value (`Test_TC_S_2_2.yaml` to `2_6`, `3_1` and `TC_S_*.py` searched). An upstream candidate.
+
+By design: the decoder's result, as connectedhomeip stores it.
+
+### BD-matterjs-server-Camera-SessionWatch — leftover sessions end one after the other, and the first CurrentSessions seen is the baseline
+
+matterjs-server starts the EndSession of every leftover session at once and waits for all of them (`packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:203-219` at `0bd06f2`). `sessionWatch.sweep` (`controller/camera/session_watch.go`) sends them one after the other in the order of their ids. The same sessions end, and one failure makes the sweep run again in both; the difference is the time: each EndSession has ten seconds of its own, so N leftovers of a camera that does not answer take up to N times ten seconds, there ten in all.
+
+matterjs-server forwards a peer's updates once the peer is reporting (`packages/ws-controller/src/controller/PeerChangeBus.ts:57-63`, `:113-122`, `:172-174` at `0bd06f2`), and from there an endpoint's first update of CurrentSessions too (`packages/ws-controller/src/controller/WebRtcProviderSessions.ts:134-143` at `0bd06f2`). `Service.reportCompleted` (`controller/camera/service.go`) takes the first value it sees of an endpoint as the baseline and tells the watch of changes after it only. The effect is whether that first update can mark a restart of the camera, as it can in matterjs-server (`packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:95-102` at `0bd06f2`).
+
+By design: a camera gets one command at a time, and a value without one before it is no change.
+
+### BD-Matter-Client-CullGoesOn — a node whose delete fails does not end the pass over the expired nodes
+
+matter.js deletes the expired nodes and addresses in one pass without a catch per node (`packages/node/src/node/client/Peers.ts:740`, `:753`, the `try`/`finally` `:698`, `:755-757` at `effbe2151`): a delete that rejects ends the pass, the caller warns and arms the next one (`:688-693`), and the nodes behind it wait for that. `Registry.cull` (`controller/client/addresses.go`) gives every node its turn and returns the errors joined. An upstream candidate.
+
+By design: one node's store error is no reason to keep the others.
+
+### BD-chip-BTP-OversizedMessageRefused — a message above the BTP maximum is refused, not sent
+
+matter.js throws for a message above the channel's `maxPayloadSize` over TCP only and otherwise logs a warning and sends it (`packages/protocol/src/protocol/MessageChannel.ts:106-117`, the send `:121` at `effbe2151`); its BTP sender has no check of the size (`BtpSessionHandler.ts:402-415`). connectedhomeip refuses on every transport without large payloads with CHIP_ERROR_MESSAGE_TOO_LONG (`src/transport/SessionManager.cpp:209` at `043d5633`). `btp.Conn.Send` (`transport/btp/conn.go`) refuses with a `FlowError`, as connectedhomeip; its figure is the application payload's, this one the whole message's, and the two were not computed against each other. The module's senders size their messages by the limit, so only a message built past it fails.
+
+By design: the peer has no buffer for more than it negotiated.
+
+### BD-chip-UnencryptedCounterWraps — the counter of unencrypted messages goes on at 0 after 0xFFFFFFFF
+
+matter.js makes the global unencrypted counter without a rollover callback (`packages/protocol/src/session/SessionManager.ts:307` at `effbe2151`), and a counter without one throws past 0xFFFFFFFF (`packages/protocol/src/protocol/MessageCounter.ts:63-69`). connectedhomeip's wraps (`src/transport/MessageCounter.h:68-71` at `043d5633`), and so does `mrp.Counter.Next` (`transport/mrp/counter.go`). No nonce is made from this counter. A secure session's never wraps: `Counter.NextNoRollover` ends at 0xFFFFFFFF, and the session is wound down before (BD-Matter-SessionRolloverClose).
+
+By design: a node that ran that long still answers a handshake.

@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime"
@@ -699,25 +700,25 @@ func (h *runtimeHeap) readLocked() runtime.MemStats {
 }
 
 // CurrentHeapFree implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapFree(context.Context) (uint64, error) {
 	m := h.read()
-	return m.HeapSys - m.HeapReleased - m.HeapAlloc, true
+	return m.HeapSys - m.HeapReleased - m.HeapAlloc, nil
 }
 
 // CurrentHeapUsed implements mattercore.HeapReporter.
-func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, bool) {
-	return h.read().HeapAlloc, true
+func (h *runtimeHeap) CurrentHeapUsed(context.Context) (uint64, error) {
+	return h.read().HeapAlloc, nil
 }
 
 // CurrentHeapHighWatermark implements mattercore.WatermarkReporter: the
 // highest HeapAlloc of the readings since the start or the last
 // ResetWatermarks, the current reading included, so never below
 // CurrentHeapUsed.
-func (h *runtimeHeap) CurrentHeapHighWatermark(context.Context) (uint64, bool) {
+func (h *runtimeHeap) CurrentHeapHighWatermark(context.Context) (uint64, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.readLocked()
-	return h.peak, true
+	return h.peak, nil
 }
 
 // ResetWatermarks implements mattercore.WatermarkReporter: the watermark
@@ -729,21 +730,25 @@ func (h *runtimeHeap) ResetWatermarks(context.Context) error {
 	return nil
 }
 
-// unknownEthernet is an Ethernet reporter that cannot tell anything: the
+// unknownEthernet is an Ethernet reporter that has no value: the
 // node binds every interface and knows no single link.
 type unknownEthernet struct{}
 
-func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, bool) { return 0, false }
-
-func (unknownEthernet) FullDuplex(context.Context) (duplex, ok bool) {
-	return false, false
+func (unknownEthernet) PHYRate(context.Context) (ethdiagdef.PHYRateEnum, error) {
+	return 0, errors.ErrUnsupported
 }
 
-func (unknownEthernet) CarrierDetect(context.Context) (carrier, ok bool) {
-	return false, false
+func (unknownEthernet) FullDuplex(context.Context) (bool, error) {
+	return false, errors.ErrUnsupported
 }
 
-func (unknownEthernet) TimeSinceReset(context.Context) (uint64, bool) { return 0, false }
+func (unknownEthernet) CarrierDetect(context.Context) (bool, error) {
+	return false, errors.ErrUnsupported
+}
+
+func (unknownEthernet) TimeSinceReset(context.Context) (uint64, error) {
+	return 0, errors.ErrUnsupported
+}
 
 // networkCommissioning builds the root's NetworkCommissioning: the Wi-Fi
 // server over the host's driver, or the Ethernet server.

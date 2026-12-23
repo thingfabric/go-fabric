@@ -569,10 +569,18 @@ func (bc BasicConstraints) derValue() ([]byte, error) {
 	}{bc.IsCA})
 }
 
+// keyUsageFromDER reads the BIT STRING of a key usage. One without an octet of
+// bits is no extension, so the certificate lacks the key usage it must have; one
+// with an octet and no bit set is a key usage without a flag
+// (packages/protocol/src/certificate/kinds/Certificate.ts:518-523 and
+// Certificate.ts:589-593 at effbe2151).
 func keyUsageFromDER(value []byte) (Extension, error) {
 	var bits asn1.BitString
 	if _, err := asn1.Unmarshal(value, &bits); err != nil {
 		return nil, err
+	}
+	if len(bits.Bytes) == 0 {
+		return nil, nil //nolint:nilnil // it states no usage: nothing to list, and nothing wrong in itself
 	}
 	var usage KeyUsage
 	for i := range 9 { // the usages RFC 5280 §4.2.1.3 names

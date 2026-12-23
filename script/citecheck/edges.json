@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "file": "cluster/lock/users.go",
+    "line": 290,
+    "citation": "2170-2187",
+    "resolved": "src/app/clusters/door-lock-server/CodegenIntegration.cpp",
+    "startsOn": "closing bracket"
+  },
+  {
+    "file": "cluster/lock/users.go",
+    "line": 290,
+    "citation": "CodegenIntegration.cpp:626-635",
+    "resolved": "src/app/clusters/door-lock-server/CodegenIntegration.cpp",
+    "startsOn": "empty line"
+  },
+  {
+    "file": "cluster/spec/json.go",
+    "line": 347,
+    "citation": "133-136",
+    "resolved": "zzz_generated/app-common/clusters/AccessControl/Structs.ipp",
+    "startsOn": "closing bracket"
+  },
+  {
+    "file": "script/devicegen/gen.go",
+    "line": 109,
+    "citation": "307",
+    "resolved": "packages/model/src/logic/device-types/DeviceTypeConformance.ts",
+    "startsOn": "closing bracket"
+  }
+]

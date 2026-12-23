@@ -101,65 +101,67 @@ func (w *demoWiFi) attach(srv *node.WiFiNetworkDiagnosticsServer) {
 	w.mu.Unlock()
 }
 
-func (w *demoWiFi) count32(p *uint32) (uint32, bool) {
+func (w *demoWiFi) count32(p *uint32) (uint32, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return *p, true
+	return *p, nil
 }
 
 // BSSID implements node.WiFiReporter.
-func (*demoWiFi) BSSID(_ context.Context) ([]byte, bool) { return demoWiFiBSSID, true }
+func (*demoWiFi) BSSID(_ context.Context) ([]byte, error) { return demoWiFiBSSID, nil }
 
 // SecurityType implements node.WiFiReporter: WPA2.
-func (*demoWiFi) SecurityType(_ context.Context) (wifidiagdef.SecurityTypeEnum, bool) {
-	return wifidiagdef.SecurityTypeWpa2, true
+func (*demoWiFi) SecurityType(_ context.Context) (wifidiagdef.SecurityTypeEnum, error) {
+	return wifidiagdef.SecurityTypeWpa2, nil
 }
 
 // WiFiVersion implements node.WiFiReporter: 802.11ax.
-func (*demoWiFi) WiFiVersion(_ context.Context) (wifidiagdef.WiFiVersionEnum, bool) {
-	return wifidiagdef.WiFiVersionAx, true
+func (*demoWiFi) WiFiVersion(_ context.Context) (wifidiagdef.WiFiVersionEnum, error) {
+	return wifidiagdef.WiFiVersionAx, nil
 }
 
 // ChannelNumber implements node.WiFiReporter: channel 36 (5 GHz).
-func (*demoWiFi) ChannelNumber(_ context.Context) (uint16, bool) { return 36, true }
+func (*demoWiFi) ChannelNumber(_ context.Context) (uint16, error) { return 36, nil }
 
 // RSSI implements node.WiFiReporter.
-func (*demoWiFi) RSSI(_ context.Context) (int8, bool) { return -52, true }
+func (*demoWiFi) RSSI(_ context.Context) (int8, error) { return -52, nil }
 
 // CurrentMaxRate implements node.WiFiReporter: 2x2 HE80, in bit/s.
-func (*demoWiFi) CurrentMaxRate(_ context.Context) (uint64, bool) { return 1_201_000_000, true }
+func (*demoWiFi) CurrentMaxRate(_ context.Context) (uint64, error) { return 1_201_000_000, nil }
 
 // BeaconLostCount implements node.WiFiReporter.
-func (w *demoWiFi) BeaconLostCount(_ context.Context) (uint32, bool) { return w.count32(&w.beaconLost) }
+func (w *demoWiFi) BeaconLostCount(_ context.Context) (uint32, error) {
+	return w.count32(&w.beaconLost)
+}
 
 // BeaconRxCount implements node.WiFiReporter.
-func (w *demoWiFi) BeaconRxCount(_ context.Context) (uint32, bool) { return w.count32(&w.beaconRx) }
+func (w *demoWiFi) BeaconRxCount(_ context.Context) (uint32, error) { return w.count32(&w.beaconRx) }
 
 // PacketMulticastRxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketMulticastRxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketMulticastRxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.multicastRx)
 }
 
 // PacketMulticastTxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketMulticastTxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketMulticastTxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.multicastTx)
 }
 
 // PacketUnicastRxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketUnicastRxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketUnicastRxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.unicastRx)
 }
 
 // PacketUnicastTxCount implements node.WiFiReporter.
-func (w *demoWiFi) PacketUnicastTxCount(_ context.Context) (uint32, bool) {
+func (w *demoWiFi) PacketUnicastTxCount(_ context.Context) (uint32, error) {
 	return w.count32(&w.unicastTx)
 }
 
 // OverrunCount implements node.WiFiReporter.
-func (w *demoWiFi) OverrunCount(_ context.Context) (uint64, bool) {
+func (w *demoWiFi) OverrunCount(_ context.Context) (uint64, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.overrun, true
+	return w.overrun, nil
 }
 
 // ResetCounts implements node.WiFiReporter: every counter to zero.

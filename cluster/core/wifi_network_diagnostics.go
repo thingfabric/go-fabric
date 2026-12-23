@@ -17,8 +17,8 @@ import (
 
 // WiFiReporter is the host port for WiFiNetworkDiagnostics, read on every
 // attribute read — connectedhomeip's DiagnosticDataProvider Wi-Fi getters.
-// Each value method answers ok=false when the host cannot tell, and the
-// attribute then reads as null: every attribute of the cluster is nullable
+// After an error — [errors.ErrUnsupported] for a value the host does not have,
+// any other for a failed read — the attribute reads as null: every attribute of the cluster is nullable
 // (quality X, matter.js wi-fi-network-diagnostics.element.ts:28-69), and
 // connectedhomeip encodes a failed provider read as null
 // (src/app/clusters/wifi-network-diagnostics-server/
@@ -33,33 +33,33 @@ type WiFiReporter interface {
 	// BSSID is the access point's BSSID, 6 bytes (constraint "6",
 	// element file wi-fi-network-diagnostics.element.ts:28). An empty value reads as null as well, as
 	// connectedhomeip's ReadWiFiBssId does (WiFiNetworkDiagnosticsCluster.cpp:62-81).
-	BSSID(ctx context.Context) (bssid []byte, ok bool)
+	BSSID(ctx context.Context) ([]byte, error)
 	// SecurityType is the security of the current association.
-	SecurityType(ctx context.Context) (wifidiagdef.SecurityTypeEnum, bool)
+	SecurityType(ctx context.Context) (wifidiagdef.SecurityTypeEnum, error)
 	// WiFiVersion is the 802.11 version in use.
-	WiFiVersion(ctx context.Context) (wifidiagdef.WiFiVersionEnum, bool)
+	WiFiVersion(ctx context.Context) (wifidiagdef.WiFiVersionEnum, error)
 	// ChannelNumber is the channel the interface is on.
-	ChannelNumber(ctx context.Context) (uint16, bool)
+	ChannelNumber(ctx context.Context) (uint16, error)
 	// RSSI is the current signal strength in dBm, within -120 to 0
 	// (element file wi-fi-network-diagnostics.element.ts:41).
-	RSSI(ctx context.Context) (int8, bool)
+	RSSI(ctx context.Context) (int8, error)
 	// BeaconLostCount is the ERRCNT counter of missed beacons.
-	BeaconLostCount(ctx context.Context) (uint32, bool)
+	BeaconLostCount(ctx context.Context) (uint32, error)
 	// BeaconRxCount is the PKTCNT counter of received beacons.
-	BeaconRxCount(ctx context.Context) (uint32, bool)
+	BeaconRxCount(ctx context.Context) (uint32, error)
 	// PacketMulticastRxCount is the PKTCNT counter of multicast frames received.
-	PacketMulticastRxCount(ctx context.Context) (uint32, bool)
+	PacketMulticastRxCount(ctx context.Context) (uint32, error)
 	// PacketMulticastTxCount is the PKTCNT counter of multicast frames sent.
-	PacketMulticastTxCount(ctx context.Context) (uint32, bool)
+	PacketMulticastTxCount(ctx context.Context) (uint32, error)
 	// PacketUnicastRxCount is the PKTCNT counter of unicast frames received.
-	PacketUnicastRxCount(ctx context.Context) (uint32, bool)
+	PacketUnicastRxCount(ctx context.Context) (uint32, error)
 	// PacketUnicastTxCount is the PKTCNT counter of unicast frames sent.
-	PacketUnicastTxCount(ctx context.Context) (uint32, bool)
+	PacketUnicastTxCount(ctx context.Context) (uint32, error)
 	// CurrentMaxRate is how fast the PHY can send now, in bit/s
 	// (optional attribute).
-	CurrentMaxRate(ctx context.Context) (uint64, bool)
+	CurrentMaxRate(ctx context.Context) (uint64, error)
 	// OverrunCount is the ERRCNT counter of dropped packets.
-	OverrunCount(ctx context.Context) (uint64, bool)
+	OverrunCount(ctx context.Context) (uint64, error)
 	// ResetCounts restarts the ERRCNT and PKTCNT counters at 0
 	// (connectedhomeip's ResetWiFiNetworkDiagnosticsCounts).
 	ResetCounts(ctx context.Context)
@@ -135,7 +135,8 @@ func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDi
 		Attributes: cfg.Attributes,
 		Events:     wifiDiagEvents,
 	}, specserver.Config{
-		Source: wifiSource{cfg.Reporter},
+		Source:     wifiSource{cfg.Reporter},
+		SourceOnly: true,
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(ctx context.Context, _ any) (any, error) {
 			reporter.ResetCounts(ctx)
 			return nil, nil
@@ -202,38 +203,33 @@ type wifiSource struct{ r WiFiReporter }
 func (s wifiSource) MatterAttribute(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case wifidiagdef.AttrBssid:
-		if v, ok := s.r.BSSID(ctx); ok && len(v) > 0 {
+		if v, err := s.r.BSSID(ctx); err == nil && len(v) > 0 {
 			return v, true
 		}
 		return nil, true
 	case wifidiagdef.AttrSecurityType:
-		v, ok := s.r.SecurityType(ctx)
-		return nullable(uint8(v), ok), true
+		v, err := s.r.SecurityType(ctx)
+		return nullable(uint8(v), err), true
 	case wifidiagdef.AttrWiFiVersion:
-		v, ok := s.r.WiFiVersion(ctx)
-		return nullable(uint8(v), ok), true
+		v, err := s.r.WiFiVersion(ctx)
+		return nullable(uint8(v), err), true
 	case wifidiagdef.AttrChannelNumber:
-		v, ok := s.r.ChannelNumber(ctx)
-		return nullable(v, ok), true
+		return nullable(s.r.ChannelNumber(ctx)), true
 	case wifidiagdef.AttrRssi:
-		v, ok := s.r.RSSI(ctx)
-		return nullable(v, ok), true
+		return nullable(s.r.RSSI(ctx)), true
 	case wifidiagdef.AttrCurrentMaxRate:
-		v, ok := s.r.CurrentMaxRate(ctx)
-		return nullable(v, ok), true
+		return nullable(s.r.CurrentMaxRate(ctx)), true
 	case wifidiagdef.AttrOverrunCount:
-		v, ok := s.r.OverrunCount(ctx)
-		return nullable(v, ok), true
+		return nullable(s.r.OverrunCount(ctx)), true
 	}
 	if read, isCounter := s.counter32(attrID); isCounter {
-		v, ok := read(ctx)
-		return nullable(v, ok), true
+		return nullable(read(ctx)), true
 	}
 	return nil, false
 }
 
 // counter32 returns the reporter method of a uint32 counter.
-func (s wifiSource) counter32(attrID datatype.AttributeID) (func(context.Context) (uint32, bool), bool) {
+func (s wifiSource) counter32(attrID datatype.AttributeID) (func(context.Context) (uint32, error), bool) {
 	switch attrID {
 	case wifidiagdef.AttrBeaconLostCount:
 		return s.r.BeaconLostCount, true
@@ -249,12 +245,4 @@ func (s wifiSource) counter32(attrID datatype.AttributeID) (func(context.Context
 		return s.r.PacketUnicastTxCount, true
 	}
 	return nil, false
-}
-
-// nullable is v when ok, else nil (null).
-func nullable[T any](v T, ok bool) any {
-	if !ok {
-		return nil
-	}
-	return v
 }

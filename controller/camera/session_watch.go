@@ -322,6 +322,7 @@ func (w *sessionWatch) nodeRemoved(nodeID datatype.NodeID) {
 // order on a goroutine of the watch. Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessionWatch.ts:196-222
 // at 0bd06f2, which sends them all at once (:203-217).
+// The order is BD-matterjs-server-Camera-SessionWatch.
 func (w *sessionWatch) sweep(t target, ours map[uint16]bool) {
 	w.mu.Lock()
 	e := w.endpoint(t)
