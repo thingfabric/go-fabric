@@ -116,23 +116,9 @@ func (e *Encoder) PutUint32(tag Tag, v uint32) {
 	e.buf = binary.LittleEndian.AppendUint32(e.buf, v)
 }
 
-// PutUint64 writes the smallest unsigned-int element that fits v,
-// choosing width 1, 2, 4, or 8 bytes based on magnitude. This mirrors
-// the wire behavior of matter.js TlvNumber.ts:TlvUInt64 / TlvFabricId
-// (encodeUnsignedInt), where BigInt values are encoded at minimum fit.
-// chip TLVReader is width-tolerant for unsigned types.
-//
-// For fields where the receiver enforces a fixed 8-byte width (e.g.
-// EventNumber, EpochTimestamp — chip-tool rejects narrower encodings
-// with CHIP Error 0x26), use [Encoder.PutUintWidth] with widthBytes=8.
-func (e *Encoder) PutUint64(tag Tag, v uint64) {
-	e.PutUint(tag, v)
-}
-
-// PutUint writes the smallest unsigned-int element that fits v. The
-// width (1/2/4/8 bytes) is chosen automatically. The switch arms
-// range-check before each width-narrowing conversion, so the
-// uint64→uint8/16/32 conversions are safe.
+// PutUint writes v as an unsigned-int element of 1, 2, 4 or 8 bytes, the
+// fewest that hold it, whatever integer type the schema gives the field. A
+// receiver that wants one width gets it from [Encoder.PutUintWidth].
 func (e *Encoder) PutUint(tag Tag, v uint64) {
 	switch {
 	case v <= 0xFF:

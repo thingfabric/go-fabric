@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/aclsubject"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -174,15 +175,10 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 		return
 	}
 	defer done()
-	// Only a CASE session carries the fabric and subject the request
-	// context is built from (Server.requestContext): a request on any
-	// other — a commissionee's PASE session, which has no fabric — is
-	// refused before it is decoded or dispatched, as the access check
-	// would refuse it for want of an accessing fabric (review II,
-	// R2-P6-acl-2108) — and a request on a session that names no peer
-	// node, which has no CASE subject either (provider.go's
-	// PeerAddress asks the same).
-	if x.Session().FabricIndex() == 0 || x.Session().PeerNodeID() == 0 {
+	// A request on a session without a subject ([requestSubject]) is refused
+	// before it is decoded or dispatched, as the access check would refuse it
+	// (review II, R2-P6-acl-2108).
+	if !requestSubject(x).IsPeer() {
 		s.log.DebugContext(ctx, "matter.controller.interaction.served_request_without_case_subject", slog.Int("opcode", int(first.Opcode)))
 		r.sendStatus(ctx, &messenger{x: x, maxReport: r.maxReport}, contract.StatusUnsupportedAccess)
 		x.Close()
@@ -294,7 +290,7 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 		req, err := im.UnmarshalReadRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.read_decode", slog.Any("err", err))
-			return decodeFailure(err)
+			return im.StatusOf(err)
 		}
 		if tr.sp.Recording() {
 			tr.sp.SetAttributes(
@@ -337,25 +333,14 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
 			s.log.DebugContext(ctx, "matter.controller.interaction.server.timed_decode", slog.Any("err", err))
-			return decodeFailure(err)
+			return im.StatusOf(err)
 		}
 		return s.timedInteraction(ctx, x, req, tr)
 	}
 	return contract.StatusInvalidAction
 }
 
-// decodeFailure is the status a request that does not decode is answered
-// with: the one its error carries ([im.StatusCodeError]), FAILURE
-// otherwise ([Server.handle]).
-func decodeFailure(err error) contract.Status {
-	var sce im.StatusCodeError
-	if errors.As(err, &sce) {
-		return sce.MatterStatusCode()
-	}
-	return contract.StatusFailure
-}
-
-// decodeFailureOf is [decodeFailure] for a Write or Invoke request, whose
+// decodeFailureOf is [im.StatusOf] for a Write or Invoke request, whose
 // SuppressResponse is read from payload on its own
 // ([im.SuppressResponseOf]): a suppressed request is answered with nothing
 // (Success: [Server.handle] sends no status).
@@ -363,33 +348,31 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 	if im.SuppressResponseOf(payload) {
 		return contract.StatusSuccess
 	}
-	return decodeFailure(err)
+	return im.StatusOf(err)
 }
 
-// requestSubject is the subject a served request acts for, as the
-// device-side bridge states it (bridge/receive_dispatch.go): only a CASE
-// session reaches it (HandleExchange refuses any other), so the CASE auth
-// mode with the session's fabric, peer node and CATs; our node id on the
-// session's fabric, so a path that names another node is answered as the
-// device side answers it (UnsupportedNode for a concrete path, nothing for
-// a wildcard; review II, R2-P3-ctl-dev-03; matter.js
-// AttributeReadResponse.ts:160-162 and :205-208 at effbe2151); the
-// session's largest payload; whether the session carries Large Messages —
-// exactly when it is bound to a TCP channel; and the request's
-// FabricFiltered flag and timed interaction.
-func requestSubject(x *exchange.Exchange, fabricFiltered, timed bool) contract.Subject {
+// requestSubject is the subject a request on x acts for
+// ([aclsubject.OfSession], as for a request on the bridge's own sessions). The
+// sessions of the client stack that serve requests are CASE's; one of another
+// kind, a commissionee's PASE session say, names no fabric or no peer node, and
+// so has no subject. Our own node id on the session's fabric is part of it: a
+// path that names another node is answered as the device side answers it,
+// UnsupportedNode for a concrete path and nothing for a wildcard (review II,
+// R2-P3-ctl-dev-03; matter.js
+// packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 and
+// :205-208 at effbe2151).
+func requestSubject(x *exchange.Exchange) contract.Subject {
 	sess := x.Session()
-	return contract.Subject{
-		AuthMode:       datatype.AuthModeCASE,
-		Fabric:         sess.FabricIndex(),
-		NodeID:         sess.PeerNodeID(),
-		CATs:           sess.CaseAuthenticatedTags(),
-		LocalNodeID:    sess.NodeID(),
-		FabricFiltered: fabricFiltered,
-		Timed:          timed,
-		LargeMessage:   sess.Transport() == route.TransportTCP,
-		MaxPayload:     sess.MaxPayloadSize(),
-	}
+	return aclsubject.OfSession(aclsubject.Session{
+		AuthMode: datatype.AuthModeCASE,
+		Fabric:   sess.FabricIndex(),
+		Peer:     sess.PeerNodeID(),
+		CATs:     sess.CaseAuthenticatedTags(),
+		Local:    sess.NodeID(),
+		// A session carries Large Messages when it is bound to a TCP channel.
+		LargeMessage: sess.Transport() == route.TransportTCP,
+		MaxPayload:   sess.MaxPayloadSize(),
+	})
 }
 
 // requestContext is the context a served request runs under: with the role's
@@ -417,9 +400,11 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 	}
 	d := s.cfg.Dispatcher
 	rctx := s.requestContext(ctx, x)
+	subject := requestSubject(x)
+	subject.FabricFiltered = req.FabricFiltered
 	budget := x.Session().MaxPayloadSize()
 	write := reportchunk.Writer(s.cfg.ValueWriter)
-	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, requestSubject(x, req.FabricFiltered, false), req)), nil, s.encodeFailed)
+	chunker := reportchunk.New(im.ReportData{SuppressResponse: true}, budget, budget, write, reportchunk.Reads(im.NewReadReports(rctx, d, subject, req)), nil, s.encodeFailed)
 	for {
 		chunk, ok, err := chunker.Next()
 		if err == nil && !ok {
@@ -485,7 +470,9 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 	}
 	d := s.cfg.Dispatcher
 	wctx := s.requestContext(ctx, x)
-	resp := im.HandleWrite(wctx, d, requestSubject(x, false, timed), req).Response
+	subject := requestSubject(x)
+	subject.Timed = timed
+	resp := im.HandleWrite(wctx, d, subject, req).Response
 	if !resp.Status.IsSuccess() && !req.SuppressResponse {
 		return resp.Status
 	}
@@ -524,7 +511,9 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	defer after.Run()
 	ictx = im.WithAfterResponse(ictx, after)
 	d := s.cfg.Dispatcher
-	resp := im.HandleInvokeRequest(ictx, d, requestSubject(x, false, timed), req)
+	subject := requestSubject(x)
+	subject.Timed = timed
+	resp := im.HandleInvokeRequest(ictx, d, subject, req)
 	for i := range resp.Responses {
 		wire.ResponseCommandOf(&resp.Responses[i])
 	}

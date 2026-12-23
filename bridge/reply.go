@@ -842,7 +842,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 			enc.PutNull(tlv.ContextTag(3))
 		}
 		if x.SourceNode != nil {
-			enc.PutUint64(tlv.ContextTag(4), uint64(*x.SourceNode))
+			enc.PutUint(tlv.ContextTag(4), uint64(*x.SourceNode))
 		} else {
 			enc.PutNull(tlv.ContextTag(4))
 		}
@@ -857,7 +857,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
+			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}
@@ -904,7 +904,7 @@ func residualValue(enc *tlv.Encoder, tag tlv.Tag, v any) bool { //nolint:gocogni
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
+			enc.PutUint(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}
