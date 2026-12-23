@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -277,19 +278,19 @@ func New(cfg Config) (*Server, error) {
 	// under an Aggregator.
 	if s.lighting && !cfg.Bridged && (cfg.BootReason == nil || cfg.BootReason() != bootReasonSoftwareUpdateCompleted) {
 		s.startUp, s.base = true, s.OnOff()
-		s.applyStartUp(func(on bool) {
-			_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, on) // no request: construction
-		})
+		mode, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
+		_ = s.srv.Set(context.Background(), onoffdef.AttrOnOff, startUpOnOff(mode, s.base)) // no request: construction
 	}
 	return s, nil
 }
 
 // RestoreAttributes implements [specserver.Restorer]: the values a store
-// kept across a restart, set as [Server.SetAttributes] sets them, and then
+// kept across a restart, set as [Server.SetAttributes] sets them, with
 // StartUpOnOff applied again where New applied it — to the restored OnOff,
 // or, when the patch carries none, to the OnOff New applied it to — so the
 // server starts as New would have started it with the kept values as its
-// Initial (OnOffServer.ts:34-51).
+// Initial (OnOffServer.ts:34-51). It is one change, told as what the server
+// starts with.
 //
 // ctx is the restoring caller's, entered as a host call
 // (internal/hostcall.Enter); the change listeners see the entered context.
@@ -299,46 +300,43 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 		return s.SetAttributes(ctx, patch)
 	}
 	values := maps.Clone(patch.AttributeValues())
-	// Stored under s.mu, told after it (specserver.Server's lock rule): a
-	// listener that sets the server again does not wait for s.mu. The
-	// restore and the start-up's set stay two changes, told in order.
 	defer s.told.Deliver(false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	set := func(values specbase.Values) error {
-		tx, was := s.srv.Begin(ctx), s.OnOff()
-		if err := tx.SetAttributes(contract.OriginHostSet, values); err != nil {
-			return err
-		}
-		s.tellLocked(ctx, tx, was, onoffseam.Switched{Origin: contract.OriginHostSet})
-		return nil
-	}
 	if _, ok := values[onoffdef.AttrOnOff]; !ok {
 		values[onoffdef.AttrOnOff] = s.base
 	}
-	if err := set(specbase.Values(values)); err != nil {
+	// In their stored form; the store refuses what the check refuses.
+	restored, err := s.CheckSet(onoffdef.AttrOnOff, values[onoffdef.AttrOnOff], nil)
+	if err != nil {
 		return err
 	}
-	s.base = s.OnOff()
-	s.applyStartUp(func(on bool) { _ = set(specbase.Values{onoffdef.AttrOnOff: on}) })
+	mode, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
+	if kept, ok := values[onoffdef.AttrStartUpOnOff]; ok {
+		if mode, err = s.CheckSet(onoffdef.AttrStartUpOnOff, kept, nil); err != nil {
+			return err
+		}
+	}
+	base, _ := restored.(bool)
+	values[onoffdef.AttrOnOff] = startUpOnOff(mode, base)
+	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginHostSet}, values); err != nil {
+		return err
+	}
+	s.base = base
 	return nil
 }
 
-// applyStartUp is OnOffServer.ts:40-50: a non-null StartUpOnOff sets
-// OnOff — Toggle inverts it, On / Off set it, through set.
-func (s *Server) applyStartUp(set func(on bool)) {
-	v, _ := s.srv.Value(onoffdef.AttrStartUpOnOff)
-	mode, ok := v.(uint8)
-	if !ok { // null
-		return
-	}
-	current := s.OnOff()
-	target := mode == uint8(onoffdef.StartUpOnOffOn)
-	if mode == uint8(onoffdef.StartUpOnOffToggle) {
-		target = !current
-	}
-	if target != current {
-		set(target)
+// startUpOnOff is OnOffServer.ts:40-50: the OnOff a server that had onOff
+// starts with under mode, the stored StartUpOnOff — Toggle inverts it, On and
+// Off set it, null leaves it.
+func startUpOnOff(mode any, onOff bool) bool {
+	switch m, set := mode.(uint8); {
+	case !set:
+		return onOff
+	case m == uint8(onoffdef.StartUpOnOffToggle):
+		return !onOff
+	default:
+		return m == uint8(onoffdef.StartUpOnOffOn)
 	}
 }
 
@@ -397,25 +395,28 @@ func (s *Server) queued(await bool, fn func() error) error {
 	return fn()
 }
 
-// tellLocked puts the telling of tx, a change just stored under ctx, in the
-// outbox; was is OnOff before it. The caller holds s.mu, in the hold that
-// stored.
-func (s *Server) tellLocked(ctx context.Context, tx *specserver.Tx, was bool, sw onoffseam.Switched) {
-	var follow []func(ctx context.Context)
+// storeLocked stores values, checked, as one change of sw's origin and author,
+// and puts its telling under ctx in the outbox: what the followers of OnOff
+// make of it, then the change listeners. The data version advances with the
+// store. The caller holds s.mu.
+func (s *Server) storeLocked(ctx context.Context, sw onoffseam.Switched, values map[datatype.AttributeID]any) error {
+	ctx = hostcall.Enter(ctx)
+	was := s.OnOff()
+	var tells []func()
+	if err := storeIn(s.srv, ctx, sw.Origin, values, func(tell func()) { tells = append(tells, tell) }); err != nil {
+		return err
+	}
 	if sw.On = s.OnOff(); sw.On != was {
-		for _, stored := range s.followers {
+		for _, stored := range slices.Backward(s.followers) {
 			if tell := stored(sw); tell != nil {
-				follow = append(follow, tell)
+				tells = slices.Insert(tells, 0, func() { tell(ctx) })
 			}
 		}
 	}
-	ctx = hostcall.Enter(ctx)
-	s.told.Add(func() {
-		defer tx.Commit()
-		for _, tell := range follow {
-			tell(ctx)
-		}
-	})
+	for _, tell := range tells {
+		s.told.Add(tell)
+	}
+	return nil
 }
 
 func init() {
@@ -435,8 +436,12 @@ func init() {
 
 func (s *Server) module() *Server { return s }
 
-// writeIn is a controller's write as a part of a Tx ([changetx.Write]).
-var writeIn = changetx.Write.(func(*specserver.Tx, context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)) //nolint:forcetypeassert // its documented type; a mismatch fails every test of the package
+// storeIn and writeIn are a Set and a controller's write whose telling is
+// handed over ([changetx.Set], [changetx.Write]).
+var (
+	storeIn = changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(tell func())) error)        //nolint:forcetypeassert // its documented type; a mismatch fails every test of the package
+	writeIn = changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error)) //nolint:forcetypeassert // as above
+)
 
 // commit stores st and starts or stops the timers to match it; a
 // timer it starts runs under ctx's values ([timerContext]). A server closed
@@ -454,16 +459,14 @@ func (s *Server) commit(ctx context.Context, st state) {
 // store is commit's attribute half, stored under s.mu and told under ctx when
 // the outbox is delivered.
 func (s *Server) store(ctx context.Context, st state) {
-	tx := s.srv.Begin(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	was := s.OnOff()
 	// matter.js clears a pending scene apply whenever OnOff changes
 	// (OnOffServer.ts:63 reactTo(onOff$Changed,
 	// #clearDelayedSceneApplyData)); the event fires after the transaction
 	// commits (packages/node/src/behavior/state/managed/Datasource.ts:1494),
 	// so a value a command armed and then changed OnOff past is dropped here.
-	if st.onOff != was {
+	if st.onOff != s.OnOff() {
 		s.clearSceneApply()
 	}
 	values := map[datatype.AttributeID]any{onoffdef.AttrOnOff: st.onOff}
@@ -472,8 +475,7 @@ func (s *Server) store(ctx context.Context, st state) {
 		values[onoffdef.AttrOnTime] = st.onTime
 		values[onoffdef.AttrOffWaitTime] = st.offWaitTime
 	}
-	_ = tx.SetAttributes(contract.OriginCommand, specbase.Values(values)) // every value is one the model admits
-	s.tellLocked(ctx, tx, was, onoffseam.Switched{Origin: contract.OriginCommand, By: st.by})
+	_ = s.storeLocked(ctx, onoffseam.Switched{Origin: contract.OriginCommand, By: st.by}, values) // every value is one the model admits
 }
 
 // command wraps one command's logic in the queue and the
@@ -693,6 +695,10 @@ func (s *Server) scenesPort() Scenes {
 // refused as well, though it would only have waited: the server cannot tell
 // whether the call waits for it. Once the call returned, its context is any
 // other.
+//
+// A write veto ([Server.SetBeforeWrite]) runs in the server's queue too, and
+// its context names nothing: a command it sends this server waits for the
+// write, and neither returns.
 var ErrInCommand = errors.New("onoff: sent from inside the host's call of a running OnOff command, which it would wait for")
 
 // inCommandKey marks a context as inside a command this server is running
@@ -715,6 +721,13 @@ type inCommand struct {
 	host    bool
 	closing atomic.Bool
 	over    atomic.Bool
+}
+
+// close leaves a close to the end of the stretch, and reports whether it can:
+// not when the stretch ended meanwhile, whose end may have looked before.
+func (in *inCommand) close() bool {
+	in.closing.Store(true)
+	return !in.over.Load()
 }
 
 // within is ctx inside the running command, until end, which the command runs.
@@ -969,13 +982,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	}
 	var changed []datatype.AttributeID
 	err := s.queued(contract.SubjectOf(ctx).IsPeer(), func() (err error) {
-		tx := s.srv.Begin(ctx)
-		changed, err = writeIn(tx, ctx, attrID, value)
-		// What a Set changed meanwhile is told also with a refused write.
-		s.mu.Lock()
-		s.told.Add(tx.Commit)
-		s.mu.Unlock()
-		if err != nil {
+		if changed, err = writeIn(s.srv, ctx, attrID, value, changetx.Telling{Lock: &s.mu, Add: s.told.Add}); err != nil {
 			return err
 		}
 		if s.lighting && (attrID == onoffdef.AttrOnTime || attrID == onoffdef.AttrOffWaitTime) {
@@ -1076,10 +1083,10 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.Att
 //
 // From inside the host's call of a running command, under the call's context,
 // it does not wait for that command: the timers stop when the call returned,
-// and the command starts none.
+// and the command starts none. A change stored before the close may be told
+// after it, by a goroutine that is telling.
 func (s *Server) MatterClose(ctx context.Context) error {
-	if in := s.runningIn(ctx); in != nil {
-		in.closing.Store(true)
+	if in := s.runningIn(ctx); in != nil && in.close() {
 		return nil
 	}
 	s.op.Lock()
@@ -1151,17 +1158,15 @@ func (s *Server) SetAttributesFrom(ctx context.Context, origin contract.Origin, 
 	// Stored under s.mu, told after it (specserver.Server's lock rule): a
 	// listener that sets the server again does not wait for s.mu.
 	defer s.told.Deliver(false)
-	tx := s.srv.Begin(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := tx.SetAttributes(origin, specbase.Values(values)); err != nil {
+	if err := s.storeLocked(ctx, onoffseam.Switched{Origin: origin}, values); err != nil {
 		return err
 	}
 	if s.OnOff() != before {
 		s.clearSceneApply() // onOff$Changed
 	}
-	s.tellLocked(ctx, tx, before, onoffseam.Switched{Origin: origin})
 	return nil
 }
 

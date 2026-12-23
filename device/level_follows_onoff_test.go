@@ -40,12 +40,16 @@ func TestLevelFollowsEveryOnOffChange(t *testing.T) {
 		startOn bool
 		before  []step // run and told
 		held    []step // stored while the telling is held up
+		set     uint8  // the level the host sets after them, 0 for none
 		want    uint8  // CurrentLevel after the transition's time
 	}{
-		"Off, then On":             {true, []step{start}, []step{off, on}, 100},
-		"On, then Off":             {false, []step{start}, []step{on, off}, 100},
-		"Off, then a transition":   {true, []step{start}, []step{off, start}, 200},
-		"a level command's own On": {false, nil, []step{{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150}}}, 150},
+		"Off, then On":             {true, []step{start}, []step{off, on}, 0, 77},
+		"On, then Off":             {false, []step{start}, []step{on, off}, 0, 77},
+		"Off, then a transition":   {true, []step{start}, []step{off, start}, 0, 200},
+		"a level command's own On": {false, nil, []step{{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 150}}}, 0, 150},
+		"On, OnLevel applies":      {false, nil, []step{on}, 0, 77},
+		"On, then a level":         {false, nil, []step{on}, 180, 180},
+		"On, then a transition":    {false, nil, []step{on, start}, 0, 200},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -80,7 +84,14 @@ func TestLevelFollowsEveryOnOffChange(t *testing.T) {
 					_ = light.OnOff().Set(t.Context(), onoffdef.Patch{StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffOn))})
 				}()
 				synctest.Wait()
-				go run(tc.held)
+				go func() {
+					run(tc.held)
+					if tc.set != 0 {
+						if err := light.LevelControl().Set(t.Context(), lvldef.Patch{CurrentLevel: new(spec.ValueOf(tc.set))}); err != nil {
+							t.Error(err)
+						}
+					}
+				}()
 				synctest.Wait()
 				close(release)
 				time.Sleep((slow + 1) * time.Second)
@@ -89,8 +100,8 @@ func TestLevelFollowsEveryOnOffChange(t *testing.T) {
 				if got == nil {
 					t.Fatal("CurrentLevel is null")
 				}
-				if (tc.want == 100) != (*got < 150) || tc.want != 100 && *got != tc.want {
-					t.Errorf("CurrentLevel %d, want about %d", *got, tc.want)
+				if *got != tc.want {
+					t.Errorf("CurrentLevel %d, want %d", *got, tc.want)
 				}
 			})
 		})

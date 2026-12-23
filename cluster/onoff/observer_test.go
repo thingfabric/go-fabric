@@ -14,6 +14,8 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/onoffseam"
+	"thingfabric.dev/go-fabric/internal/specbase"
 )
 
 func onoffServer(t *testing.T, cfg onoff.Config) *onoff.Server {
@@ -246,4 +248,70 @@ func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
 			t.Errorf("answered %v, told %d changes; want both told", answered, told)
 		}
 	})
+}
+
+// TestVersionAdvancesWithTheStore: while a change waits to be told, the data
+// version is the new value's already.
+func TestVersionAdvancesWithTheStore(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		s := onoffServer(t, onoff.Config{})
+		release := make(chan struct{})
+		s.OnAttributeChange(func(context.Context, contract.Change) { <-release })
+		for i, change := range []func(){
+			func() { s.Set(t.Context(), true) },
+			func() { s.Set(t.Context(), false) },
+			func() {
+				if _, err := s.MatterWrite(t.Context(), onoffdef.AttrOnTime, uint16(5)); err != nil {
+					t.Error(err)
+				}
+			},
+		} {
+			v := s.MatterDataVersion()
+			go change()
+			synctest.Wait()
+			if got := s.MatterDataVersion(); got != v+1 {
+				t.Errorf("change %d: version +%d while it waits to be told, want +1", i, got-v)
+			}
+		}
+		v := s.MatterDataVersion()
+		close(release)
+		synctest.Wait()
+		if got := s.MatterDataVersion(); got != v {
+			t.Errorf("the telling advanced the version by %d", got-v)
+		}
+	})
+}
+
+// TestRestoreTellsItsResult: a restore whose StartUpOnOff turns the kept OnOff
+// is one change, from what the server had to what it starts with; an OnOff
+// that ends where it was is none.
+func TestRestoreTellsItsResult(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		was, kept bool
+		want      []bool
+	}{
+		"back to on": {true, false, nil},
+		"to on":      {false, false, []bool{true}},
+	} {
+		s := onoffServer(t, onoff.Config{Initial: onoffdef.Patch{OnOff: &tc.was}})
+		var switched []bool
+		if !onoffseam.Follow(s, func(sw onoffseam.Switched) func(ctx context.Context) {
+			switched = append(switched, sw.On)
+			return nil
+		}) {
+			t.Fatal("the server cannot be followed")
+		}
+		var told []contract.Change
+		s.OnAttributeChange(func(_ context.Context, c contract.Change) { told = append(told, c) })
+		if err := s.RestoreAttributes(t.Context(), specbase.Values{
+			onoffdef.AttrOnOff: tc.kept, onoffdef.AttrStartUpOnOff: uint8(onoffdef.StartUpOnOffOn),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !s.OnOff() || !slices.Equal(switched, tc.want) || len(told) != 1 || slices.Contains(told[0].Attributes, onoffdef.AttrOnOff) != (tc.want != nil) {
+			t.Errorf("%s: OnOff %v, switched %v, told %+v; want one change, switched %v", name, s.OnOff(), switched, told, tc.want)
+		}
+	}
 }

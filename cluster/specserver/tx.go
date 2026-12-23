@@ -87,11 +87,3 @@ func (t *Tx) MarkQuietChanged(attrID datatype.AttributeID) error {
 // listeners learn of every change the set made. A set that changed
 // nothing advances and tells nothing; a second Commit does nothing.
 func (t *Tx) Commit() { t.tx.Close() }
-
-// init installs [changetx.Write]: a controller's write stored at once, under
-// ctx, whose listeners are told when t commits.
-func init() {
-	changetx.Write = func(t *Tx, ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-		return t.s.write(ctx, attrID, value, t.tx.After)
-	}
-}

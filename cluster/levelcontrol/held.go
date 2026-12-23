@@ -199,6 +199,9 @@ type heldLevel struct {
 	levelKnown bool
 	onLevel    *uint8
 	options    uint8
+	// moved counts what set the level but the reaction to an On
+	// ([heldLevel.followOn]).
+	moved uint64
 }
 
 func levelOf(p *uint8) (uint8, bool) {
@@ -221,7 +224,29 @@ func (h *heldLevel) setLevel(p *uint8) {
 	level, known := levelOf(p)
 	h.mu.Lock()
 	h.level, h.levelKnown = level, known
+	h.moved++
 	h.mu.Unlock()
+}
+
+// followOn is what an On that happens now makes of the level: move, run when
+// the On is told, sets it to the OnLevel of now, unless anything set it since,
+// and reports whether it did. nil for a null OnLevel.
+func (h *heldLevel) followOn() (move func() bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.onLevel == nil {
+		return nil
+	}
+	at, onLevel := h.moved, *h.onLevel
+	return func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.moved != at {
+			return false
+		}
+		h.level, h.levelKnown = onLevel, true
+		return true
+	}
 }
 
 // CurrentLevel implements [lvldef.LevelSource].
@@ -322,7 +347,10 @@ var _ source = (*heldLevel)(nil)
 // The module's OnOff server tells its changes after its queue is released, by
 // when OnOff may have changed again and a later command may run. There the
 // server follows each change as it is stored, its value and who switched with
-// it ([onoffseam.Follower]): the mark is the engine's when the Off was stored.
+// it ([onoffseam.Follower]): the mark is the engine's when the Off was stored,
+// and an On moves to the OnLevel of then, unless a command or the host moved
+// the level since. matter.js runs the reaction with the change, so nothing
+// comes between the two there.
 // A host's own On/Off port is followed by its change listener and the OnOff it
 // reads then.
 func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
@@ -375,9 +403,12 @@ func (s *Server) onOffChanged(on bool) (react func(ctx context.Context, origin c
 	case s.held == nil:
 		return nil
 	}
+	move, at := s.held.followOn(), s.engine.Mark()
+	if move == nil {
+		return nil
+	}
 	return func(ctx context.Context, origin contract.Origin) {
-		if onLevel, known := s.held.OnLevel(ctx); known {
-			s.held.setLevel(&onLevel)
+		if s.engine.Mark() == at && move() {
 			s.observeLevel(ctx, nil, origin)
 		}
 	}

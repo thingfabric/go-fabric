@@ -374,8 +374,23 @@ Found by the phase-31 port of `packages/node/test` (brief phase 31,
   `internal/outbox` `Queue` in the hold that stores it and is delivered once
   the queue is released, so the order told is the order stored; a reaction of
   another server that needs a change's value takes it at the store and does
-  not read it when it is told. LevelControl and ColorControl need the same of
+  not read it when it is told. A write veto (`SetBeforeWrite`) that sends OnOff
+  a command still waits for ever: it runs in the queue and its context does not
+  name the write. LevelControl and ColorControl need the same of
   the engine, whose callbacks run under its lock.
+
+- **On a bridged endpoint OnOff's DataVersion advances with the telling, not
+  with the store (2026-12-23).** The endpoint keeps the version of a bridged
+  server's clusters, and the bridge advances it from the change listener
+  (`bridge/subscribe_wiring.go`, `BumpDataVersionOf`); OnOff's own version, which
+  a root's or the Aggregator's server serves, advances with the store. While
+  another goroutine's listener takes its time, a read of a bridged OnOff
+  returns the new value under the old version, and the version moves when the
+  change is told, so a controller that kept the pair reads it again after. A
+  peer's own command answers after both. matter.js advances the version in the
+  commit (`Datasource.ts:1672-1673` at `effbe2151`). Fix: the endpoint takes the
+  version with the store, from the server, for every server that tells later —
+  with the order of the changes in `cluster/specserver` itself.
 
 ## Phase 33 — the general, model and types test roots (matter.js 862ad75f)
 

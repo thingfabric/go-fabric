@@ -68,7 +68,9 @@ type authorKey struct{}
 // ModuleRequestKey marks authorKey as a module-owned context key.
 func (authorKey) ModuleRequestKey() {}
 
-// WithAuthor is ctx for a switch author makes, which its changes name.
+// WithAuthor is ctx for a switch author makes, which its changes name. The
+// server does not make such a switch wait until its change is told, as it does a
+// peer's command: the author may hold what a listener waits for.
 func WithAuthor(ctx context.Context, author any) context.Context {
 	return context.WithValue(ctx, authorKey{}, author)
 }

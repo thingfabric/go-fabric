@@ -900,7 +900,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 611,
+    "line": 626,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "effbe2151",
@@ -1078,7 +1078,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 362,
+    "line": 361,
     "citation": "NetworkServer.ts:202-223",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "effbe2151",

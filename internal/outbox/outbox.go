@@ -65,8 +65,9 @@ func (q *Queue) set(held bool) {
 // event, or a reader that takes no more in than it hands out; another one
 // may be a listener's call back into the owner, which would wait for itself.
 //
-// A call that panics is done; the calls behind it are delivered by the
-// next Deliver.
+// A call that panics is done, and the calls behind it are delivered: they may
+// be another goroutine's, which left them to this one. The first panic is
+// raised again at the end.
 func (q *Queue) Deliver(await bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -86,11 +87,17 @@ func (q *Queue) Deliver(await bool) {
 		close(delivering)
 		q.moved.Broadcast()
 	}()
+	var first any
 	for len(q.pending) > 0 {
 		next := q.pending[0]
 		q.pending[0] = nil
 		q.pending = q.pending[1:]
-		q.run(next)
+		if p := q.run(next); p != nil && first == nil {
+			first = p
+		}
+	}
+	if first != nil {
+		panic(first)
 	}
 }
 
@@ -114,13 +121,15 @@ func (q *Queue) Close() (idle <-chan struct{}) {
 }
 
 // run calls next without the queue's lock, which it holds again when it
-// returns or panics.
-func (q *Queue) run(next func()) {
+// returns, and returns what next panicked with, nil for nothing.
+func (q *Queue) run(next func()) (panicked any) {
 	q.mu.Unlock()
 	defer func() {
+		panicked = recover()
 		q.mu.Lock()
 		q.done++
 		q.moved.Broadcast()
 	}()
 	next()
+	return nil
 }

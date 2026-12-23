@@ -558,19 +558,19 @@ func (s *Server) peersIn(ctx context.Context) Siblings {
 // ([StoreWrite]); one the reaction refuses changes nothing and is
 // answered with the reaction's error, FAILURE when it gave none.
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	return s.write(ctx, attrID, value, func(notify func()) { notify() })
+	return s.write(ctx, attrID, value, nil)
 }
 
-// write is [Server.MatterWrite] whose notifications go to tell, each once the
-// window the write ran in is released: at once, or with a [Tx] ([changetx.Write]).
-func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, tell func(notify func())) ([]datatype.AttributeID, error) {
+// write is [Server.MatterWrite]; to, when not nil, takes the notifications
+// ([changetx.Write]).
+func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value any, to *changetx.Telling) ([]datatype.AttributeID, error) {
 	if s.aroundStore == nil {
-		return s.matterWrite(ctx, attrID, value, nil, tell)
+		return s.matterWrite(ctx, attrID, value, nil, to)
 	}
 	changed := []datatype.AttributeID{}
 	err := s.around(ctx, StoreWrite, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: value}, func(keep func()) error {
 		var err error
-		changed, err = s.matterWrite(ctx, attrID, value, keep, tell)
+		changed, err = s.matterWrite(ctx, attrID, value, keep, to)
 		return err
 	})
 	if err != nil {
@@ -581,8 +581,8 @@ func (s *Server) write(ctx context.Context, attrID datatype.AttributeID, value a
 
 // matterWrite is [Server.MatterWrite] inside the server's
 // [Config.AroundStore]; keep, when not nil, is the reaction's step in the
-// hold that stores the value ([Server.storeWith]); tell is [Server.write]'s.
-func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func(), tell func(notify func())) ([]datatype.AttributeID, error) {
+// hold that stores the value ([Server.storeWith]); to is [Server.write]'s.
+func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, value any, keep func(), to *changetx.Telling) ([]datatype.AttributeID, error) {
 	// The write runs inside the server's commit window: one write's at a
 	// time, or the open one of the write whose veto or Sink makes this one
 	// ([Server.enterWindow]).
@@ -594,6 +594,7 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		changed, _, err := s.writeIn(ctx, attrID, value, nil, keep)
 		return changed, err
 	}
+	c.to = to
 	settled := false
 	defer func() {
 		if settled {
@@ -602,15 +603,15 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		// A panicking veto or Sink: what a Set changed meanwhile stays
 		// changed, so it advances the version once and is told before the
 		// panic goes on.
-		if len(c.changed) > 0 {
+		if len(c.changed) > 0 && c.to == nil {
 			s.tracker().Bump()
 		}
 		for _, notify := range c.notifies {
-			tell(notify)
+			notify()
 		}
 	}()
 	changed, wrote, err := func() ([]datatype.AttributeID, bool, error) {
-		defer s.leaveWindow(c)
+		defer s.settleWindow(c)
 		return s.writeIn(context.WithValue(ctx, commitKey{}, c), attrID, value, c, keep)
 	}()
 	settled = true
@@ -623,14 +624,16 @@ func (s *Server) matterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if !wrote && len(c.changed) > 0 {
 		// A refused write, or one of the held value: what a Set changed
 		// meanwhile stays changed and advances the version once.
-		s.tracker().Bump()
+		if c.to == nil {
+			s.tracker().Bump()
+		}
 		changed = slices.Compact(slices.Sorted(slices.Values(c.changed)))
 		if err != nil {
 			changed = nil
 		}
 	}
 	for _, notify := range c.notifies {
-		tell(notify)
+		notify()
 	}
 	return changed, err
 }
@@ -705,15 +708,8 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 		}
 	}
 	for {
-		s.mu.Lock()
-		s.commit = nil
-		earlier := own.changed
-		s.mu.Unlock()
-		all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, &at, keep)
+		all, stale := s.storeOwn(ctx, attrID, v, own, &at, keep)
 		if !stale {
-			if notify != nil {
-				own.notifies = append(own.notifies, notify)
-			}
 			return all, true, nil
 		}
 		at = s.stateGen()
@@ -721,6 +717,37 @@ func (s *Server) writeIn(ctx context.Context, attrID datatype.AttributeID, value
 			return nil, false, err
 		}
 	}
+}
+
+// storeOwn stores the write whose window own is, with what a Set changed in it
+// meanwhile, unless a change was stored since at. With a [changetx.Telling] the
+// window's collection ends, the value is stored and the notifications are
+// handed over in one hold of its lock; a stale store opens the collection
+// again, so that no change of the window is told out of order.
+func (s *Server) storeOwn(ctx context.Context, attrID datatype.AttributeID, v any, own *writeCommit, at *uint64, keep func()) (all []datatype.AttributeID, stale bool) {
+	if own.to != nil {
+		own.to.Lock.Lock()
+		defer own.to.Lock.Unlock()
+	}
+	s.mu.Lock()
+	s.commit = nil
+	earlier := own.changed
+	s.mu.Unlock()
+	all, notify, stale := s.storeWith(ctx, nil, contract.OriginControllerWrite, map[datatype.AttributeID]any{attrID: v}, earlier, at, keep)
+	if notify != nil {
+		own.notifies = append(own.notifies, notify)
+	}
+	if own.to == nil {
+		return all, stale
+	}
+	if stale {
+		s.mu.Lock()
+		s.commit = own
+		s.mu.Unlock()
+		return nil, true
+	}
+	own.handOver()
+	return all, false
 }
 
 // judgeWrite holds a controller's write of attrID to the definition
@@ -887,8 +914,23 @@ func (s *Server) setAttributesKept(ctx context.Context, tx *changetx.Tx, origin 
 		path = StoreTx
 	}
 	return s.around(ctx, path, origin, values, func(reaction func()) error {
-		return s.storeSet(ctx, tx, origin, values, keepBoth(keep, reaction))
+		return s.storeSet(ctx, tx, origin, values, keepBoth(keep, reaction), s.told)
 	})
+}
+
+func init() {
+	changetx.Set = func(s *Server, ctx context.Context, origin contract.Origin, values map[datatype.AttributeID]any, add func(tell func())) error {
+		return s.around(ctx, StoreSet, origin, values, func(reaction func()) error {
+			return s.storeSet(ctx, nil, origin, values, reaction, func(notify func()) {
+				if notify != nil {
+					add(notify)
+				}
+			})
+		})
+	}
+	changetx.Write = func(s *Server, ctx context.Context, attrID datatype.AttributeID, value any, to changetx.Telling) ([]datatype.AttributeID, error) {
+		return s.write(ctx, attrID, value, &to)
+	}
 }
 
 // keepBoth is a Set's keep step and then its reaction's, either nil.
@@ -960,8 +1002,8 @@ func (s *Server) heldLocked(attrID datatype.AttributeID) (any, bool) {
 
 // storeSet is [Server.setAttributesKept] inside the server's
 // [Config.AroundStore]: the checks, the judgement against the state, the
-// store, under ctx.
-func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func()) error {
+// store, under ctx. tell gets the notification, nil when there is none.
+func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, keep func(), tell func(notify func())) error {
 	checked := make(map[datatype.AttributeID]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
@@ -989,7 +1031,7 @@ func (s *Server) storeSet(ctx context.Context, tx *changetx.Tx, origin contract.
 		if s.judgedForTests != nil {
 			s.judgedForTests()
 		}
-		if s.storeAt(ctx, tx, origin, checked, at, keep) {
+		if s.storeAt(ctx, tx, origin, checked, at, keep, tell) {
 			return nil
 		}
 	}
@@ -1110,12 +1152,12 @@ func defaultOf(t spec.Type, d spec.Default) (any, bool) {
 // without an earlier list); false, with nothing stored, when a change was
 // stored since. keep, when not nil, runs between the store and the
 // notification, under the server's lock ([Server.SetAttributesKept]).
-func (s *Server) storeAt(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func()) bool {
+func (s *Server) storeAt(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, at uint64, keep func(), tell func(notify func())) bool {
 	_, notify, stale := s.storeWith(ctx, tx, origin, values, nil, &at, keep)
 	if stale {
 		return false
 	}
-	s.told(notify)
+	tell(notify)
 	return true
 }
 
